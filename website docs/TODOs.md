@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — TODOs
 
-Last updated: 2026-11-18 (U4a done: Player Requests, the threads; U4b, pictures in messages, is next. Before it: F5 done, F9 and F10 added).
+Last updated: 2026-11-21 (F11 to F17 and A12 added from the review of Teuz's suggestions, `Teuz_plan.md`; A1, F1 and F2 changed. U4b, pictures in messages, is the next feature).
 The single list of open work for this project. Every new task goes here, not into other files.
 First filled from `PLAN.md`, the README and the Chronica import documents; the code itself was not audited, so a task marked "check" may turn out to be done.
 
@@ -32,13 +32,14 @@ A new task gets the next free number in its section. A finished task is moved to
 
 | ID | Task | Priority | Complexity | Model |
 |---|---|---|---|---|
-| A1 | Create the VPS account (proposed: Hetzner Cloud, Helsinki) and buy the domain; choose the exact address. Blocks F1 and F2. Not before the structure of the app is built and some content is in (`PLAN.md` section 7, order of work). | P3 | 1 | Owner |
+| A1 | Create the VPS account (proposed: Hetzner Cloud, Helsinki) and buy the domain; choose the exact address. Create an API token with narrow rights so Claude can set up the server and DNS (`Teuz_plan.md`, suggestion 9). Blocks F1 and F2. Not before the structure of the app is built and some content is in (`PLAN.md` section 7, order of work). | P3 | 1 | Owner |
 | A2 | Approve or correct the 12 item names in `Chronica Exports\English names - added at import.md` (3 are marked "?"). | P2 | 1 | Owner |
 | A3 | Set the owner of each imported character once players have accounts (the player numbers are in `Import report.md`). | P2 | 1 | Owner |
 | A4 | Look through the differences listed in `Import report.md` (for example Calissa's Armor Class has no number) and correct the sheets where needed. | P3 | 1 | Owner |
 | A5 | Upload character portraits, item pictures and the 2 maps by hand: the Chronica export held no picture files. | P4 | 1 | Owner |
 | A6 | Create the dedicated Obsidian folder that will be imported as the wiki. Blocks W6. | P3 | 1 | Owner |
 | A7 | Resolve spell conflicts between Obsidian, Chronica and the Google Sheet in the review list, when S7 has produced it. | P3 | 2 | Owner |
+| A12 | Switch on branch protection for `main` on GitHub (merge only through a pull request with green CI), if the GitHub plan allows it for a private repository. After F11. | P3 | 1 | Owner |
 
 ## F. Foundation (phase 0 leftovers and upkeep)
 
@@ -46,8 +47,15 @@ Order of work (owner, 2026-11-18): structure first, hosting after, players last.
 
 | ID | Task | Priority | Complexity | Model |
 |---|---|---|---|---|
-| F1 | Deploy to the VPS with Docker and Caddy (HTTPS); a DM and a player log in on the live server. Waits for A1. | P3 | 3 | Opus 5.5 (medium) |
-| F2 | Scheduled nightly backup (`npm run backup`) and a copy of the result to storage off the server: the database copies and the shared `backups\uploads` picture folder (copy only new files). Waits for A1. | P3 | 2 | Sonnet 5.5 |
+| F1 | Deploy to the VPS with Docker and Caddy (HTTPS); a DM and a player log in on the live server. The server and DNS are set up through the provider's API; the token is kept in secrets, never in the repository; deleting a server or data needs the owner's confirmation. Waits for A1. | P3 | 3 | Opus 5.5 (medium) |
+| F2 | Scheduled nightly backup (`npm run backup`) and a copy of the result to storage off the server, an S3-type object storage: the database copies and the shared `backups\uploads` picture folder (copy only new files). Waits for A1. | P3 | 2 | Sonnet 5.5 |
+| F11 | CI on GitHub Actions, on every push and pull request: type check, server tests, browser tests (Playwright), `schema:check`. A failed run is visible on the branch. | P2 | 2 | Sonnet 5.5 |
+| F12 | ESLint for `server` and `web` (TypeScript and React rules), existing findings fixed or switched off with a reason, added to CI (F11). | P3 | 2 | Sonnet 5.5 |
+| F13 | Branch rules written into `CLAUDE.md` and the README: one branch per task, work and fixes stay in the branch, squash merge into `main` only on the owner's explicit word. | P2 | 1 | Sonnet 5.5 |
+| F14 | Start a branch on a copy of the data: a start script that copies the database and pictures into a separate data folder and runs the server on it, so an unmerged migration never touches the live database (after it, `main` would refuse to start). | P2 | 2 | Sonnet 5.5 |
+| F15 | Check of migration numbering in CI: table migrations (`server/drizzle`) and schema changes (`versions.ts`) are consecutive, without repeats, and continue what `main` has; a branch takes its final numbers at the merge. | P3 | 2 | Sonnet 5.5 |
+| F16 | Release workflow: a `release` branch that only moves forward to a checked commit of `main`; the workflow copies the database, runs the migrations as its own step, validates (`schema:audit`, a short smoke test), switches to the new version, and returns to the copy and the previous version on failure. After F1. | P3 | 4 | Fable 5.2 |
+| F17 | Import of a System that keeps its ids ("restore"), next to today's import that makes a copy with new ids; refused when the ids already exist on the server. Before hosting. | P3 | 3 | Fable 5.2 |
 | F9 | Delete the 88 old "Category" values on features: the field was replaced by Type and Class on 2026-11-16 and its values stayed in the database. They are sent to nobody; they only travel in the export. The id `category` is already marked as never to be used again. | P4 | 1 | Haiku 5.5 |
 | F10 | Schema migrations for removing or renaming a whole entity type. The schema check refuses such a change until this exists; build it when a type first has to go or change its key. | P4 | 3 | Fable 5.2 |
 | F6 | Security review of the visibility filter before the first real players join the live server: every endpoint, search, links, images, imports, the ZIP export and import routes (`/api/export`, `/api/import`). After F1, before players are invited. | P3 | 4 | Fable 5.2 |

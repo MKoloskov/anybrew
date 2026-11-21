@@ -1,7 +1,7 @@
 # AnyBrew Campaign Manager — Summary
 
-Last updated: 2026-11-18, after U4a (Player Requests: the threads). A commit is offered after each Summary update.
-A short picture of the project as it stands. The full plan and every decision are in `PLAN.md`; open work is in `TODOs.md`; how to run the app is in `..\README.md`.
+Last updated: 2026-11-21, after the review of Teuz's suggestions on process and infrastructure. A commit is offered after each Summary update.
+A short picture of the project as it stands. The full plan and every decision are in `PLAN.md`; open work is in `TODOs.md`; the decisions on process and infrastructure are in `Teuz_plan.md`; how to run the app is in `..\README.md`.
 
 ## What it is
 
@@ -14,7 +14,7 @@ Claude writes the code. The owner tests behaviour and does not read code, so aut
 | Place | What is in it |
 |---|---|
 | `X:\Campaign Manager\anybrew` | The app: `server\` (API, database, visibility filter), `web\` (browser app), `e2e\` (browser tests). |
-| `anybrew\website docs` | `PLAN.md`, this summary, `TODOs.md`. |
+| `anybrew\website docs` | `PLAN.md`, this summary, `TODOs.md`, `Teuz_plan.md`. |
 | `anybrew\server\data` | The database `anybrew.db`, uploaded pictures in `uploads`, backups in `backups` (database copies, their pictures in `backups\uploads`, and the copies made before a schema change, `before-schema-…`). |
 | `X:\Campaign Manager\Chronica Exports` | The 15 Chronica JSON exports, the two English-name lists and the import report. |
 | `X:\Campaign Manager\Rules imports` | Class files converted from PDF handbooks (now: `Alternate Wizard.class.json`). |
@@ -104,11 +104,25 @@ Missing: deployment to the VPS and the scheduled nightly backup with an off-serv
 **Chronica import — run once on 2026-11-16.**
 14 characters (6 filled in, 8 nearly empty), 88 features, 32 spells, 67 items, 3 notes, 193 links. Typed totals that differ from the computed ones are kept as a Bonus on the row. Details are in `Chronica Exports\Import report.md`.
 
+## How the work is run
+
+Today every change is committed straight to `main` of the GitHub repository, and the tests run by hand. There is no CI and no ESLint.
+
+**Decided 2026-11-21, not built** (`Teuz_plan.md`, tasks F11 to F17 and A12):
+- **The stack stays.** MongoDB, Express and plain JavaScript were considered and rejected; so was AWS S3 as hosting, because the app needs a running server and pictures are handed out only after a visibility check. The VPS with Docker and Caddy stays the plan.
+- **One branch per task**, squash-merged into `main` only on the owner's explicit word (F13). A branch is started on a copy of the database and pictures, never on the live data (F14).
+- **CI on GitHub** on every push: type check, server tests, browser tests, the schema check (F11), ESLint (F12), and a check that migration numbers are consecutive (F15).
+- **Releases**, once the app is hosted: a `release` branch that only points at a checked commit of `main`, and a workflow that copies the database, migrates, validates and returns to the copy on failure (F16).
+- **Ids:** every object keeps its id for life. Importing a System gives new ids on purpose (a copy); a "restore with the same ids" mode is added before hosting (F17).
+- **If a hosting ever has no persistent disk:** attach a volume, or replicate SQLite to an S3-type storage, or move the database to a managed service through Drizzle. Not needed on a VPS.
+
 ## What is next
+
+**Process first — decided 2026-11-21:** F13, F11, F14, F12 and F15 come before further feature work, so that every later task runs in its own branch with automatic tests.
 
 **Order of work — decided 2026-11-18** (`PLAN.md` section 7): structure first, hosting after, players last.
 - First the structure of the whole app is built on the owner's PC, every section in its working shape, and some content is put in.
-- Then hosting: the VPS and domain (A1), deployment (F1) and the nightly off-server backup (F2).
+- Then hosting: the VPS and domain (A1), deployment set up through the provider's API (F1), the nightly backup to an S3-type storage off the server (F2) and the release workflow (F16).
 - Then the security review of the visibility filter (F6), and only after it are players invited.
 - Next on the foundation side: the nightly backup on the owner's PC (F8). Schema versioning (F5) is built.
 
@@ -138,6 +152,8 @@ Missing: deployment to the VPS and the scheduled nightly backup with an off-serv
 | 7 | Later: schema builder, crafting, VTT. |
 
 ## Open points
+
+- Two questions to Teuz are open (`Teuz_plan.md` section 4): whether "a REST API to set up the hosting" meant an API of the hosting provider (accepted) or of the app (not accepted), and whether a specific hosting without a persistent disk was meant.
 
 - Schema changes cannot yet remove or rename a whole entity type; the schema check refuses it until that is built (F10).
 - The 88 features still store their old "Category" text from before the Type and Class split; nobody receives it (F9).
