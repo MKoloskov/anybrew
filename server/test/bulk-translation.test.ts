@@ -1,0 +1,183 @@
+import { and, eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import { changes, translations } from '../src/db/schema';
+import { code, world } from './helpers';
+
+// Bulk translation (task S9, PLAN.md 4.10): the file of texts to translate, and bringing it back.
+
+async function scene() {
+  const w = await world(['alice', 'bob']);
+  const { dm, systemId } = w;
+  const alice = w.players.alice!;
+  const make = async (typeKey: string, name: string, values: Record<string, unknown> = {}) => {
+    const { id } = await dm.entity.create({ systemId, typeKey, name });
+    for (const [fieldId, value] of Object.entries(values)) await dm.entity.setField({ id, fieldId, value });
+    return id;
+  };
+  const fireball = await make('spell', 'Fireball', { summary: 'A ball of fire.', description: '<p>Big <strong>boom</strong>.</p>' });
+  const shield = await make('spell', 'Shield', { description: '<p>A wall of force.</p>' });
+  await dm.entity.setTranslation({ id: shield, fieldId: 'description', text: '<p>Стена силы.</p>' });
+  const rope = await make('item', 'Rope', { description: '<p>Fifty feet.</p>' });
+  await dm.entity.setTranslation({ id: rope, fieldId: 'description', text: '<p>Пятьдесят футов.</p>' });
+  await dm.entity.setField({ id: rope, fieldId: 'description', value: '<p>Fifty feet of hemp.</p>' });
+  const blank = await make('item', 'Blank', { description: '<p> </p>' });
+  const gone = await make('item', 'Gone', { description: '<p>Deleted text.</p>' });
+  await dm.entity.delete({ id: gone });
+  const term = await make('glossary', 'Advantage', { definition: 'Roll two d20 and take the higher.', aliases: ['adv'] });
+  await dm.entity.setNameRu({ id: term, nameRu: 'Преимущество' });
+
+  // Alice's own character: her backstory is player text; the DM's secrets and module and custom texts on it are not.
+  const { id: hero } = await alice.entity.create({ systemId, typeKey: 'character', name: 'Hero' });
+  await alice.entity.setField({ id: hero, fieldId: 'description', value: '<p>PLAYER-WRITTEN</p>' });
+  await dm.entity.setField({ id: hero, fieldId: 'gm_secrets', value: '<p>Is a spy.</p>' });
+  await dm.entity.setModules({ id: hero, modules: ['talent_tree'] });
+  await dm.entity.setField({ id: hero, fieldId: 'talents_dm_notes', value: 'Too strong.' });
+  await dm.entity.setCustomSchema({
+    id: hero,
+    groups: [{ id: 'c_lore', label: 'Lore', children: [{ id: 'c_legend', label: 'Legend', type: 'longtext' }] }],
+  });
+  await dm.entity.setField({ id: hero, fieldId: 'c_legend', value: 'Born in a storm.' });
+  return { ...w, alice, ids: { fireball, shield, rope, blank, gone, term, hero } };
+}
+
+const keyOf = (t: { entityId: string; fieldId: string }) => `${t.entityId}/${t.fieldId}`;
+
+describe('the translation file', () => {
+  it('lists missing and outdated long texts with the glossary, and leaves out the rest', async () => {
+    const { dm, systemId, ids } = await scene();
+    const file = await dm.translation.exportFile({ systemId });
+    expect(file).toMatchObject({ format: 'anybrew-translation', version: 1, systemId, systemName: 'Test System' });
+    expect(Date.parse(file.exportedAt)).not.toBeNaN();
+    expect(file.glossary).toEqual([{ term: 'Advantage', ru: 'Преимущество', definition: 'Roll two d20 and take the higher.', aliases: ['adv'] }]);
+
+    const keys = file.texts.map(keyOf);
+    expect(file.texts.find((t) => keyOf(t) === `${ids.fireball}/description`)).toMatchObject({
+      entityName: 'Fireball',
+      typeKey: 'spell',
+      fieldLabel: 'Description',
+      format: 'html',
+      status: 'missing',
+      source: '<p>Big <strong>boom</strong>.</p>',
+      ru: '',
+    });
+    expect(file.texts.find((t) => keyOf(t) === `${ids.fireball}/summary`)).toMatchObject({ format: 'text', status: 'missing' });
+    expect(file.texts.find((t) => keyOf(t) === `${ids.rope}/description`)).toMatchObject({
+      status: 'outdated',
+      source: '<p>Fifty feet of hemp.</p>',
+      oldRu: '<p>Пятьдесят футов.</p>',
+    });
+    // Module fields and custom sections of one entity count; DM-written text on a player's character too.
+    expect(keys).toEqual(expect.arrayContaining([`${ids.hero}/gm_secrets`, `${ids.hero}/talents_dm_notes`, `${ids.hero}/c_legend`, `${ids.term}/definition`]));
+    // Translated, empty, deleted and player-written texts are not in it.
+    expect(keys).not.toContain(`${ids.shield}/description`);
+    expect(keys).not.toContain(`${ids.blank}/description`);
+    expect(keys).not.toContain(`${ids.gone}/description`);
+    expect(keys).not.toContain(`${ids.hero}/description`);
+    expect(JSON.stringify(file)).not.toContain('PLAYER-WRITTEN');
+    // One entity's texts stay together.
+    const order = file.texts.map((t) => t.entityId).filter((id, i, all) => all[i - 1] !== id);
+    expect(new Set(order).size).toBe(order.length);
+  });
+
+  it('gives FORBIDDEN to a player and NOT_FOUND to someone outside the System', async () => {
+    const { dm, systemId, alice } = await scene();
+    expect(await code(alice.translation.exportFile({ systemId }))).toBe('FORBIDDEN');
+    expect(await code(alice.translation.importFile({ systemId, data: await dm.translation.exportFile({ systemId }) }))).toBe('FORBIDDEN');
+    const other = await world(['carol']);
+    expect(await code(other.dm.translation.exportFile({ systemId }))).toBe('NOT_FOUND');
+    expect(await code(other.dm.translation.importFile({ systemId, data: {} }))).toBe('NOT_FOUND');
+  });
+});
+
+describe('importing a translated file', () => {
+  it('stores the Russian, logs it, cleans rich text and marks outdated what changed meanwhile', async () => {
+    const { dm, db, systemId, alice, ids } = await scene();
+    const file = await dm.translation.exportFile({ systemId });
+    const fill = (entityId: string, fieldId: string, ru: string) => {
+      const t = file.texts.find((x) => x.entityId === entityId && x.fieldId === fieldId)!;
+      t.ru = ru;
+    };
+    fill(ids.fireball, 'description', '<p>Большой <strong>бум</strong>.</p><script>alert(1)</script>');
+    fill(ids.fireball, 'summary', 'Огненный шар.');
+    fill(ids.rope, 'description', '<p>Пятьдесят футов пеньки.</p>');
+    // The English of the summary changes after the export.
+    await dm.entity.setField({ id: ids.fireball, fieldId: 'summary', value: 'A big ball of fire.' });
+
+    const answer = await dm.translation.importFile({ systemId, data: JSON.parse(JSON.stringify(file)) });
+    expect(answer.stored).toBe(3);
+    expect(answer.skipped.empty.count).toBe(file.texts.length - 3);
+
+    const spell = await dm.entity.get({ id: ids.fireball });
+    expect(spell.translations.description).toEqual({ text: '<p>Большой <strong>бум</strong>.</p>', outdated: false });
+    expect(spell.translations.summary).toEqual({ text: 'Огненный шар.', outdated: true });
+    expect((await dm.entity.get({ id: ids.rope })).translations.description).toEqual({ text: '<p>Пятьдесят футов пеньки.</p>', outdated: false });
+    const logged = db
+      .select()
+      .from(changes)
+      .where(and(eq(changes.entityId, ids.rope), eq(changes.target, 'translation')))
+      .all()
+      .at(-1)!;
+    expect(logged).toMatchObject({ key: 'description', oldValue: '<p>Пятьдесят футов.</p>', newValue: '<p>Пятьдесят футов пеньки.</p>', userId: dm.userId() });
+    // A player reads what the import stored, as with a translation written on the sheet.
+    await dm.entity.setVisibility({ id: ids.fireball, audience: { all: true, players: [], parties: [] } });
+    expect((await alice.entity.get({ id: ids.fireball })).translations.description?.text).toBe('<p>Большой <strong>бум</strong>.</p>');
+
+    // The next file no longer has the stored ones, but has the outdated summary.
+    const next = (await dm.translation.exportFile({ systemId })).texts.map(keyOf);
+    expect(next).not.toContain(`${ids.fireball}/description`);
+    expect(next).toContain(`${ids.fireball}/summary`);
+  });
+
+  it('skips and counts entries it cannot store, with their names', async () => {
+    const { dm, db, systemId, ids } = await scene();
+    const other = await dm.system.create({ name: 'Other System' });
+    const { id: stranger } = await dm.entity.create({ systemId: other.systemId, typeKey: 'note', name: 'Stranger' });
+    await dm.entity.setField({ id: stranger, fieldId: 'body', value: 'Elsewhere.' });
+    await dm.entity.setTranslation({ id: ids.fireball, fieldId: 'description', text: '<p>Бум.</p>' });
+
+    const entry = (entityId: string, fieldId: string, ru: string, entityName = 'X') => ({ entityId, fieldId, entityName, source: 'English', ru });
+    const before = db.select().from(translations).all().length;
+    const answer = await dm.translation.importFile({
+      systemId,
+      data: {
+        format: 'anybrew-translation',
+        version: 1,
+        systemId,
+        texts: [
+          entry(ids.fireball, 'summary', '   ', 'Fireball'),
+          entry(ids.gone, 'description', 'Удалено', 'Gone'),
+          entry('no-such-entity', 'description', 'Нет', 'Nobody'),
+          entry(ids.fireball, 'no_such_field', 'Нет', 'Fireball'),
+          entry(ids.fireball, 'action', 'Действие', 'Fireball'),
+          entry(stranger, 'body', 'Чужое', 'Stranger'),
+          entry(ids.fireball, 'description', '<p>Бум.</p>', 'Fireball'),
+          entry(ids.blank, 'description', '<p> </p>', 'Blank'),
+        ],
+      },
+    });
+    expect(answer.stored).toBe(0);
+    expect(answer.skipped).toEqual({
+      empty: { count: 2, names: ['Fireball: Summary', 'Blank: Description'] },
+      gone: { count: 4, names: ['Gone: description', 'Nobody: description', 'Fireball: no_such_field', 'Fireball: Casting'] },
+      otherSystem: { count: 1, names: ['Stranger: body'] },
+      unchanged: { count: 1, names: ['Fireball: Description'] },
+    });
+    expect(db.select().from(translations).all().length).toBe(before);
+    expect((await dm.entity.get({ id: stranger })).translations).toEqual({});
+  });
+
+  it('refuses a file of another System and a malformed one, writing nothing', async () => {
+    const { dm, db, systemId } = await scene();
+    const other = await dm.system.create({ name: 'Other System' });
+    const file = await dm.translation.exportFile({ systemId });
+    file.texts[0]!.ru = 'Перевод';
+    const count = () => [db.select().from(translations).all().length, db.select().from(changes).all().length];
+    const before = count();
+    expect(await code(dm.translation.importFile({ systemId: other.systemId, data: file }))).toBe('BAD_REQUEST');
+    expect(await code(dm.translation.importFile({ systemId, data: { ...file, format: 'something-else' } }))).toBe('BAD_REQUEST');
+    expect(await code(dm.translation.importFile({ systemId, data: { ...file, version: 2 } }))).toBe('BAD_REQUEST');
+    expect(await code(dm.translation.importFile({ systemId, data: { ...file, texts: [{ entityId: 'x' }, ...file.texts] } }))).toBe('BAD_REQUEST');
+    expect(await code(dm.translation.importFile({ systemId, data: 'not json' }))).toBe('BAD_REQUEST');
+    expect(count()).toEqual(before);
+  });
+});

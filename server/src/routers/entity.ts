@@ -117,6 +117,30 @@ function logChange(
     .run();
 }
 
+/** Whether a field holds a long text, the only kind that is translated. */
+export const isLongText = (field: SchemaField | undefined): field is SchemaField => field?.type === 'longtext' || field?.type === 'richtext';
+
+/** A Russian text as it is stored: rich text cleaned; a text that is empty once cleaned becomes null. */
+export function cleanTranslation(field: SchemaField, text: string): string | null {
+  const clean = field.type === 'richtext' ? cleanHtml(text) : text;
+  return (field.type === 'richtext' ? htmlToText(clean) : clean.trim()) === '' ? null : clean;
+}
+
+/**
+ * Stores the Russian text of one long field, or removes it with null, with its change-log entry.
+ * `source` is the English it was made from: when the stored English differs, it shows as outdated.
+ */
+export function writeTranslation(tx: Tx, row: EntityRow, fieldId: string, text: string | null, source: string, userId: string) {
+  const key = and(eq(translations.entityId, row.id), eq(translations.fieldId, fieldId), eq(translations.lang, 'ru'));
+  const old = tx.select().from(translations).where(key).get();
+  tx.delete(translations).where(key).run();
+  if (text !== null)
+    tx.insert(translations)
+      .values({ entityId: row.id, fieldId, lang: 'ru', text, sourceSnapshot: source, updatedBy: userId, updatedAt: Date.now() })
+      .run();
+  logChange(tx, row, userId, 'translation', fieldId, old?.text ?? null, text);
+}
+
 export function checkValue(field: SchemaField, value: unknown): unknown {
   if (value === null) return null;
   const isCount = (v: unknown, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max;
@@ -535,29 +559,9 @@ export const entityRouter = router({
       const { row, viewer } = loadVisible(ctx.db, ctx.user.id, input.id);
       requireDm(viewer);
       const field = findField(schemaOf(row), input.fieldId);
-      if (!field || (field.type !== 'longtext' && field.type !== 'richtext'))
-        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Only long texts are translated' });
-      let text = input.text;
-      if (text !== null && field.type === 'richtext') text = cleanHtml(text);
-      if (text !== null && (field.type === 'richtext' ? htmlToText(text) : text.trim()) === '') text = null;
-      const key = and(eq(translations.entityId, row.id), eq(translations.fieldId, field.id), eq(translations.lang, 'ru'));
-      ctx.db.transaction((tx) => {
-        const old = tx.select().from(translations).where(key).get();
-        tx.delete(translations).where(key).run();
-        if (text !== null)
-          tx.insert(translations)
-            .values({
-              entityId: row.id,
-              fieldId: field.id,
-              lang: 'ru',
-              text,
-              sourceSnapshot: String(row.values[field.id] ?? ''),
-              updatedBy: ctx.user.id,
-              updatedAt: Date.now(),
-            })
-            .run();
-        logChange(tx, row, ctx.user.id, 'translation', field.id, old?.text ?? null, text);
-      });
+      if (!isLongText(field)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Only long texts are translated' });
+      const text = input.text === null ? null : cleanTranslation(field, input.text);
+      ctx.db.transaction((tx) => writeTranslation(tx, row, field.id, text, String(row.values[field.id] ?? ''), ctx.user.id));
       return { ok: true };
     }),
 
