@@ -6,6 +6,7 @@ import { CLASS_MODULE, classFile, classPicks, featureKey, parseSaves, picksOf, t
 import type { DB } from '../db';
 import { campaigns, changes, entities, files, links, members, systems, translations, users, type ChangeTarget } from '../db/schema';
 import { evaluate, type Tables } from '../formula';
+import { searchInfo } from '../list-info';
 import { cleanHtml, htmlToText } from '../richtext';
 import { effectiveSchema, getSchema, listModules, listSchemas } from '../schemas';
 import { CARD_FIELDS, type CardFieldKey } from '../schemas/character';
@@ -365,8 +366,8 @@ export const entityRouter = router({
           campaignIds: visibleCampaigns(row, viewer),
           // Who can see the entity, for the DM-only style of list rows. Audiences name other players, so only the DM receives them.
           visibility: viewer.role === 'dm' ? row.visibility : undefined,
-          // What lists sort, group and filter by. Only values of fields this viewer may see.
-          info: linkInfo(seen),
+          // What lists sort, group, filter and search by. Only values of fields this viewer may see.
+          info: { ...linkInfo(seen), ...searchInfo(seen) },
           // What the card of a character shows, again only from fields this viewer may see.
           card: row.typeKey === 'character' ? card(seen) : null,
           // The characters that have this feature, spell or item, as far as the viewer may see them.
