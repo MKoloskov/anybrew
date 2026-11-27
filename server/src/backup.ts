@@ -1,37 +1,51 @@
 // Copies the live database to data/backups with a timestamp and keeps the newest 30 copies,
 // and copies new uploaded pictures into data/backups/uploads (shared by all copies, never pruned).
 // Safe to run while the server is running: SQLite's backup API takes a consistent snapshot.
+// Run: npm run backup. `npm run backup:copy` does the same and then copies the result off the repository.
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
 import { mirrorUploads } from './backup-uploads';
 
-const KEEP = 30;
-const dbFile = process.env.DB_FILE ?? path.resolve(import.meta.dirname, '../data/anybrew.db');
-const dir = process.env.BACKUP_DIR ?? path.join(path.dirname(dbFile), 'backups');
+export const KEEP = 30;
+export const defaultDbFile = () => process.env.DB_FILE ?? path.resolve(import.meta.dirname, '../data/anybrew.db');
+export const defaultBackupDir = (dbFile: string) => process.env.BACKUP_DIR ?? path.join(path.dirname(dbFile), 'backups');
 
-if (!fs.existsSync(dbFile)) {
-  console.error(`No database at ${dbFile}`);
-  process.exit(1);
+/** Keeps the newest `keep` timestamped copies (`anybrew-<time>.db`) in `dir`. */
+export function pruneCopies(dir: string, keep = KEEP) {
+  const old = fs
+    .readdirSync(dir)
+    .filter((f) => f.startsWith('anybrew-') && f.endsWith('.db'))
+    .sort()
+    .reverse()
+    .slice(keep);
+  for (const f of old) fs.unlinkSync(path.join(dir, f));
 }
-fs.mkdirSync(dir, { recursive: true });
-const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-const target = path.join(dir, `anybrew-${stamp}.db`);
 
-const db = new Database(dbFile, { readonly: true });
-await db.backup(target);
-db.close();
+/** Writes one backup and returns where it went and how many pictures were new. */
+export async function writeBackup(dbFile = defaultDbFile(), dir = defaultBackupDir(dbFile)) {
+  if (!fs.existsSync(dbFile)) throw new Error(`No database at ${dbFile}`);
+  fs.mkdirSync(dir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const target = path.join(dir, `anybrew-${stamp}.db`);
 
-const old = fs
-  .readdirSync(dir)
-  .filter((f) => f.startsWith('anybrew-') && f.endsWith('.db'))
-  .sort()
-  .reverse()
-  .slice(KEEP);
-for (const f of old) fs.unlinkSync(path.join(dir, f));
+  const db = new Database(dbFile, { readonly: true });
+  await db.backup(target);
+  db.close();
+  pruneCopies(dir);
 
-// Pictures after the database, so every picture the copy lists is already on disk.
-const pictures = mirrorUploads(path.join(path.dirname(dbFile), 'uploads'), path.join(dir, 'uploads'));
+  // Pictures after the database, so every picture the copy lists is already on disk.
+  const pictures = mirrorUploads(path.join(path.dirname(dbFile), 'uploads'), path.join(dir, 'uploads'));
+  return { target, dir, pictures };
+}
 
-console.log(`Backup written: ${target}`);
-console.log(`Pictures copied: ${pictures} new, into ${path.join(dir, 'uploads')}`);
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
+  try {
+    const { target, dir, pictures } = await writeBackup();
+    console.log(`Backup written: ${target}`);
+    console.log(`Pictures copied: ${pictures} new, into ${path.join(dir, 'uploads')}`);
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(1);
+  }
+}

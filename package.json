@@ -8,11 +8,14 @@
   ],
   "scripts": {
     "dev": "concurrently -n server,web -c blue,green \"npm run dev -w server\" \"npm run dev -w web\"",
+    "dev:copy": "tsx server/src/dev-copy.ts",
     "test": "npm test -w server",
     "test:browser": "playwright test",
     "build": "npm run build -w web",
     "start": "npm run start -w server",
-    "backup": "npm run backup -w server"
+    "backup": "npm run backup -w server",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
+    "backup:copy": "tsx server/src/backup-copy.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

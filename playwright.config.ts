@@ -4,25 +4,31 @@ import path from 'node:path';
 
 // End-to-end tests run the real server against a throwaway database and the built web app.
 const PORT = 3199;
-const dataDir = path.resolve(import.meta.dirname, 'server/data');
+// Each run gets its own folder, so it starts from first-run setup and its uploaded pictures stay
+// out of the live uploads folder (the server keeps pictures in `uploads` next to the database).
+const runsDir = path.resolve(import.meta.dirname, 'server/data/e2e');
 
-// Each run gets its own database file, so it always starts from first-run setup.
-// Files left by earlier runs are removed; one still held open by a running server is skipped.
-if (fs.existsSync(dataDir))
-  for (const f of fs.readdirSync(dataDir))
-    if (f.startsWith('e2e-')) {
+// Playwright loads this file again in every worker. Only the first load picks the run folder and
+// removes the folders of earlier runs; the workers inherit its name through the environment.
+// Without that, a worker would delete the folder of the running server (Linux lets it remove
+// open files) and every picture upload would fail.
+if (!process.env.ANYBREW_E2E_RUN) {
+  if (fs.existsSync(runsDir))
+    for (const f of fs.readdirSync(runsDir)) {
       try {
-        fs.rmSync(path.join(dataDir, f));
+        fs.rmSync(path.join(runsDir, f), { recursive: true });
       } catch {
-        /* in use */
+        /* still held open by a running server */
       }
     }
-const dbFile = path.join(dataDir, `e2e-${Date.now()}.db`);
+  process.env.ANYBREW_E2E_RUN = `run-${Date.now()}`;
+}
+const dbFile = path.join(runsDir, process.env.ANYBREW_E2E_RUN, 'anybrew.db');
 
 export default defineConfig({
   testDir: './e2e',
   workers: 1,
-  reporter: 'list',
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: `http://127.0.0.1:${PORT}` },
   webServer: {
     command: 'npm run build -w web && npm run start -w server',

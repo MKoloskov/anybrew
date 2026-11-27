@@ -20,14 +20,28 @@ Everything is in one file: `server\data\anybrew.db`. Deleting it resets the app 
 
 - **Pictures:** uploaded images are files in `server\data\uploads`.
 - **Backup:** `npm run backup` writes a timestamped copy of the database to `server\data\backups` and keeps the newest 30. It also copies every new picture into `server\data\backups\uploads`; that folder is shared by all copies and never pruned. To restore: stop the server, put the chosen copy back as `server\data\anybrew.db` (delete `anybrew.db-wal` and `anybrew.db-shm`), and copy `backups\uploads` into `server\data\uploads`.
+- **Nightly copy outside the repository:** `npm run backup:copy` writes a backup as above, then copies the database copies and `backups\uploads` to `X:\Campaign Manager\backups` (or to the folder given after `--`). Only new files are copied; the newest 30 copies are kept there too, and no picture is removed. Each run adds a line to `backup-log.txt` in that folder. The Windows scheduled task "AnyBrew nightly backup" runs it every night at 03:00, or at the next chance if the PC was off. Set it up, change it or remove it with `scripts\install-backup-task.ps1` (options `-Target`, `-At`, `-Remove`).
 - **Export:** the Data tab downloads the whole System. With "Include pictures" (the default) it is a ZIP file holding `export.json` and every uploaded picture of the System; without, it is one JSON file. Either can be imported as a new System; a JSON file brings no pictures.
+
+## Working on a branch
+
+Every task is built on its own branch, made from the latest `main` and named after the task (for example `f11-ci`). Its work and its fixes stay on that branch. It is merged into `main` as one squash commit, and only when the owner says so. After the merge the branch is deleted.
+
+A branch never runs on the live data. A table migration or a schema change that is not merged yet would change the live database for good, and `main` would then refuse to start on it. So the server refuses to open `server\data\anybrew.db` from any branch but `main`. On a branch, start the app with:
+
+    npm run dev:copy
+
+It copies the live database and pictures once into `server\data\branches\<branch>\` and runs the app on that copy at http://localhost:5174 (server on port 3002), so it can run next to the live app. Later runs keep working on the same copy; `npm run dev:copy -- --fresh` makes a new one. The copy can be deleted after the merge. Setting `ANYBREW_ALLOW_LIVE_DB=1` switches the check off; don't.
 
 ## Checks
 
+GitHub Actions runs the type check, the server tests, the schema check and the browser tests on every push and pull request (`.github\workflows\ci.yml`). A failed run shows as a red mark on the commit and the branch, and its browser test report can be downloaded from the run.
+
 | Command | What it proves |
 |---|---|
+| `npm run typecheck` | The TypeScript of the server and of the web app compiles. |
 | `npm test` | Server tests: accounts, invites, the change log, export/import, that a player cannot receive hidden data through any endpoint, and that campaigns and Systems stay closed to outsiders. |
-| `npm run test:browser` | A real browser plays a DM and two players of different campaigns through setup, invites, a note with secret parts, the campaign wall, history and undo. Screenshots land in `e2e\screenshots`. |
+| `npm run test:browser` | A real browser plays a DM and two players of different campaigns through setup, invites, a note with secret parts, the campaign wall, history and undo. Screenshots land in `e2e\screenshots`. Each run has its own database and pictures in `server\data\e2e`. |
 | `npm run schema:check -w server` | The schemas in the code match the accepted snapshot. After a schema change it lists what the change needs (see the top of `server\src\schemas\versions.ts`). |
 | `npm run schema:accept -w server` | Stores the schemas as the new snapshot, once nothing is missing. Commit `snapshot.json` with the code. |
 | `npm run schema:audit -w server` | Looks through the database for data stored under ids no schema knows. Changes nothing. |

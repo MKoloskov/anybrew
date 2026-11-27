@@ -17,7 +17,7 @@ The tasks themselves are in `TODOs.md` (F11 to F17, A12, and changed F1, F2, A1)
 | 6 | Releases go through a workflow that applies the migrations | **Accepted.** Built together with hosting. |
 | 7 | Persistent unique ids on all objects (MongoDB GUIDs) | **Principle accepted**, already true without MongoDB. One gap is closed: an import that keeps ids. |
 | 8 | Hosting: a simple AWS S3 CDN | **Rejected** as hosting. An S3-type storage is used for the off-server backup. |
-| 9 | A REST API so that Claude can set up the hosting itself | **Accepted in one reading:** the hosting provider must have an API. Not accepted: a REST API of the app itself. To be confirmed with Teuz. |
+| 9 | A REST API so that Claude can set up the hosting itself | **Accepted:** the hosting provider must have an API, through which Claude sets up the hosting. This reading was confirmed by the owner on 2026-11-21. |
 
 ## 2. Reasons
 
@@ -76,8 +76,8 @@ In cases 2 and 3 the pictures and backups move to an S3-type storage, and the se
 
 ### 9. API for setting up the hosting
 
-- **Accepted reading:** the provider has an API, and Claude sets up the server, DNS and deployment through it. Hetzner has an API and a command-line tool; deployment runs from GitHub Actions. The access token has narrow rights and is kept in secrets, never in the repository. Deleting a server or data needs the owner's confirmation each time. This is now part of A1 and F1.
-- **Not accepted:** a REST API of the app itself, open to the internet for administration. It is an extra way in, and the app's own API is tRPC.
+- **What it means (confirmed 2026-11-21):** the provider has an API, and Claude sets up the server, DNS and deployment through it. Hetzner has an API and a command-line tool; deployment runs from GitHub Actions. The access token has narrow rights and is kept in secrets, never in the repository. Deleting a server or data needs the owner's confirmation each time. This is now part of A1 and F1.
+- **Not meant and not built:** a REST API of the app itself, open to the internet for administration. It is an extra way in, and the app's own API is tRPC.
 
 ## 3. Order of work
 
@@ -110,5 +110,6 @@ In cases 2 and 3 the pictures and backups move to an S3-type storage, and the se
 
 ## 4. Open questions
 
-1. **Suggestion 9:** which reading did Teuz mean, an API of the hosting provider or an API of the app?
-2. **Suggestion 0 and the disk question:** does Teuz have a specific hosting platform without a persistent disk in mind? If so, the choice among the three ways in section 2 depends on it.
+None. Closed on 2026-11-21:
+1. **Suggestion 9** meant an API of the hosting provider, so it is accepted in full.
+2. **The disk question** is not pursued: the plan stays with a VPS, which has a persistent disk. The three ways in section 2 remain as a fallback only.

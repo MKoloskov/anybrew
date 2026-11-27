@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Summary
 
-Last updated: 2026-11-21, after the review of Teuz's suggestions on process and infrastructure. A commit is offered after each Summary update.
+Last updated: 2026-11-27, after Wave 1 of the foundation tasks (F8, F11, F13, F14) and the first green CI run on GitHub (F18). A commit is offered after each Summary update.
 A short picture of the project as it stands. The full plan and every decision are in `PLAN.md`; open work is in `TODOs.md`; the decisions on process and infrastructure are in `Teuz_plan.md`; how to run the app is in `..\README.md`.
 
 ## What it is
@@ -15,7 +15,10 @@ Claude writes the code. The owner tests behaviour and does not read code, so aut
 |---|---|
 | `X:\Campaign Manager\anybrew` | The app: `server\` (API, database, visibility filter), `web\` (browser app), `e2e\` (browser tests). |
 | `anybrew\website docs` | `PLAN.md`, this summary, `TODOs.md`, `Teuz_plan.md`. |
-| `anybrew\server\data` | The database `anybrew.db`, uploaded pictures in `uploads`, backups in `backups` (database copies, their pictures in `backups\uploads`, and the copies made before a schema change, `before-schema-…`). |
+| `anybrew\server\data` | The database `anybrew.db`, uploaded pictures in `uploads`, backups in `backups` (database copies, their pictures in `backups\uploads`, and the copies made before a schema change, `before-schema-…`). Also the data copies of branches in `branches\<branch>` and the throwaway data of browser test runs in `e2e`. |
+| `X:\Campaign Manager\backups` | The nightly copy of the backups, outside the repository, with `backup-log.txt`. |
+| `X:\Campaign Manager\tools` | The GitHub CLI (`gh\bin\gh.exe`), signed in to the owner's GitHub account, with its settings in `gh-config`. Claude uses it to read CI runs and their logs. |
+| `X:\Campaign Manager\tmp` | Temporary files of the sessions. Nothing is stored on drives C: or D: (`CLAUDE.md` Rule 5). |
 | `X:\Campaign Manager\Chronica Exports` | The 15 Chronica JSON exports, the two English-name lists and the import report. |
 | `X:\Campaign Manager\Rules imports` | Class files converted from PDF handbooks (now: `Alternate Wizard.class.json`). |
 | `X:\Abyss\D&D Faerun Reboot` | The Obsidian vault: still the master copy for rules, spells and Elara's talent note. |
@@ -42,7 +45,8 @@ Claude writes the code. The owner tests behaviour and does not read code, so aut
 Accounts by invite link, Systems with a switcher, roles, campaigns with their wall, parties, entity and link storage, change log with undo, the server-side visibility filter with tests, export and import of a whole System, a backup command.
 - **Pictures in the backup and the export (F3, 2026-11-18).** `npm run backup` copies the database and every new picture into one shared `backups\uploads` folder that is never pruned, so every database copy finds its pictures. The Data tab exports a ZIP file with the System and all its pictures (replaced ones too, so an undo still finds them), or a plain JSON file with "Include pictures" unticked. Importing a ZIP creates a new System with its pictures under new ids; old JSON files still import, without pictures. Only the DM can export.
 - **Schema versioning (F5, 2026-11-18).** Every System records the version of the schemas its data fits. A numbered list of schema changes (`server\src\schemas\versions.ts`) carries stored data along when a schema changes: values, audience overrides, translations, pictures and the change log follow a renamed, removed, moved or converted field. It runs on server start, after a full copy of the database to `backups\before-schema-v<n>-<time>.db`, and on import of an older export; data from a newer version of the app is refused. A schema change never shows a field to more people than before, and a change of who sees a field by default must be stated on purpose. A server test compares the schemas with an accepted snapshot of every id (`snapshot.json`) and fails, with the lines to write, when a schema changed without the matching entry. The live System is at version 0, the schemas of 2026-11-18.
-Missing: deployment to the VPS and the scheduled nightly backup with an off-server copy. Both come after the structure of the app is built (see "Order of work" below). Until then a nightly backup on the owner's PC is planned (F8, not built).
+- **Nightly backup on the owner's PC (F8, 2026-11-27).** The Windows scheduled task "AnyBrew nightly backup" runs `npm run backup:copy` every night at 03:00, or at the next chance if the PC was off. It writes a backup and copies the database copies and pictures to `X:\Campaign Manager\backups`, only what is new, keeping the newest 30 copies, and adds a line to `backup-log.txt`. That folder is on the same drive X: as the live data: it guards against a broken database or a mistake, not against a failed drive. The task is set up, changed or removed with `scripts\install-backup-task.ps1`.
+Missing: deployment to the VPS and the backup off the server. Both come after the structure of the app is built (see "Order of work" below).
 
 **Phase 1, Character sheets — complete.**
 - Character sheet built from the Chronica stat groups, with formulas, tick boxes, pools, lists and tables; sheet search; custom sections and fields on a single character.
@@ -106,25 +110,27 @@ Missing: deployment to the VPS and the scheduled nightly backup with an off-serv
 
 ## How the work is run
 
-Today every change is committed straight to `main` of the GitHub repository, and the tests run by hand. There is no CI and no ESLint.
+**Built 2026-11-27 (Wave 1):**
+- **One branch per task** (F13, `CLAUDE.md` Rule 4 and the README): made from the latest `main`, named after the task; work and fixes stay on it; it is squash-merged into `main` only on the owner's explicit word, then deleted. Wave 1 itself is on the branch `wave-1-foundation`.
+- **A branch runs on a copy of the data** (F14): `npm run dev:copy` copies the live database and pictures once into `server\data\branches\<branch>` and runs the app on it at http://localhost:5174, next to the live app. The server refuses to open the live database from any branch but `main`, so an unmerged migration cannot reach the live data. The browser tests also keep their own data folder now; until 2026-11-27 they wrote their pictures into the live uploads folder.
+- **CI on GitHub Actions** (F11) on every push and pull request: type check of server and web, server tests, the schema check and the browser tests. The first run on GitHub found that on Linux the browser tests deleted the data folder of their own running server; that is fixed, and the branch `wave-1-foundation` is green (F18). The browser test report of a failed run can be downloaded from the run.
 
-**Decided 2026-11-21, not built** (`Teuz_plan.md`, tasks F11 to F17 and A12):
+**Decided 2026-11-21, not built yet** (`Teuz_plan.md`, tasks F12, F15 to F17 and A12):
 - **The stack stays.** MongoDB, Express and plain JavaScript were considered and rejected; so was AWS S3 as hosting, because the app needs a running server and pictures are handed out only after a visibility check. The VPS with Docker and Caddy stays the plan.
-- **One branch per task**, squash-merged into `main` only on the owner's explicit word (F13). A branch is started on a copy of the database and pictures, never on the live data (F14).
-- **CI on GitHub** on every push: type check, server tests, browser tests, the schema check (F11), ESLint (F12), and a check that migration numbers are consecutive (F15).
+- **More in CI:** ESLint (F12) and a check that migration numbers are consecutive (F15). Branch protection on `main` is the owner's step (A12).
+- **Hosting is set up by Claude through the provider's API** (server, DNS, deployment), with a narrow token kept in secrets; the app itself gets no outward admin API.
 - **Releases**, once the app is hosted: a `release` branch that only points at a checked commit of `main`, and a workflow that copies the database, migrates, validates and returns to the copy on failure (F16).
 - **Ids:** every object keeps its id for life. Importing a System gives new ids on purpose (a copy); a "restore with the same ids" mode is added before hosting (F17).
 - **If a hosting ever has no persistent disk:** attach a volume, or replicate SQLite to an S3-type storage, or move the database to a managed service through Drizzle. Not needed on a VPS.
 
 ## What is next
 
-**Process first — decided 2026-11-21:** F13, F11, F14, F12 and F15 come before further feature work, so that every later task runs in its own branch with automatic tests.
+**Order of the foundation tasks — decided 2026-11-27** (written in `TODOs.md`, section F): Wave 1 (F8, F13, F11, F14) is built. Next is F17, the restore import that keeps ids, before U4b, so that U4b's pictures go into both kinds of import at once. F15, F12, F9 and F19 come between feature tasks.
 
 **Order of work — decided 2026-11-18** (`PLAN.md` section 7): structure first, hosting after, players last.
 - First the structure of the whole app is built on the owner's PC, every section in its working shape, and some content is put in.
 - Then hosting: the VPS and domain (A1), deployment set up through the provider's API (F1), the nightly backup to an S3-type storage off the server (F2) and the release workflow (F16).
 - Then the security review of the visibility filter (F6), and only after it are players invited.
-- Next on the foundation side: the nightly backup on the owner's PC (F8). Schema versioning (F5) is built.
 
 **Character UX rework and Player Requests — decided 2026-11-17, U1 to U4a built** (`PLAN.md` section 10, tasks U4c to U10).
 - U4c: the owner checks Player Requests as the DM and as a player, on PC and phone (the list of what to check is in the task).
@@ -153,16 +159,17 @@ Today every change is committed straight to `main` of the GitHub repository, and
 
 ## Open points
 
-- Two questions to Teuz are open (`Teuz_plan.md` section 4): whether "a REST API to set up the hosting" meant an API of the hosting provider (accepted) or of the app (not accepted), and whether a specific hosting without a persistent disk was meant.
 
 - Schema changes cannot yet remove or rename a whole entity type; the schema check refuses it until that is built (F10).
 - The 88 features still store their old "Category" text from before the Type and Class split; nobody receives it (F9).
 - The VPS account and the domain are not bought yet, on purpose: hosting comes after the structure is built. The exact address is not chosen. Proposed: Hetzner Cloud, Helsinki.
-- Until hosting, the only copy of the data is on the owner's PC; the nightly backup to a second drive or a cloud folder (F8) is not set up yet and needs a target folder from the owner.
+- Until hosting, all copies of the data are on the owner's PC, on drive X:; there is no copy on another drive or off the PC.
+- The Wave 1 branch `wave-1-foundation` is pushed and green, but not merged into `main`; the merge waits for the owner's word. Branch protection on `main` (A12) is not switched on yet.
+- Some server tests still write temporary files to drive C: (F19).
 - Where the "structure" ends is not written down yet: which sections must exist before hosting.
 - Imported characters have no owners and are visible to the DM only, because the export has no player names.
 - 12 English item names in `Chronica Exports\English names - added at import.md` wait for approval.
-- Picture files that were replaced or removed stay on disk (task F7); they are no longer served. The backup picture folder is never pruned either.
+- Picture files that were replaced or removed stay on disk (task F7); they are no longer served. The backup picture folders are never pruned either. Some of the files in the live uploads folder may be pictures from earlier browser test runs.
 - Class table values are shown on the sheet but do not fill sheet fields such as spell slots.
 - Home and Preview are first versions; their final design waits for the owner (U5, U6). On Home, empty values show as "–".
 - A new message in a request shows up within 10 seconds, with the regular refresh; there is no other notice, and inside a character sheet the count is not shown.

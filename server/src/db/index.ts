@@ -4,6 +4,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import path from 'node:path';
 import fs from 'node:fs';
 import { migrateSchemas } from '../schemas/migrate';
+import { guardLiveDb } from './live-guard';
 import * as schema from './schema';
 
 export type DB = ReturnType<typeof openDb>;
@@ -12,6 +13,7 @@ const migrationsFolder = path.resolve(import.meta.dirname, '../../drizzle');
 
 /** Opens the database and migrates its tables and its stored data. Pass ':memory:' for tests. */
 export function openDb(file: string) {
+  guardLiveDb(file);
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const sqlite = new Database(file);
   sqlite.pragma('journal_mode = WAL');
