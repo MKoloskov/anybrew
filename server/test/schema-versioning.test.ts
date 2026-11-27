@@ -1,7 +1,6 @@
 import Database from 'better-sqlite3';
 import { eq } from 'drizzle-orm';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDb } from '../src/db';
@@ -14,6 +13,7 @@ import type { EntitySchema, SchemaGroup, SchemaNode } from '../src/schemas/types
 import { currentSchemaVersion, schemaMigrations, type SchemaMigration, type SchemaOp } from '../src/schemas/versions';
 import { DM_ONLY, EVERYONE, type Audience } from '../src/visibility';
 import { code, world } from './helpers';
+import { testDir } from './tmp';
 
 const T = 'vtest';
 const field = (id: string, type: 'text' | 'number' | 'select' | 'longtext' = 'text', extra: object = {}): SchemaNode => ({ kind: 'field', id, label: id, type, ...extra });
@@ -328,7 +328,7 @@ describe('schema migration: stored data follows the schema', () => {
 
   it('a database file gets a safety copy before its data is migrated, a failed migration changes nothing, and newer data stops the start', async () => {
     registerSchema(v1);
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'anybrew-schema-'));
+    const dir = testDir('anybrew-schema-');
     const file = path.join(dir, 'test.db');
     try {
       let db = openDb(file);

@@ -3,7 +3,6 @@ import { eq } from 'drizzle-orm';
 import Fastify from 'fastify';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { registerArchiveRoutes } from '../src/archive';
@@ -11,13 +10,14 @@ import { mirrorUploads } from '../src/backup-uploads';
 import { files } from '../src/db/schema';
 import { registerFileRoutes } from '../src/files';
 import { world, type Client } from './helpers';
+import { testDir } from './tmp';
 
 // Uploaded pictures in the ZIP export and import, and in the backup command (task F3).
 
 const dirs: string[] = [];
 afterAll(() => dirs.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
 const tempDir = () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'anybrew-archive-'));
+  const dir = testDir('anybrew-archive-');
   dirs.push(dir);
   return dir;
 };

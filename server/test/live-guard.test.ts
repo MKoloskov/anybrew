@@ -1,8 +1,8 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { currentBranch, guardLiveDb, LIVE_DB_FILE } from '../src/db/live-guard';
+import { testDir } from './tmp';
 
 // Task F14: a branch never opens the live database; it works on a copy (npm run dev:copy).
 describe('live database guard', () => {
@@ -38,7 +38,8 @@ describe('live database guard', () => {
   });
 
   it('reads the branch from .git, also in a worktree', () => {
-    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'anybrew-git-'));
+    // Inside the repository's data folder. currentBranch reads only this folder's own .git, never a parent's.
+    const repo = testDir('anybrew-git-');
     try {
       expect(currentBranch(repo)).toBeNull();
       fs.mkdirSync(path.join(repo, '.git'));

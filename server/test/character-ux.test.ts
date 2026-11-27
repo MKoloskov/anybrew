@@ -1,7 +1,6 @@
 import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
@@ -11,6 +10,7 @@ import { registerFileRoutes } from '../src/files';
 import { effectiveSchema, getSchema, listModules, listSchemas } from '../src/schemas';
 import { allFields, type SchemaGroup, type SchemaNode } from '../src/schemas/types';
 import { code, world, type Client } from './helpers';
+import { testDir } from './tmp';
 
 const ALL = { all: true, players: [], parties: [] };
 const SECRET = 'SECRET-';
@@ -322,7 +322,7 @@ describe('portrait gallery', () => {
     const w = await world(['alice', 'bob']);
     const alice = w.players.alice!;
     const bob = w.players.bob!;
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'anybrew-test-'));
+    const dir = testDir('anybrew-test-');
     dirs.push(dir);
     const app = Fastify();
     await app.register(cookie);
