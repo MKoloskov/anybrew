@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Test plan
 
-Last updated: 2026-11-28 (wave 2: F9 merged, nothing to check by hand).
+Last updated: 2026-11-28 (wave 2: the checks of round A are added as its tasks are merged).
 The owner's checks of what is built: what to do in the app, and what should happen. Automated tests already cover each of these; this list is for the owner's own eyes and hands.
 
 ## How to use it
@@ -99,6 +99,27 @@ The tasks of wave 2 are checked together, once the wave is complete. Each task t
 - [ ] Run `npm install` (a task of the wave may have added a package), then `npm run dev:copy -- --fresh`. It copies the live data once and prints the address.
 - [ ] Open http://localhost:5174. You see your own System with your data; nothing you do here changes the live data.
 - [ ] When done, close the window and run `git switch main`. The live app starts with `npm run dev` as before.
+
+### C3 — the talent tree as a graph (merged 2026-11-28)
+
+On Elara's sheet, the page with the talent tree, on PC:
+- [ ] Each tree is a graph: talents as boxes in rows by tier, with lines from a talent to the ones that need it.
+- [ ] Taken, available and locked talents differ by colour and by mark (tick, ring, padlock with a dashed outline).
+- [ ] A talent that needs "any N talents of this tree" shows an "any N" mark.
+- [ ] A click on a box opens the talent's card under the graph, with the description; a second click or the cross closes it.
+- [ ] "Take" on the card marks the talent, the points line changes, and what needed it becomes available.
+- [ ] "Taken" and "Available" fade the other boxes.
+- [ ] "Cards" shows the old cards; after a reload the page still shows Cards. Switch back to "Graph".
+
+On a phone:
+- [ ] A wide tree scrolls sideways inside its own box; the page itself does not.
+- [ ] A talent can be taken by tapping its box and "Take".
+
+Decided by the flow:
+- The filter fades boxes in the graph instead of hiding them, so the lines stay in place.
+- A long name is cut to two lines in the box; the full name is on the card.
+- A prerequisite in another tree has no line; the box gets an "other tree" mark.
+- The chosen view is one choice for all characters in the browser, not one per character.
 
 ### In the wave so far, nothing to check by hand
 

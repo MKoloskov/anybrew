@@ -33,7 +33,7 @@ A new task gets the next free number in its section. A finished task is moved to
 
 Planned 2026-11-28 (owner: many tasks at once, checked together; `CLAUDE.md` Rule 6). The wave branch is `wave-2`. Each task below is one cloud flow on its own branch, started from `wave-2` and squash-merged back into it by the coordinator. The tasks keep their rows and ratings in their own sections; this is only the order. A round starts when the round before it is merged, because its tasks build on that code. How a session runs a round is written in `multi-plan.md`. The owner checks the whole wave at the end, with the steps collected in `Test-plan.md`, and then gives the word for `main`.
 
-**In the wave already:** F22, F19, F15, F20, F9.
+**In the wave already:** F22, F19, F15, F20, F9, C3.
 
 **Round A — eight flows side by side, parts that do not depend on each other (started 2026-11-28; F9 is merged, the rows below are running or wait for their merge):**
 
@@ -41,7 +41,6 @@ Planned 2026-11-28 (owner: many tasks at once, checked together; `CLAUDE.md` Rul
 |---|---|---|---|
 | I1 | Inventory on the sheet | Opus 5.5 | sheet components, schema snapshot, maybe a table migration |
 | S11 | Shared library browser; Spells like Features | Opus 5.5 | `Lists.tsx`, `System.tsx` |
-| C3 | Talent tree as a graph | Opus 5.5 | `TalentTree.tsx` only |
 | S8 | Glossary terms highlighted in long texts | Opus 5.5 | `RichText.tsx` |
 | S9 | Bulk translation export and import | Opus 5.5 | `Data.tsx` |
 | W1 | Wiki pages | Opus 5.5 | schema snapshot, `System.tsx` |
@@ -130,7 +129,6 @@ Order of the F tasks (owner, 2026-11-27):
 |---|---|---|---|---|
 | C1 | Feed class table values into sheet fields (spell slots and other per-level numbers) instead of only showing the table line. | P2 | 3 | Opus 5.5 (medium) |
 | C2 | Remove the free-text Class field on Identity, or fill it from the class list. | P3 | 2 | Sonnet 5.5 |
-| C3 | Draw the talent tree as a graph with connecting lines instead of cards. | P3 | 3 | Opus 5.5 (medium) |
 | C4 | Rename the items of A2 in the app after approval. | P3 | 1 | Haiku 5.5 |
 | C5 | Convert further class handbooks from PDF to class files and import them (one PDF per session). | P3 | 2 | Opus 5.5 (medium) |
 
@@ -235,6 +233,7 @@ Not tasks until the owner asks:
 
 | ID | Task | Finished |
 |---|---|---|
+| C3 | The talent tree is drawn as a graph (`web/src/components/TalentGraph.tsx`, used by `TalentTree.tsx`): one node per talent with name, cost and type, a line from every prerequisite to the talent that needs it, rows by tier from the lowest (a talent without a tier sits below its prerequisites). The state shows by colour and by shape: a filled tick for taken, a ring for available, a padlock and a dashed outline for locked. A talent that needs "any N talents of this tree" has an "any N" mark, one whose prerequisite is in another tree an "other tree" mark. A node is a button, also by keyboard; choosing it opens the talent's full card under the graph with the same Take, Untake and Contract level controls. The All / Taken / Available filter fades the other nodes instead of hiding them. The cards stay as a second view behind a "Graph / Cards" switch, remembered per browser (`talent-view`); the graph is the default. A wide tree scrolls sideways inside its own box. Drawn in SVG with its own layout, no new package; no server change. Browser test `e2e/w2-c3-talent-graph.spec.ts` (DM, the owner on a phone); one step added in `e2e/phase1.spec.ts`. The owner's check is C3 in `Test-plan.md`. Built by a cloud flow (Opus 5.5). In `wave-2`. | 2026-11-28 |
 | F9 | The old "Category" values of features are deleted: schema change version 1 in `server/src/schemas/versions.ts`, the first real entry of the list, a `remove` of `category` on the type `feature`. A System at version 0 loses the value, its audience override and its translation at the next server start (after the usual safety copy of the database), and an older export file loses them at import; `ftype`, `class` and every other value stay, and other types are not touched. The schema check (`fingerprint.ts`) now accepts a `remove` of an id that is already retired, and still refuses an unknown id; `category` stays retired. The versioning tests start from an empty list, and the guard test uses the real one. 4 server tests in `server/test/category-values.test.ts`, one more in `schema-versioning.test.ts`. No check by hand for the owner: the value was shown nowhere. Built by a cloud flow (Sonnet 5.5, 103 seconds). In `wave-2`. | 2026-11-28 |
 | A1 | Hosting account and domain, started on the owner's word of 2026-11-27, ahead of the structure (`PLAN.md` section 7). The address is `anybrew.quest`, bought at Namecheap for two years (auto-renew on, domain privacy on). A Hetzner Cloud account with the project "AnyBrew" and a Read & Write API token, saved in `X:\Campaign Manager\misc\hetzner-token.txt` (outside the repository) and checked against the API. Claude created the empty DNS zone `anybrew.quest` in the project; the owner set the domain's nameservers at Namecheap to Hetzner's (`hydrogen.ns.hetzner.com`, `oxygen.ns.hetzner.com`, `helium.ns.hetzner.de`), confirmed by public DNS lookups. No server exists yet; F1 creates it. | 2026-11-28 |
 | F20 | "Import as a copy" is limited to someone who runs a System on the server, like Restore and like creating an empty System (owner's decision, 2026-11-28). `importSystem` in `server/src/routers/system.ts` refuses both kinds of import before anything is written; the JSON import and the ZIP route share the check (the ZIP route answers 403, "Only a DM can import a System"). The web app needed no change: the Data tab is shown to a DM only, so this closes the way around the app, not a button. No other way for a player to make a System was found. Two server tests (`restore.test.ts`, `archive.test.ts`). No check by hand for the owner: a player has no screen for it. Built by a cloud flow (Sonnet 5.5, 92 seconds). In `wave-2`. | 2026-11-28 |
