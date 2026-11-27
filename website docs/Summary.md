@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Summary
 
-Last updated: 2026-11-27, after Wave 1 of the foundation tasks (F8, F11, F13, F14) and the first green CI run on GitHub (F18). A commit is offered after each Summary update.
+Last updated: 2026-11-27, after the import that keeps ids, "Restore" (F17), now in `main`; Wave 1 is in `main` too, and `main` is pushed to GitHub. A commit is offered after each Summary update.
 A short picture of the project as it stands. The full plan and every decision are in `PLAN.md`; open work is in `TODOs.md`; the decisions on process and infrastructure are in `Teuz_plan.md`; how to run the app is in `..\README.md`.
 
 ## What it is
@@ -44,6 +44,7 @@ Claude writes the code. The owner tests behaviour and does not read code, so aut
 **Phase 0, Foundation — built, runs on the owner's PC.**
 Accounts by invite link, Systems with a switcher, roles, campaigns with their wall, parties, entity and link storage, change log with undo, the server-side visibility filter with tests, export and import of a whole System, a backup command.
 - **Pictures in the backup and the export (F3, 2026-11-18).** `npm run backup` copies the database and every new picture into one shared `backups\uploads` folder that is never pruned, so every database copy finds its pictures. The Data tab exports a ZIP file with the System and all its pictures (replaced ones too, so an undo still finds them), or a plain JSON file with "Include pictures" unticked. Importing a ZIP creates a new System with its pictures under new ids; old JSON files still import, without pictures. Only the DM can export.
+- **Two kinds of import (F17, 2026-11-27).** The Data tab offers "Import as a copy" (a new System beside the others, with new ids and page addresses, as before) and "Restore": the same System again with every id kept, for a server that does not hold it, such as the move to the VPS. A restore is refused, with nothing written, when the server already holds the System or any single part of the file; the message names the System in the way. Only someone who runs a System on the server may restore. People come back too: an account with the same login name on the server is taken as the same person, and a missing member account is made again under its old id without a password. Nobody can log in to such an account until the DM sets a password on the People tab, where it is marked "No password yet". The export file holds no passwords. On the owner's PC a restore of the live System is always refused, because the System is there.
 - **Schema versioning (F5, 2026-11-18).** Every System records the version of the schemas its data fits. A numbered list of schema changes (`server\src\schemas\versions.ts`) carries stored data along when a schema changes: values, audience overrides, translations, pictures and the change log follow a renamed, removed, moved or converted field. It runs on server start, after a full copy of the database to `backups\before-schema-v<n>-<time>.db`, and on import of an older export; data from a newer version of the app is refused. A schema change never shows a field to more people than before, and a change of who sees a field by default must be stated on purpose. A server test compares the schemas with an accepted snapshot of every id (`snapshot.json`) and fails, with the lines to write, when a schema changed without the matching entry. The live System is at version 0, the schemas of 2026-11-18.
 - **Nightly backup on the owner's PC (F8, 2026-11-27).** The Windows scheduled task "AnyBrew nightly backup" runs `npm run backup:copy` every night at 03:00, or at the next chance if the PC was off. It writes a backup and copies the database copies and pictures to `X:\Campaign Manager\backups`, only what is new, keeping the newest 30 copies, and adds a line to `backup-log.txt`. That folder is on the same drive X: as the live data: it guards against a broken database or a mistake, not against a failed drive. The task is set up, changed or removed with `scripts\install-backup-task.ps1`.
 Missing: deployment to the VPS and the backup off the server. Both come after the structure of the app is built (see "Order of work" below).
@@ -111,21 +112,21 @@ Missing: deployment to the VPS and the backup off the server. Both come after th
 ## How the work is run
 
 **Built 2026-11-27 (Wave 1):**
-- **One branch per task** (F13, `CLAUDE.md` Rule 4 and the README): made from the latest `main`, named after the task; work and fixes stay on it; it is squash-merged into `main` only on the owner's explicit word, then deleted. Wave 1 itself is on the branch `wave-1-foundation`.
+- **One branch per task** (F13, `CLAUDE.md` Rule 4 and the README): made from the latest `main`, named after the task; work and fixes stay on it; it is squash-merged into `main` only on the owner's explicit word, then deleted. Wave 1 and F17 were each squash-merged into `main` on 2026-11-27 and pushed.
 - **A branch runs on a copy of the data** (F14): `npm run dev:copy` copies the live database and pictures once into `server\data\branches\<branch>` and runs the app on it at http://localhost:5174, next to the live app. The server refuses to open the live database from any branch but `main`, so an unmerged migration cannot reach the live data. The browser tests also keep their own data folder now; until 2026-11-27 they wrote their pictures into the live uploads folder.
 - **CI on GitHub Actions** (F11) on every push and pull request: type check of server and web, server tests, the schema check and the browser tests. The first run on GitHub found that on Linux the browser tests deleted the data folder of their own running server; that is fixed, and the branch `wave-1-foundation` is green (F18). The browser test report of a failed run can be downloaded from the run.
 
-**Decided 2026-11-21, not built yet** (`Teuz_plan.md`, tasks F12, F15 to F17 and A12):
+**Decided 2026-11-21, not built yet** (`Teuz_plan.md`, tasks F12, F15, F16 and A12):
 - **The stack stays.** MongoDB, Express and plain JavaScript were considered and rejected; so was AWS S3 as hosting, because the app needs a running server and pictures are handed out only after a visibility check. The VPS with Docker and Caddy stays the plan.
 - **More in CI:** ESLint (F12) and a check that migration numbers are consecutive (F15). Branch protection on `main` is the owner's step (A12).
 - **Hosting is set up by Claude through the provider's API** (server, DNS, deployment), with a narrow token kept in secrets; the app itself gets no outward admin API.
 - **Releases**, once the app is hosted: a `release` branch that only points at a checked commit of `main`, and a workflow that copies the database, migrates, validates and returns to the copy on failure (F16).
-- **Ids:** every object keeps its id for life. Importing a System gives new ids on purpose (a copy); a "restore with the same ids" mode is added before hosting (F17).
+- **Ids:** every object keeps its id for life. Importing a System as a copy gives new ids on purpose; the "Restore" import keeps them (F17, built, see Phase 0).
 - **If a hosting ever has no persistent disk:** attach a volume, or replicate SQLite to an S3-type storage, or move the database to a managed service through Drizzle. Not needed on a VPS.
 
 ## What is next
 
-**Order of the foundation tasks — decided 2026-11-27** (written in `TODOs.md`, section F): Wave 1 (F8, F13, F11, F14) is built. Next is F17, the restore import that keeps ids, before U4b, so that U4b's pictures go into both kinds of import at once. F15, F12, F9 and F19 come between feature tasks.
+**Order of the foundation tasks — decided 2026-11-27** (written in `TODOs.md`, section F): Wave 1 (F8, F13, F11, F14) and F17, the restore import that keeps ids, are built. Next is U4b, whose pictures go into both kinds of import. F15, F12, F9, F19 and F20 come between feature tasks.
 
 **Order of work — decided 2026-11-18** (`PLAN.md` section 7): structure first, hosting after, players last.
 - First the structure of the whole app is built on the owner's PC, every section in its working shape, and some content is put in.
@@ -164,7 +165,9 @@ Missing: deployment to the VPS and the backup off the server. Both come after th
 - The 88 features still store their old "Category" text from before the Type and Class split; nobody receives it (F9).
 - The VPS account and the domain are not bought yet, on purpose: hosting comes after the structure is built. The exact address is not chosen. Proposed: Hetzner Cloud, Helsinki.
 - Until hosting, all copies of the data are on the owner's PC, on drive X:; there is no copy on another drive or off the PC.
-- The Wave 1 branch `wave-1-foundation` is pushed and green, but not merged into `main`; the merge waits for the owner's word. Branch protection on `main` (A12) is not switched on yet.
+- Branch protection on `main` (A12) is not switched on yet.
+- "Import as a copy" is open to every logged-in account, a player too, who then becomes DM of the new System; whether it gets the same limit as Restore is not decided (F20).
+- A System cannot be deleted in the app, so a restore can be tried on the owner's PC only with an empty data folder.
 - Some server tests still write temporary files to drive C: (F19).
 - Where the "structure" ends is not written down yet: which sections must exist before hosting.
 - Imported characters have no owners and are visible to the DM only, because the export has no player names.

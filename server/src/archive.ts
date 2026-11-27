@@ -6,7 +6,7 @@ import path from 'node:path';
 import { userFromToken } from './auth';
 import type { DB } from './db';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES } from './images';
-import { buildExport, exportSchema, importSystem } from './routers/system';
+import { buildExport, exportSchema, importMode, importSystem } from './routers/system';
 import { requireDm, viewerFor } from './trpc';
 
 // A whole System with its pictures as one ZIP file:
@@ -76,7 +76,10 @@ export function registerArchiveRoutes(app: FastifyInstance, db: DB, cookieName: 
       .send(Buffer.from(buildExportZip(db, systemId, uploadsDir)));
   });
 
-  /** Creates a new System from a ZIP export. The caller becomes its DM. */
+  /**
+   * Creates a System from a ZIP export. The caller becomes its DM.
+   * With ?mode=restore the ids of the file are kept (see importSystem).
+   */
   app.post('/api/import', { bodyLimit: MAX_ARCHIVE_BYTES }, (req, reply) => {
     const user = userOf(req.cookies);
     if (!user) return reply.code(401).send({ error: 'Log in first' });
@@ -87,12 +90,16 @@ export function registerArchiveRoutes(app: FastifyInstance, db: DB, cookieName: 
     } catch {
       return reply.code(400).send({ error: 'This is not a system export file' });
     }
+    const mode = importMode.safeParse((req.query as { mode?: string }).mode ?? 'copy');
+    if (!mode.success) return reply.code(400).send({ error: 'Unknown kind of import' });
     try {
-      const systemId = importSystem(db, parsed.data, user.id, { dir: uploadsDir, bytes: parsed.bytes });
+      const systemId = importSystem(db, parsed.data, user.id, { dir: uploadsDir, bytes: parsed.bytes }, mode.data);
       return reply.send({ systemId });
     } catch (e) {
-      // A file this version cannot take (saved by a newer version of the app) is the sender's to fix.
-      if (e instanceof TRPCError && e.code === 'BAD_REQUEST') return reply.code(400).send({ error: e.message });
+      // A file this version cannot take, a restore of what is already here, or a restore by someone
+      // who may not: the sender is told why.
+      const status = e instanceof TRPCError ? { BAD_REQUEST: 400, CONFLICT: 409, FORBIDDEN: 403 }[e.code as string] : undefined;
+      if (status) return reply.code(status).send({ error: (e as TRPCError).message });
       throw e;
     }
   });

@@ -8,7 +8,10 @@ const SESSION_DAYS = 90;
 export const SESSION_MAX_AGE_SECONDS = SESSION_DAYS * 24 * 60 * 60;
 
 export const hashPassword = (password: string) => hash(password);
-export const verifyPassword = (passwordHash: string, password: string) => verify(passwordHash, password);
+/** Stored for an account that has no password yet (made again by a restore). No password matches it. */
+export const NO_PASSWORD = '';
+export const verifyPassword = async (passwordHash: string, password: string) =>
+  passwordHash !== NO_PASSWORD && (await verify(passwordHash, password));
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 

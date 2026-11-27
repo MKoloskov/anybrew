@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — TODOs
 
-Last updated: 2026-11-27 (Wave 1 done: F8, F11, F13, F14; F18 and F19 added; order of the F tasks written down; A13 added: finish moving Claude's data to X:; F18 done, CI green on GitHub. Next: F17, then U4b, pictures in messages).
+Last updated: 2026-11-27 (F17 done and merged into `main`: import that keeps ids, "Restore"; F21 done: `main` pushed, the Wave 1 branch deleted; F20 added. Next: U4b, pictures in messages).
 The single list of open work for this project. Every new task goes here, not into other files.
 First filled from `PLAN.md`, the README and the Chronica import documents; the code itself was not audited, so a task marked "check" may turn out to be done.
 
@@ -48,8 +48,8 @@ Order of work (owner, 2026-11-18): structure first, hosting after, players last.
 
 Order of the F tasks (owner, 2026-11-27):
 1. Wave 1, done: F8, F13, F11, F14.
-2. F17 next, before U4b, so that U4b's pictures go into both kinds of import at once.
-3. Between feature tasks: F15, F12, F9, F19 (F18 done).
+2. F17, done 2026-11-27. U4b follows; its pictures go into both kinds of import (copy and restore).
+3. Between feature tasks: F15, F12, F9, F19, F20 (F18 and F21 done).
 4. Hosting, after A1: F1, then F2 right after it, then F16.
 5. Before players are invited: F6.
 6. Only when needed: F10, and F7 after U4b.
@@ -62,7 +62,7 @@ Order of the F tasks (owner, 2026-11-27):
 | F12 | ESLint for `server` and `web` (TypeScript and React rules), existing findings fixed or switched off with a reason, added to CI (F11). | P3 | 2 | Sonnet 5.5 |
 | F15 | Check of migration numbering in CI: table migrations (`server/drizzle`) and schema changes (`versions.ts`) are consecutive, without repeats, and continue what `main` has; a branch takes its final numbers at the merge. | P3 | 2 | Sonnet 5.5 |
 | F16 | Release workflow: a `release` branch that only moves forward to a checked commit of `main`; the workflow copies the database, runs the migrations as its own step, validates (`schema:audit`, a short smoke test), switches to the new version, and returns to the copy and the previous version on failure. After F1. | P3 | 4 | Fable 5.2 |
-| F17 | Import of a System that keeps its ids ("restore"), next to today's import that makes a copy with new ids; refused when the ids already exist on the server. Before hosting. | P3 | 3 | Fable 5.2 |
+| F20 | "Import as a copy" is open to every logged-in account, a player too: the importer becomes DM of the new System and can fill the server's disk with it. Restore is already limited to someone who runs a System (F17); creating an empty System too. Decide whether the copy import gets the same limit, and build it with a server test. At the latest with F6. | P3 | 1 | Sonnet 5.5 |
 | F9 | Delete the 88 old "Category" values on features: the field was replaced by Type and Class on 2026-11-16 and its values stayed in the database. They are sent to nobody; they only travel in the export. The id `category` is already marked as never to be used again. | P4 | 1 | Haiku 5.5 |
 | F10 | Schema migrations for removing or renaming a whole entity type. The schema check refuses such a change until this exists; build it when a type first has to go or change its key. | P4 | 3 | Fable 5.2 |
 | F6 | Security review of the visibility filter before the first real players join the live server: every endpoint, search, links, images, imports, the ZIP export and import routes (`/api/export`, `/api/import`). After F1, before players are invited. | P3 | 4 | Fable 5.2 |
@@ -85,7 +85,7 @@ Decisions are in `PLAN.md` section 10.7. Build in this order; each step leaves t
 | ID | Task | Priority | Complexity | Model |
 |---|---|---|---|---|
 | U4c | Owner check of U4a: as a player, write a request on PC and phone and see the count beside "Requests"; as the DM, answer with formatted text, mark it resolved, find it in Archive, reopen it; write to a player from the DM's side; delete a request; log in as another player and see that the request is not there. | P2 | 1 | Owner |
-| U4b | Player Requests, step 2, pictures in messages: up to 10 pictures attached to a message, shown under its text and opened large; `request_files` table and its own address, served only to the request's player and the DMs; part of the ZIP export and import; server tests that another player never receives them, browser test. U4a is built. | P2 | 3 | Fable 5.2 |
+| U4b | Player Requests, step 2, pictures in messages: up to 10 pictures attached to a message, shown under its text and opened large; `request_files` table and its own address, served only to the request's player and the DMs; part of the ZIP export and of both kinds of import (a copy gives them new ids, a restore keeps them and refuses when one exists, F17); server tests that another player never receives them, browser test. U4a is built. | P2 | 3 | Fable 5.2 |
 | U5 | Preview page by the owner's design: which fields other players receive beyond the first version, and how the page looks. The server rule itself is built in U1. Needs the owner's design. | P3 | 2 | Fable 5.2 |
 | U6 | Home page of the sheet: the owner's design of the summary. | P3 | 2 | Opus 5.5 (medium) |
 | U7 | Spells Known page: spell slot allotments, spells per day rules, binding memorized spells for the day. Designed and built together with S4. | P3 | 4 | Opus 5.5 (medium) |
@@ -182,6 +182,8 @@ Not tasks until the owner asks:
 
 | ID | Task | Finished |
 |---|---|---|
+| F17 | Import that keeps ids, "Restore", next to "Import as a copy" (a choice on the Data tab; `mode` on `system.import` and `/api/import?mode=restore`; `importSystem` in `server/src/routers/system.ts`). The System, campaigns, parties, entries, links, requests, messages and pictures keep their ids, and the System its creation date. Refused with nothing written when the server holds the System or any single object of the file (the message names the System in the way), when a different picture file with the same id is on disk, or when the ids of the file are damaged or repeated. Only someone who runs a System on the server may restore. People: an account with the same id, or else the same login name, is taken as the same person; a missing member account is made again under its old id without a password (nobody can log in to it), marked "No password yet" for the DM on the People tab, who sets one, for a DM account made this way too. 10 server tests in `server/test/restore.test.ts` (their temporary files go to `server\data\test-tmp`), browser test `e2e/y-restore.spec.ts`. Found and fixed: a picture brought in by an import kept the uploader id of the file. No database change. Built on the branch `f17-restore-import`, merged into `main` on the owner's word. | 2026-11-27 |
+| F21 | Wave 1 merge finished on the owner's word: `wave-1-foundation` squash-merged into `main`, `main` pushed to GitHub, the branch deleted on the PC and on GitHub. The F17 branch was merged and deleted the same way. | 2026-11-27 |
 | F18 | First CI run on GitHub: the browser tests failed on Linux because Playwright loads its config in every worker and each load removed the e2e run folders, the running server's own folder too (Linux deletes open files), so every picture upload failed. Only the first load now picks and cleans the run folder (`ANYBREW_E2E_RUN`). The actions moved to v5 (Node 24). The run on `wave-1-foundation` is green in 1m37s. GitHub CLI 2.106.0 installed in `X:\Campaign Manager\tools\gh`, signed in, settings in `tools\gh-config` (pass `GH_CONFIG_DIR`). | 2026-11-27 |
 | F8 | Nightly backup on the owner's PC: `npm run backup:copy` (`server/src/backup-copy.ts`) writes a backup and copies the database copies and `backups\uploads` to `X:\Campaign Manager\backups`, only what is new, keeping the newest 30 copies, with a line per run in `backup-log.txt`; the Windows scheduled task "AnyBrew nightly backup" runs it at 03:00 or at the next chance, set up by `scripts\install-backup-task.ps1`; installed and run once with success. `backup.ts` now exports `writeBackup` and `pruneCopies`. | 2026-11-27 |
 | F11 | CI on GitHub Actions (`.github/workflows/ci.yml`), on every push and pull request: `npm ci`, type check of server and web (new root command `npm run typecheck`), server tests, `schema:check`, Playwright browser tests in Chromium; the browser test report is kept for 7 days when a run fails. A newer push cancels the older run. All checks pass on this PC; the first run on GitHub is F18. | 2026-11-27 |

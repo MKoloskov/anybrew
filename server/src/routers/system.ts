@@ -4,7 +4,7 @@ import { nanoid } from 'nanoid';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { destroyUserSessions, hashPassword, newToken } from '../auth';
+import { destroyUserSessions, hashPassword, newToken, NO_PASSWORD } from '../auth';
 import type { DB } from '../db';
 import { IMAGE_TYPES } from '../images';
 import {
@@ -38,6 +38,9 @@ const EXPORT_VERSION = 2;
 const systemId = z.string();
 const systemName = z.string().trim().min(1).max(80);
 const groupName = z.string().trim().min(1).max(60);
+
+export const importMode = z.enum(['copy', 'restore']);
+export type ImportMode = z.infer<typeof importMode>;
 
 type Reader = Pick<DB, 'select'>;
 
@@ -83,7 +86,7 @@ export const systemRouter = router({
     const isDm = viewer.role === 'dm';
     const system = ctx.db.select().from(systems).where(eq(systems.id, input.systemId)).get()!;
     const memberRows = ctx.db
-      .select({ userId: users.id, displayName: users.displayName, username: users.username, role: members.role })
+      .select({ userId: users.id, displayName: users.displayName, username: users.username, role: members.role, passwordHash: users.passwordHash })
       .from(members)
       .innerJoin(users, eq(users.id, members.userId))
       .where(eq(members.systemId, input.systemId))
@@ -106,6 +109,8 @@ export const systemRouter = router({
           role: m.role,
           // Login names are shown to the DM only.
           username: isDm ? m.username : undefined,
+          // An account that a restore made again has no password until the DM sets one.
+          needsPassword: isDm && m.passwordHash === NO_PASSWORD ? true : undefined,
         })),
       campaigns: campaignList,
       parties: partyList,
@@ -209,8 +214,10 @@ export const systemRouter = router({
         .from(members)
         .where(and(eq(members.systemId, input.systemId), eq(members.userId, input.userId)))
         .get();
-      // Never another DM: a DM changes their own password themselves.
-      if (!target || target.role !== 'player') throw new TRPCError({ code: 'FORBIDDEN' });
+      // Never another DM: a DM changes their own password themselves. The one exception is a DM
+      // whose account a restore made again: it has no password, so nobody could log in to change it.
+      const account = target && ctx.db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, input.userId)).get();
+      if (!target || (target.role !== 'player' && account?.passwordHash !== NO_PASSWORD)) throw new TRPCError({ code: 'FORBIDDEN' });
       const passwordHash = await hashPassword(input.newPassword);
       ctx.db.update(users).set({ passwordHash }).where(eq(users.id, input.userId)).run();
       destroyUserSessions(ctx.db, input.userId);
@@ -334,11 +341,14 @@ export const systemRouter = router({
     return buildExport(ctx.db, input.systemId);
   }),
 
-  /** Creates a new system from an export. The caller becomes its DM. */
-  import: authedProcedure.input(z.object({ data: z.unknown() })).mutation(({ ctx, input }) => {
+  /**
+   * Creates a system from an export. The caller becomes its DM.
+   * "copy" gives everything new ids; "restore" keeps the ids of the file (see importSystem).
+   */
+  import: authedProcedure.input(z.object({ data: z.unknown(), mode: importMode.default('copy') })).mutation(({ ctx, input }) => {
     const parsed = exportSchema.safeParse(input.data);
     if (!parsed.success) throw new TRPCError({ code: 'BAD_REQUEST', message: 'This is not a system export file' });
-    return { systemId: importSystem(ctx.db, parsed.data, ctx.user.id) };
+    return { systemId: importSystem(ctx.db, parsed.data, ctx.user.id, undefined, input.mode) };
   }),
 });
 
@@ -520,13 +530,29 @@ export function buildExport(db: DB, id: string): SystemExport {
   };
 }
 
+/** The ids a restore keeps are used in page addresses and file names, so only plain ones are taken. */
+const PLAIN_ID = /^[\w-]{1,64}$/;
+const LOGIN_NAME = /^[\p{L}\p{N}_.-]{2,32}$/u;
+
+type NewAccount = { id: string; username: string; displayName: string };
+
 /**
- * Imports into a brand-new system. Every system, campaign, party, entity, link, request and message id is replaced
- * with a fresh one across the whole document, so references inside values stay consistent
- * and nothing collides with the system the export came from.
+ * Imports an export file as a System, in one of two ways.
+ *
+ * "copy" (the default): a brand-new System. Every system, campaign, party, entity, link, request,
+ * message and picture id is replaced with a fresh one across the whole document, so references
+ * inside values stay consistent and nothing collides with the System the export came from.
+ * A member comes in only when their account is on this server.
+ *
+ * "restore": the same System again, for a server that does not hold it (a move to another server,
+ * or a return from an export). Every id is kept, so page addresses and later imports point at the
+ * same objects. It is refused, with nothing written, when the server already holds the System or
+ * any object of the file. Only someone who already runs a System here may restore. Members come
+ * back as people: an account with the same login name on this server is taken as the same person,
+ * and a missing account is made again under its old id, without a password, for the DM to set one.
  *
  * Pictures come in only when their bytes are given (from a ZIP export): each is written to the
- * uploads folder under its new id. A picture without bytes, or of a type we do not accept, is left
+ * uploads folder under its id. A picture without bytes, or of a type we do not accept, is left
  * out, and a field that held it shows an empty frame.
  */
 export function importSystem(
@@ -534,7 +560,11 @@ export function importSystem(
   source: SystemExport,
   importerId: string,
   pictures?: { dir: string; bytes: Map<string, Uint8Array> },
+  mode: ImportMode = 'copy',
 ): string {
+  const restore = mode === 'restore';
+  if (restore && !runsASystem(db, importerId))
+    throw new TRPCError({ code: 'FORBIDDEN', message: 'Only a DM can restore a System' });
   // A file from a newer version of the app holds data this version has no schemas for.
   try {
     assertKnownVersion(source.schemaVersion, 'This export');
@@ -551,32 +581,53 @@ export function importSystem(
     ...source.requests.flatMap((r) => [r.id, ...r.messages.map((m) => m.id)]),
     ...picturesIn.map((f) => f.id),
   ];
-  const newIds = new Map(oldIds.map((oldId) => [oldId, nanoid()]));
+
+  // Which ids change: all of them for a copy; for a restore only those of people who have
+  // another account id on this server.
+  const newIds = new Map<string, string>();
+  let accounts: NewAccount[] = [];
+  if (restore) {
+    if (new Set(oldIds).size !== oldIds.length || !oldIds.every((id) => PLAIN_ID.test(id)))
+      throw new TRPCError({ code: 'BAD_REQUEST', message: 'This export file cannot be restored: its ids are damaged' });
+    assertNotHere(db, source, picturesIn.map((f) => f.id));
+    accounts = matchPeople(db, source, newIds);
+  } else {
+    for (const oldId of oldIds) newIds.set(oldId, nanoid());
+  }
   let text = JSON.stringify(source);
   for (const [oldId, newId] of newIds) text = text.split(JSON.stringify(oldId)).join(JSON.stringify(newId));
   const data = JSON.parse(text) as SystemExport;
   const newSystemId = data.system.id;
 
+  const targets = picturesIn.map((f) => {
+    const id = newIds.get(f.id) ?? f.id;
+    return { f, id, bytes: pictures!.bytes.get(f.id)!, target: path.join(pictures!.dir, `${id}.${IMAGE_TYPES[f.mime]}`) };
+  });
+  // A restore writes pictures under ids that were used before, so a file may already lie there
+  // (the uploads folder was copied over, say). The same picture is left as it is; another one stops the restore.
+  const alreadyThere = new Set<string>();
+  for (const t of targets) {
+    if (!restore || !fs.existsSync(t.target)) continue;
+    if (!Buffer.from(t.bytes).equals(fs.readFileSync(t.target)))
+      throw new TRPCError({ code: 'CONFLICT', message: 'Not restored: another picture with the same id is already on this server. Nothing was changed.' });
+    alreadyThere.add(t.target);
+  }
+
   // The bytes are written first and taken away again if the database part fails.
+  const rewritten = new Map(data.files.map((row) => [row.id, row]));
   const written: string[] = [];
-  const fileRows = picturesIn.map((f) => {
-    const id = newIds.get(f.id)!;
-    const bytes = pictures!.bytes.get(f.id)!;
-    const target = path.join(pictures!.dir, `${id}.${IMAGE_TYPES[f.mime]}`);
-    fs.mkdirSync(pictures!.dir, { recursive: true });
-    fs.writeFileSync(target, bytes);
-    written.push(target);
-    return {
-      ...f,
-      id,
-      systemId: newSystemId,
-      entityId: newIds.get(f.entityId) ?? f.entityId,
-      size: bytes.length,
-    };
+  const fileRows = targets.map(({ id, bytes, target }) => {
+    if (!alreadyThere.has(target)) {
+      fs.mkdirSync(pictures!.dir, { recursive: true });
+      fs.writeFileSync(target, bytes);
+      written.push(target);
+    }
+    // The row of the rewritten document, so the ids in it (entity, uploader) are the new ones.
+    return { ...rewritten.get(id)!, systemId: newSystemId, size: bytes.length };
   });
 
   try {
-    insertImport(db, data, importerId, fileRows);
+    insertImport(db, data, importerId, fileRows, restore, accounts);
   } catch (e) {
     for (const f of written) fs.rmSync(f, { force: true });
     throw e;
@@ -584,35 +635,116 @@ export function importSystem(
   return newSystemId;
 }
 
-function insertImport(db: DB, data: SystemExport, importerId: string, fileRows: (typeof files.$inferInsert)[]) {
+function runsASystem(db: Reader, userId: string) {
+  return !!db
+    .select({ systemId: members.systemId })
+    .from(members)
+    .where(and(eq(members.userId, userId), eq(members.role, 'dm')))
+    .get();
+}
+
+/** Stops a restore when the server already holds the System or any object of the file. */
+function assertNotHere(db: Reader, source: SystemExport, pictureIds: string[]) {
+  const system = db.select().from(systems).where(eq(systems.id, source.system.id)).get();
+  if (system)
+    throw new TRPCError({
+      code: 'CONFLICT',
+      message: `Not restored: this System is already on this server, as "${system.name}". A restore keeps every id, so it works only on a server that does not hold the System. To get a second one beside it, import the file as a copy. Nothing was changed.`,
+    });
+
+  const holders = new Set<string>();
+  // Looked up in parts: SQLite takes a limited number of values in one query.
+  const find = (ids: string[], inSystems: (part: string[]) => string[]) => {
+    for (let i = 0; i < ids.length; i += 500) for (const id of inSystems(ids.slice(i, i + 500))) holders.add(id);
+  };
+  const owned = (table: typeof campaigns | typeof parties | typeof entities | typeof links | typeof requests | typeof files) =>
+    (part: string[]) => db.select({ systemId: table.systemId }).from(table).where(inArray(table.id, part)).all().map((r) => r.systemId);
+  find(source.campaigns.map((c) => c.id), owned(campaigns));
+  find(source.parties.map((p) => p.id), owned(parties));
+  find(source.entities.map((e) => e.id), owned(entities));
+  find(source.links.map((l) => l.id), owned(links));
+  find(source.requests.map((r) => r.id), owned(requests));
+  find(pictureIds, owned(files));
+  find(source.requests.flatMap((r) => r.messages.map((m) => m.id)), (part) =>
+    db
+      .select({ systemId: requests.systemId })
+      .from(requestMessages)
+      .innerJoin(requests, eq(requests.id, requestMessages.requestId))
+      .where(inArray(requestMessages.id, part))
+      .all()
+      .map((r) => r.systemId),
+  );
+  if (!holders.size) return;
+  const names = db.select({ name: systems.name }).from(systems).where(inArray(systems.id, [...holders])).all().map((s) => `"${s.name}"`);
+  throw new TRPCError({
+    code: 'CONFLICT',
+    message: `Not restored: parts of this file are already on this server, in ${names.join(', ')}. A restore keeps every id, so it works only where none of them exists. Nothing was changed.`,
+  });
+}
+
+/**
+ * The people of a restored System. A member whose account id is on this server is that account.
+ * Otherwise an account with the same login name is taken as the same person, and their old id is
+ * mapped to it. Otherwise the account is made again under its old id. Returns the accounts to make.
+ */
+function matchPeople(db: Reader, source: SystemExport, newIds: Map<string, string>): NewAccount[] {
+  const all = db.select({ id: users.id, username: users.username }).from(users).all();
+  const ids = new Set(all.map((u) => u.id));
+  const byName = new Map(all.map((u) => [u.username, u.id]));
+  const accounts: NewAccount[] = [];
+  for (const m of source.members) {
+    if (ids.has(m.userId)) continue;
+    const username = m.username.trim().toLowerCase();
+    const same = byName.get(username);
+    if (same) newIds.set(m.userId, same);
+    else if (PLAIN_ID.test(m.userId) && LOGIN_NAME.test(username)) {
+      accounts.push({ id: m.userId, username, displayName: m.displayName.trim().slice(0, 60) || username });
+      ids.add(m.userId);
+      byName.set(username, m.userId);
+    }
+  }
+  return accounts;
+}
+
+function insertImport(
+  db: DB,
+  data: SystemExport,
+  importerId: string,
+  fileRows: (typeof files.$inferInsert)[],
+  restore: boolean,
+  accounts: NewAccount[],
+) {
   const newSystemId = data.system.id;
   db.transaction((tx) => {
+    // An account made by a restore has no password: nobody can log in to it until a DM sets one.
+    for (const a of accounts) tx.insert(users).values({ ...a, passwordHash: NO_PASSWORD, createdAt: Date.now() }).run();
     const knownUsers = new Set(tx.select({ id: users.id }).from(users).all().map((u) => u.id));
     const nameTaken = tx.select({ id: systems.id }).from(systems).where(eq(systems.name, data.system.name)).get();
     tx.insert(systems)
       .values({
         id: newSystemId,
-        name: nameTaken ? `${data.system.name} (imported)` : data.system.name,
+        name: nameTaken ? `${data.system.name} (${restore ? 'restored' : 'imported'})` : data.system.name,
         settings: { cardFields: data.system.settings.cardFields ?? [] },
         schemaVersion: data.schemaVersion,
-        createdAt: Date.now(),
+        // A restored System is the same System, so it keeps its age; a copy is new.
+        createdAt: restore ? data.system.createdAt : Date.now(),
       })
       .run();
 
     tx.insert(members).values({ systemId: newSystemId, userId: importerId, role: 'dm' }).run();
     for (const m of data.members)
       if (m.userId !== importerId && knownUsers.has(m.userId))
-        tx.insert(members).values({ systemId: newSystemId, userId: m.userId, role: m.role }).run();
+        tx.insert(members).values({ systemId: newSystemId, userId: m.userId, role: m.role }).onConflictDoNothing().run();
 
     for (const c of data.campaigns) {
       tx.insert(campaigns).values({ id: c.id, systemId: newSystemId, name: c.name, createdAt: Date.now() }).run();
       for (const userId of c.memberIds)
-        if (knownUsers.has(userId)) tx.insert(campaignMembers).values({ campaignId: c.id, userId }).run();
+        if (knownUsers.has(userId)) tx.insert(campaignMembers).values({ campaignId: c.id, userId }).onConflictDoNothing().run();
     }
     for (const p of data.parties) {
       tx.insert(parties).values({ id: p.id, systemId: newSystemId, campaignId: p.campaignId, name: p.name }).run();
       for (const userId of p.memberIds)
-        if (knownUsers.has(userId)) tx.insert(partyMembers).values({ partyId: p.id, userId }).run();
+        if (knownUsers.has(userId)) tx.insert(partyMembers).values({ partyId: p.id, userId }).onConflictDoNothing().run();
     }
     for (const e of data.entities)
       tx.insert(entities)

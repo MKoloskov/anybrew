@@ -21,7 +21,11 @@ function Members({ system, userId }: { system: System; userId: string }) {
   const refresh = () => utils.system.get.invalidate();
   const remove = trpc.system.removeMember.useMutation({ onSuccess: refresh });
   const reset = trpc.system.resetPassword.useMutation({
-    onSuccess: () => alert('The new password is set. The player has been logged out everywhere.'),
+    onSuccess: () => {
+      // The "no password yet" mark of an account made by a restore goes away.
+      void refresh();
+      alert('The new password is set. The player has been logged out everywhere.');
+    },
     onError: (e) => alert(`Not changed: ${e.message}`),
   });
   return (
@@ -35,11 +39,12 @@ function Members({ system, userId }: { system: System; userId: string }) {
               <div>
                 <span className="font-medium">{m.displayName}</span> <span className="muted">· {m.role === 'dm' ? 'DM' : 'player'}</span>
                 {m.username && <div className="text-xs text-muted">login: {m.username}</div>}
+                {m.needsPassword && <div className="text-xs text-red-600 dark:text-red-400">No password yet: set one so they can log in</div>}
                 {m.role === 'player' && (
                   <div className="text-xs text-muted">{inCampaigns.length ? inCampaigns.join(', ') : 'in no campaign'}</div>
                 )}
               </div>
-              {isDm && m.role === 'player' && (
+              {isDm && (m.role === 'player' || m.needsPassword) && (
                 <div className="flex gap-2">
                   <button
                     className="btn px-2 py-0.5 text-xs"
@@ -50,7 +55,7 @@ function Members({ system, userId }: { system: System; userId: string }) {
                   >
                     Set password
                   </button>
-                  <button
+                  {m.role === 'player' && <button
                     className="btn btn-danger px-2 py-0.5 text-xs"
                     onClick={() => {
                       if (confirm(`Remove ${m.displayName} from the system and all its campaigns? Their notes stay.`))
@@ -58,7 +63,7 @@ function Members({ system, userId }: { system: System; userId: string }) {
                     }}
                   >
                     Remove
-                  </button>
+                  </button>}
                 </div>
               )}
               {m.userId === userId && <span className="muted text-xs">you</span>}

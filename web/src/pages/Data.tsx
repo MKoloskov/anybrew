@@ -17,6 +17,7 @@ export function DataTab({ system }: { system: System }) {
   const [message, setMessage] = useState<string | null>(null);
   const [withPictures, setWithPictures] = useState(true);
   const [busy, setBusy] = useState<'export' | 'import' | null>(null);
+  const [mode, setMode] = useState<'copy' | 'restore'>('copy');
 
   const save = (blob: Blob, extension: string) => {
     const a = document.createElement('a');
@@ -55,7 +56,7 @@ export function DataTab({ system }: { system: System }) {
     if (/\.zip$/i.test(file.name)) {
       setBusy('import');
       try {
-        const res = await fetch('/api/import', { method: 'POST', headers: { 'content-type': 'application/zip' }, body: file });
+        const res = await fetch(`/api/import?mode=${mode}`, { method: 'POST', headers: { 'content-type': 'application/zip' }, body: file });
         const answer = (await res.json().catch(() => ({}))) as { systemId?: string; error?: string };
         if (!res.ok || !answer.systemId) setMessage(answer.error ?? 'The file could not be imported.');
         else await opened(answer.systemId);
@@ -67,7 +68,7 @@ export function DataTab({ system }: { system: System }) {
       return;
     }
     try {
-      importer.mutate({ data: JSON.parse(await file.text()) }, { onError: (e) => setMessage(e.message) });
+      importer.mutate({ data: JSON.parse(await file.text()), mode }, { onError: (e) => setMessage(e.message) });
     } catch {
       setMessage('This file is not valid JSON.');
     }
@@ -92,8 +93,28 @@ export function DataTab({ system }: { system: System }) {
       <section className="card p-4">
         <h2 className="display mb-1 text-lg">Import</h2>
         <p className="muted mb-3">
-          Creates a new system from an export file (.zip with pictures, or .json without). The current system is not changed.
+          Creates a system from an export file (.zip with pictures, or .json without). The current system is not changed.
         </p>
+        <fieldset className="mb-3 grid gap-2 text-sm">
+          <label className="flex cursor-pointer items-start gap-2">
+            <input type="radio" name="import-mode" className="mt-1" checked={mode === 'copy'} onChange={() => setMode('copy')} />
+            <span>
+              Import as a copy
+              <span className="muted block text-xs">A new system beside the others. Everything in it gets new ids and new page addresses.</span>
+            </span>
+          </label>
+          <label className="flex cursor-pointer items-start gap-2">
+            <input type="radio" name="import-mode" className="mt-1" checked={mode === 'restore'} onChange={() => setMode('restore')} />
+            <span>
+              Restore
+              <span className="muted block text-xs">
+                The same system again, with the same ids and page addresses, for a server that does not hold it. Missing accounts of its members
+                are made again without a password: set one for each on the People tab. Refused when the system, or any part of it, is already
+                on this server.
+              </span>
+            </span>
+          </label>
+        </fieldset>
         <input
           ref={fileInput}
           type="file"
@@ -108,7 +129,11 @@ export function DataTab({ system }: { system: System }) {
         <button className="btn" disabled={importer.isPending || busy !== null} onClick={() => fileInput.current?.click()}>
           {busy === 'import' ? 'Importing…' : 'Choose export file…'}
         </button>
-        {message && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{message}</p>}
+        {message && (
+          <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
+            {message}
+          </p>
+        )}
       </section>
 
       <section className="card p-4 lg:col-span-2">
