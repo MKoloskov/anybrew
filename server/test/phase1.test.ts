@@ -204,6 +204,25 @@ describe('Russian names, translations and the glossary', () => {
     expect(await dm.entity.glossary({ systemId })).toHaveLength(2);
     expect(await code(alice.entity.create({ systemId, typeKey: 'glossary', name: 'x' }))).toBe('FORBIDDEN');
   });
+
+  it('sends a definition only to viewers who may see that field', async () => {
+    const { dm, systemId, players } = await world(['alice']);
+    const alice = players.alice!;
+    const closed = await dm.entity.create({ systemId, typeKey: 'glossary', name: 'Warding' });
+    await dm.entity.setField({ id: closed.id, fieldId: 'definition', value: 'SECRET-definition' });
+    await dm.entity.setField({ id: closed.id, fieldId: 'aliases', value: ['Wards'] });
+    await dm.entity.setFieldVisibility({ id: closed.id, nodeId: 'definition', audience: { all: false, players: [], parties: [] } });
+    const dmOnly = await dm.entity.create({ systemId, typeKey: 'glossary', name: 'SECRET-only-term' });
+    await dm.entity.setField({ id: dmOnly.id, fieldId: 'definition', value: 'SECRET-only-definition' });
+    await dm.entity.setVisibility({ id: dmOnly.id, audience: { all: false, players: [], parties: [] } });
+
+    const seen = await alice.entity.glossary({ systemId });
+    expect(seen).toEqual([{ id: closed.id, term: 'Warding', ru: null, definition: '', aliases: ['Wards'] }]);
+    expect(JSON.stringify(seen)).not.toContain('SECRET');
+    const dmSees = await dm.entity.glossary({ systemId });
+    expect(dmSees.find((t) => t.id === closed.id)?.definition).toBe('SECRET-definition');
+    expect(dmSees.find((t) => t.id === dmOnly.id)?.definition).toBe('SECRET-only-definition');
+  });
 });
 
 describe('rich text', () => {

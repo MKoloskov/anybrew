@@ -2,9 +2,14 @@ import { TableKit } from '@tiptap/extension-table';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useEffect } from 'react';
+import { GlossaryHtml } from './GlossaryText';
 
-/** Formatted text as stored. The server has already removed everything but plain formatting. */
-export function RichTextView({ html }: { html: string }) {
+/**
+ * Formatted text as stored. The server has already removed everything but plain formatting.
+ * With `glossary`, the glossary terms in it are marked (long texts of entities, not request messages).
+ */
+export function RichTextView({ html, glossary }: { html: string; glossary?: boolean }) {
+  if (glossary) return <GlossaryHtml html={html} />;
   return <div className="rich" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
@@ -41,7 +46,7 @@ export function RichTextEditor({ value, disabled, label, onSave, onChange }: Pro
   }, [editor, disabled]);
 
   if (!editor) return null;
-  if (disabled) return value ? <RichTextView html={value} /> : <p className="text-sm text-muted">–</p>;
+  if (disabled) return value ? <RichTextView html={value} glossary /> : <p className="text-sm text-muted">–</p>;
 
   const button = (name: string, title: string, active: boolean, run: () => void) => (
     <button

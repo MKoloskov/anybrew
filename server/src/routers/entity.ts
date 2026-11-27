@@ -627,12 +627,14 @@ export const entityRouter = router({
       .where(and(eq(entities.systemId, input.systemId), eq(entities.typeKey, 'glossary'), isNull(entities.deletedAt)))
       .all()
       .filter((row) => canSeeEntity(viewer, row))
-      .map((row) => ({
+      // Only values of fields this viewer may see: a closed definition stays on the server.
+      .map((row) => ({ row, seen: filterValues(row.values, filterSchema(schemaOf(row), row, viewer).visibleFields) }))
+      .map(({ row, seen }) => ({
         id: row.id,
         term: row.name,
         ru: row.nameRu,
-        definition: typeof row.values.definition === 'string' ? row.values.definition : '',
-        aliases: Array.isArray(row.values.aliases) ? (row.values.aliases as string[]) : [],
+        definition: typeof seen.definition === 'string' ? seen.definition : '',
+        aliases: Array.isArray(seen.aliases) ? (seen.aliases as string[]) : [],
       }));
   }),
 

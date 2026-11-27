@@ -124,9 +124,11 @@ test('phase 1: Russian names and texts, glossary, custom fields, talent tree, pi
   await expect(dm.getByText('Strength (STR) (Сила)')).toBeVisible();
   await openPage(dm, 'Skills', true);
   // The skill label is a glossary term: Russian form after it, definition on hover.
-  const perception = dm.locator('span[title]', { hasText: 'Perception (WIS) (Наблюдательность)' });
+  const perception = dm.locator('[data-term="Perception"]', { hasText: 'Perception (WIS) (Наблюдательность)' });
   await expect(perception).toBeVisible();
-  await expect(perception).toHaveAttribute('title', /How well a character notices things/);
+  await perception.hover();
+  await expect(dm.getByRole('tooltip')).toContainText('How well a character notices things.');
+  await dm.mouse.move(0, 0);
   // The description is shown in Russian, with a way back to the original.
   await openPage(dm, 'Open Character History', true);
   await expect(dm.getByText('Лунная эльфийка').first()).toBeVisible();
