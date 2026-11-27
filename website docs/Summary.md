@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Summary
 
-Last updated: 2026-11-27, after the import that keeps ids, "Restore" (F17), now in `main`; Wave 1 is in `main` too, and `main` is pushed to GitHub. A commit is offered after each Summary update.
+Last updated: 2026-11-27, after pictures in the messages of requests (U4b), merged into `main`; the owner's checks now live in `Test-plan.md`. A commit is offered after each Summary update.
 A short picture of the project as it stands. The full plan and every decision are in `PLAN.md`; open work is in `TODOs.md`; the decisions on process and infrastructure are in `Teuz_plan.md`; how to run the app is in `..\README.md`.
 
 ## What it is
@@ -14,7 +14,7 @@ Claude writes the code. The owner tests behaviour and does not read code, so aut
 | Place | What is in it |
 |---|---|
 | `X:\Campaign Manager\anybrew` | The app: `server\` (API, database, visibility filter), `web\` (browser app), `e2e\` (browser tests). |
-| `anybrew\website docs` | `PLAN.md`, this summary, `TODOs.md`, `Teuz_plan.md`. |
+| `anybrew\website docs` | `PLAN.md`, this summary, `TODOs.md`, `Test-plan.md` (the owner's checks of what is built, with their steps), `Teuz_plan.md`. |
 | `anybrew\server\data` | The database `anybrew.db`, uploaded pictures in `uploads`, backups in `backups` (database copies, their pictures in `backups\uploads`, and the copies made before a schema change, `before-schema-…`). Also the data copies of branches in `branches\<branch>` and the throwaway data of browser test runs in `e2e`. |
 | `X:\Campaign Manager\backups` | The nightly copy of the backups, outside the repository, with `backup-log.txt`. |
 | `X:\Campaign Manager\tools` | The GitHub CLI (`gh\bin\gh.exe`), signed in to the owner's GitHub account, with its settings in `gh-config`. Claude uses it to read CI runs and their logs. |
@@ -33,7 +33,7 @@ Claude writes the code. The owner tests behaviour and does not read code, so aut
 - **A character is closed to other players except its Preview.** A player who may see someone else's character receives the main portrait, name, allegiance, race, Open Character History and the kind (PC, NPC, Aux). Everything else, including its features, spells, items and classes, goes to the owner and the DM. The DM can open a single section or field on one character.
 - **Character list:** a page of cards with All / PC / NPC / Aux tabs, tag chips, the campaign filter and a name search; PCs first, then NPCs, then Aux, alphabetical inside each. A card opens the character's sheet on its own page.
 - **Character sheet:** 16 pages with a menu on the right (a drop-down on a phone) and an address per page. Each viewer has only the pages they may see: the DM all 16, the owner all but DM Secrets, another player only the Preview. Inside a sheet the site navigation gives way to one "← Characters" button.
-- **Player Requests** are not entities: a request is a thread between one player and the DMs of a System, in its own two tables. The server sends a request only to its player and to the DMs.
+- **Player Requests** are not entities: a request is a thread between one player and the DMs of a System, in its own tables. The server sends a request, and the pictures of its messages, only to its player and to the DMs.
 - **Change log:** every field edit is recorded with who, when, old and new value, and the DM can undo it.
 - **Bilingual:** English is the source. A Russian reader sees "English (Russian)" for names and labels, and full Russian translations of long texts. The app's own buttons stay English.
 - **Login:** invite link plus password, no email service. The DM resets passwords.
@@ -68,7 +68,7 @@ Missing: deployment to the VPS and the backup off the server. Both come after th
 - Fonts served from our own server: Source Sans 3 for text, Marcellus SC for names and headings, Spectral SC for the Russian letters in headings.
 - Read and Edit modes on every entity page: a page opens for reading (plain text, empty fields hidden); the Edit button opens the full editor and becomes Done. Counters (tick boxes, pips, pools, talent picks) stay usable while reading. A new page opens in Edit.
 - Section icons on the tabs (on a phone only the icons stay), a thin d20 as the logo mark and in empty lists, and a login page with a dark stone texture and a brass-framed card.
-- DM-only style (V4, `PLAN.md` section 11.9), waits for the owner's check (V10). For the DM, what players cannot see has a faint brass tint, a dashed brass outline and a chip saying who can see it ("DM only", "Anna (owner)", "Party 2"): list rows, character cards, the name line of a page, sections and fields, and the rows of features, spells and items on a character sheet. On a character only what its own player cannot see is marked; a part opened to other players has a quiet "Also seen by" chip. While reading the chip is a label; in Edit it is the button that opens the choice. A player's browser receives no audience, so players see no chip and no tint.
+- DM-only style (V4, `PLAN.md` section 11.9), waits for the owner's check (V10 in `Test-plan.md`). For the DM, what players cannot see has a faint brass tint, a dashed brass outline and a chip saying who can see it ("DM only", "Anna (owner)", "Party 2"): list rows, character cards, the name line of a page, sections and fields, and the rows of features, spells and items on a character sheet. On a character only what its own player cannot see is marked; a part opened to other players has a quiet "Also seen by" chip. While reading the chip is a label; in Edit it is the button that opens the choice. A player's browser receives no audience, so players see no chip and no tint.
 
 **Character UX rework, server step (U1) — built 2026-11-18.**
 - The character sheet is divided into 16 pages in its schema; every section is filed on a page, and field ids did not change. The Combat page shows AC, HP, hit dice and initiative, which stay stored in Secondary Stats.
@@ -95,7 +95,7 @@ Missing: deployment to the VPS and the backup off the server. Both come after th
 - The portrait gallery on Basic Info: framed pictures with the main one marked, a large view with arrow keys, "Make main" and "Remove", several pictures at once or dropped, up to 30.
 - Browser test `e2e/u3-sheet-pages.spec.ts` (DM, owner on a phone, another player); the older sheet tests were rewritten for the pages.
 
-**Player Requests, the threads (U4a) — built 2026-11-18, waits for the owner's check (U4c).**
+**Player Requests, the threads (U4a) — built 2026-11-18, waits for the owner's check (U4c in `Test-plan.md`).**
 - "Requests" is a tab for everyone, between Notes and People, with the count of open requests that wait for the reader: for the DM those whose last message is from the player, for the player those whose last message is from the DM. On a phone the count sits on the icon.
 - A player writes a request to the DM: a subject and a message in formatted text (bold, lists, headings, quotes, tables), cleaned on the server. The DM can also start a thread, addressed to one chosen player.
 - Both sides write further messages while the request is open. Nothing is changed after sending. Only the DM marks a request resolved, reopens it, or deletes it for good.
@@ -104,7 +104,17 @@ Missing: deployment to the VPS and the backup off the server. Both come after th
 - The requests of a player removed from the System stay for the DM, marked "former member", and no longer count as waiting; the player sees them again when added back.
 - Requests are part of the JSON and ZIP export and import. A request whose player has no account on the importing server is left out.
 - 14 server tests in `server/test/requests.test.ts`; browser test `e2e/u4-requests.spec.ts` (DM, a player on a phone, another player).
-- Not built: pictures in messages (U4b).
+
+**Player Requests, pictures in messages (U4b) — built 2026-11-27, in `main`, waits for the owner's check (U4d in `Test-plan.md`).**
+- A message carries up to 10 pictures (PNG, JPEG, WebP or GIF, 8 MB each), added with the "Add pictures…" button, dropped onto the message box or pasted, such as a screenshot. They wait in the browser as small previews and go to the server when Send is pressed.
+- A message may be pictures without text. Nothing is changed after sending.
+- A message shows its pictures under the text in small frames; a click opens the large view of the portrait gallery, with arrows and Escape.
+- Only the request's player and the DMs receive a picture. Everyone else gets "not found", also by the direct address; a picture that was uploaded and not sent is served to nobody.
+- When the DM deletes a request, its pictures are no longer served; the files stay on disk until the clean-up (F7).
+- An account may have 20 unsent pictures waiting; its unsent ones older than a day are removed with its next upload.
+- The ZIP export holds the pictures. "Import as a copy" gives them new ids; "Restore" keeps the ids and is refused when one of them is already on the server. A request that is left out brings no pictures. A JSON file brings the messages without pictures.
+- The pictures have their own table (`request_files`, table migration 0006); the live database gets it at the next start of the app.
+- 19 server tests in `server/test/request-pictures.test.ts`; a second browser test in `e2e/u4-requests.spec.ts` (a player on a phone, the DM, another player).
 
 **Chronica import — run once on 2026-11-16.**
 14 characters (6 filled in, 8 nearly empty), 88 features, 32 spells, 67 items, 3 notes, 193 links. Typed totals that differ from the computed ones are kept as a Bonus on the row. Details are in `Chronica Exports\Import report.md`.
@@ -126,19 +136,18 @@ Missing: deployment to the VPS and the backup off the server. Both come after th
 
 ## What is next
 
-**Order of the foundation tasks — decided 2026-11-27** (written in `TODOs.md`, section F): Wave 1 (F8, F13, F11, F14) and F17, the restore import that keeps ids, are built. Next is U4b, whose pictures go into both kinds of import. F15, F12, F9, F19 and F20 come between feature tasks.
+**Order of the foundation tasks — decided 2026-11-27** (written in `TODOs.md`, section F): Wave 1 (F8, F13, F11, F14) and F17, the restore import that keeps ids, are built, and so is U4b, whose pictures go into both kinds of import. F15, F12, F9, F19 and F20 come between feature tasks.
 
 **Order of work — decided 2026-11-18** (`PLAN.md` section 7): structure first, hosting after, players last.
 - First the structure of the whole app is built on the owner's PC, every section in its working shape, and some content is put in.
 - Then hosting: the VPS and domain (A1), deployment set up through the provider's API (F1), the nightly backup to an S3-type storage off the server (F2) and the release workflow (F16).
 - Then the security review of the visibility filter (F6), and only after it are players invited.
 
-**Character UX rework and Player Requests — decided 2026-11-17, U1 to U4a built** (`PLAN.md` section 10, tasks U4c to U10).
-- U4c: the owner checks Player Requests as the DM and as a player, on PC and phone (the list of what to check is in the task).
-- U4b: pictures in messages: up to 10 pictures attached to a message, shown under its text, seen only by the request's player and the DMs, carried by the ZIP export. Model: Fable 5.2.
+**Character UX rework and Player Requests — decided 2026-11-17, U1 to U4b built** (`PLAN.md` section 10, tasks U5 to U10).
+- The owner's checks of the threads (U4c) and of pictures in messages (U4d) are in `Test-plan.md`.
 - Later steps: the owner's design of the Preview page (U5) and Home (U6), Spells Known (U7), automatic Progression History (U8), Combat details (U9).
 
-**Rest of the look** (`PLAN.md` section 11, tasks V10, V7). The samples are on the "AnyBrew Look Book" page (https://claude.ai/artifact/1i94FWp71kWs5kvnB3wQur).
+**Rest of the look** (`PLAN.md` section 11, task V7; the check V10 is in `Test-plan.md`). The samples are on the "AnyBrew Look Book" page (https://claude.ai/artifact/1i94FWp71kWs5kvnB3wQur).
 - First the owner checks the DM-only style on PC and phone, in both modes, and says whether the tint is strong enough (V10).
 - Later: an artwork carousel on the login page (V7). Portrait frames are on the character cards (U2) and the sheet header, with d20 dividers on the sheet (U3); spell school colours come with S1 and S2.
 - Not now: rarity colours on items (on hold) and a separate colour per System.
@@ -172,7 +181,7 @@ Missing: deployment to the VPS and the backup off the server. Both come after th
 - Where the "structure" ends is not written down yet: which sections must exist before hosting.
 - Imported characters have no owners and are visible to the DM only, because the export has no player names.
 - 12 English item names in `Chronica Exports\English names - added at import.md` wait for approval.
-- Picture files that were replaced or removed stay on disk (task F7); they are no longer served. The backup picture folders are never pruned either. Some of the files in the live uploads folder may be pictures from earlier browser test runs.
+- Picture files that were replaced or removed stay on disk (task F7); they are no longer served. The same goes for the pictures of deleted requests. The backup picture folders are never pruned either. Some of the files in the live uploads folder may be pictures from earlier browser test runs.
 - Class table values are shown on the sheet but do not fill sheet fields such as spell slots.
 - Home and Preview are first versions; their final design waits for the owner (U5, U6). On Home, empty values show as "–".
 - A new message in a request shows up within 10 seconds, with the regular refresh; there is no other notice, and inside a character sheet the count is not shown.

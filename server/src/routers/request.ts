@@ -1,9 +1,10 @@
 import { TRPCError } from '@trpc/server';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { z } from 'zod';
 import type { DB } from '../db';
-import { members, requestMessages, requests, users } from '../db/schema';
+import { members, requestFiles, requestMessages, requests, users } from '../db/schema';
+import { MAX_MESSAGE_PICTURES } from '../images';
 import { cleanHtml, htmlToText } from '../richtext';
 import { authedProcedure, requireDm, router, viewerFor } from '../trpc';
 import type { Viewer } from '../visibility';
@@ -16,14 +17,67 @@ const subject = z.string().trim().min(1).max(120);
 /** Largest message, counted on the HTML as it arrives. */
 const MAX_BODY = 50_000;
 const body = z.string().max(MAX_BODY);
+/** Pictures uploaded beforehand (POST /api/request-upload) that go out with the message. */
+const fileIds = z.array(z.string().max(64)).max(MAX_MESSAGE_PICTURES).default([]);
 
 type RequestRow = typeof requests.$inferSelect;
 
-/** The cleaned message text. A message with nothing written in it is refused. */
-function cleanBody(html: string): string {
+/** The cleaned message text. A message with nothing written in it and no picture is refused. */
+function cleanBody(html: string, pictures: number): string {
   const cleaned = cleanHtml(html);
-  if (!htmlToText(cleaned)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Write a message first' });
-  return cleaned;
+  if (htmlToText(cleaned)) return cleaned;
+  if (!pictures) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Write a message or add a picture first' });
+  return '';
+}
+
+/**
+ * Attaches uploaded pictures to a message that is being sent, in the order given. Only pictures the
+ * sender uploaded themselves, in this System, that belong to no message yet. Anything else stops the send.
+ */
+function attachPictures(tx: Pick<DB, 'select' | 'update'>, ids: string[], to: { messageId: string; systemId: string; userId: string }) {
+  if (!ids.length) return;
+  const rows = new Map(tx.select().from(requestFiles).where(inArray(requestFiles.id, ids)).all().map((f) => [f.id, f]));
+  const mine = ids.every((id) => {
+    const f = rows.get(id);
+    return !!f && f.createdBy === to.userId && f.systemId === to.systemId && f.messageId === null;
+  });
+  if (new Set(ids).size !== ids.length || !mine)
+    throw new TRPCError({ code: 'BAD_REQUEST', message: 'A picture could not be attached. Remove it and add it again.' });
+  ids.forEach((id, position) => tx.update(requestFiles).set({ messageId: to.messageId, position }).where(eq(requestFiles.id, id)).run());
+}
+
+/** The picture ids of each message, in their order. */
+function picturesOf(db: Pick<DB, 'select'>, messageIds: string[]): Map<string, string[]> {
+  const byMessage = new Map<string, string[]>();
+  for (let i = 0; i < messageIds.length; i += 500)
+    for (const f of db
+      .select({ id: requestFiles.id, messageId: requestFiles.messageId })
+      .from(requestFiles)
+      .where(inArray(requestFiles.messageId, messageIds.slice(i, i + 500)))
+      .orderBy(asc(requestFiles.position), sql`rowid`)
+      .all())
+      byMessage.set(f.messageId!, [...(byMessage.get(f.messageId!) ?? []), f.id]);
+  return byMessage;
+}
+
+/**
+ * The picture of a message, when the caller may see its request: the request's player and the DMs.
+ * A picture that belongs to no message yet is nobody's to see.
+ */
+export function visibleRequestFile(db: DB, userId: string, fileId: string) {
+  const found = db
+    .select({ file: requestFiles, requestId: requestMessages.requestId })
+    .from(requestFiles)
+    .innerJoin(requestMessages, eq(requestMessages.id, requestFiles.messageId))
+    .where(and(eq(requestFiles.id, fileId), isNotNull(requestFiles.messageId)))
+    .get();
+  if (!found) return undefined;
+  try {
+    requestFor(db, userId, found.requestId);
+  } catch {
+    return undefined;
+  }
+  return found.file;
 }
 
 /** The request and the caller's standing in its System, or NOT_FOUND when the caller may not see it. */
@@ -117,6 +171,7 @@ export const requestRouter = router({
     const messages = messagesOf(ctx.db, [row.id]);
     const names = namesOf(ctx.db, [row.playerId, ...messages.map((m) => m.authorId)]);
     const roles = rolesIn(ctx.db, row.systemId);
+    const pictures = picturesOf(ctx.db, messages.map((m) => m.id));
     const isDm = viewer.role === 'dm';
     return {
       id: row.id,
@@ -134,6 +189,8 @@ export const requestRouter = router({
         authorName: names.get(m.authorId) ?? 'Unknown',
         from: m.authorId === row.playerId ? ('player' as const) : ('dm' as const),
         body: m.body,
+        /** Ids of the attached pictures, loaded from /api/request-file/<id>. */
+        pictures: pictures.get(m.id) ?? [],
         createdAt: m.createdAt,
       })),
       canReply: row.status === 'open',
@@ -147,7 +204,7 @@ export const requestRouter = router({
    * a DM starts one addressed to a chosen player of the System.
    */
   create: authedProcedure
-    .input(z.object({ systemId: z.string(), subject, body, playerId: z.string().optional() }))
+    .input(z.object({ systemId: z.string(), subject, body, fileIds, playerId: z.string().optional() }))
     .mutation(({ ctx, input }) => {
       const viewer = viewerFor(ctx.db, ctx.user.id, input.systemId);
       let playerId = ctx.user.id;
@@ -158,27 +215,31 @@ export const requestRouter = router({
       } else if (input.playerId && input.playerId !== ctx.user.id) {
         throw new TRPCError({ code: 'FORBIDDEN' });
       }
-      const text = cleanBody(input.body);
+      const text = cleanBody(input.body, input.fileIds.length);
       const id = nanoid();
+      const messageId = nanoid();
       const now = Date.now();
       ctx.db.transaction((tx) => {
         tx.insert(requests)
           .values({ id, systemId: input.systemId, playerId, subject: input.subject, status: 'open', createdBy: ctx.user.id, createdAt: now, updatedAt: now })
           .run();
-        tx.insert(requestMessages).values({ id: nanoid(), requestId: id, authorId: ctx.user.id, body: text, createdAt: now }).run();
+        tx.insert(requestMessages).values({ id: messageId, requestId: id, authorId: ctx.user.id, body: text, createdAt: now }).run();
+        attachPictures(tx, input.fileIds, { messageId, systemId: input.systemId, userId: ctx.user.id });
       });
       return { id };
     }),
 
   /** A further message, from the player or a DM, while the request is open. */
-  reply: authedProcedure.input(z.object({ id: z.string(), body })).mutation(({ ctx, input }) => {
+  reply: authedProcedure.input(z.object({ id: z.string(), body, fileIds })).mutation(({ ctx, input }) => {
     const { row } = requestFor(ctx.db, ctx.user.id, input.id);
     if (row.status !== 'open')
       throw new TRPCError({ code: 'CONFLICT', message: 'This request is resolved. Only the DM can reopen it.' });
-    const text = cleanBody(input.body);
+    const text = cleanBody(input.body, input.fileIds.length);
+    const messageId = nanoid();
     const now = Date.now();
     ctx.db.transaction((tx) => {
-      tx.insert(requestMessages).values({ id: nanoid(), requestId: row.id, authorId: ctx.user.id, body: text, createdAt: now }).run();
+      tx.insert(requestMessages).values({ id: messageId, requestId: row.id, authorId: ctx.user.id, body: text, createdAt: now }).run();
+      attachPictures(tx, input.fileIds, { messageId, systemId: row.systemId, userId: ctx.user.id });
       tx.update(requests).set({ updatedAt: now }).where(eq(requests.id, row.id)).run();
     });
     return { ok: true };
@@ -203,7 +264,10 @@ export const requestRouter = router({
     return { ok: true };
   }),
 
-  /** DM only: the request and its messages are gone for both sides, for good. */
+  /**
+   * DM only: the request and its messages are gone for both sides, for good. The rows of its pictures
+   * go with it, so they are no longer served; their files stay on disk until the clean-up (task F7).
+   */
   remove: authedProcedure.input(z.object({ id: z.string() })).mutation(({ ctx, input }) => {
     const { row, viewer } = requestFor(ctx.db, ctx.user.id, input.id);
     requireDm(viewer);

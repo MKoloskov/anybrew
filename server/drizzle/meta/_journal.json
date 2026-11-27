@@ -43,6 +43,13 @@
       "when": 1794987208439,
       "tag": "0005_chemical_roulette",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1795785670406,
+      "tag": "0006_chubby_justice",
+      "breakpoints": true
     }
   ]
 }

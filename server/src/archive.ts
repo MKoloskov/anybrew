@@ -24,13 +24,16 @@ export const MAX_ARCHIVE_BYTES = 1024 * 1024 * 1024;
 export function buildExportZip(db: DB, systemId: string, uploadsDir: string): Uint8Array {
   const data = buildExport(db, systemId);
   const pictures: Zippable = {};
-  data.files = data.files.filter((f) => {
+  const onDisk = (f: { id: string; mime: string }) => {
     const name = `${f.id}.${IMAGE_TYPES[f.mime]}`;
     const diskPath = path.join(uploadsDir, name);
     if (!IMAGE_TYPES[f.mime] || !fs.existsSync(diskPath)) return false;
     pictures[name] = fs.readFileSync(diskPath);
     return true;
-  });
+  };
+  data.files = data.files.filter(onDisk);
+  // The pictures of request messages lie in the same folder and travel the same way.
+  for (const r of data.requests) for (const m of r.messages) m.files = m.files.filter(onDisk);
   // Pictures are already compressed, so they are stored as they are.
   return zipSync(
     { [JSON_NAME]: [new TextEncoder().encode(JSON.stringify(data, null, 2)), { level: 6 }], pictures },

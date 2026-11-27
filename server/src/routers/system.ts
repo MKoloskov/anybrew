@@ -1,12 +1,12 @@
 import { TRPCError } from '@trpc/server';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { destroyUserSessions, hashPassword, newToken, NO_PASSWORD } from '../auth';
 import type { DB } from '../db';
-import { IMAGE_TYPES } from '../images';
+import { IMAGE_TYPES, MAX_MESSAGE_PICTURES } from '../images';
 import {
   campaignMembers,
   campaigns,
@@ -18,6 +18,7 @@ import {
   members,
   parties,
   partyMembers,
+  requestFiles,
   requestMessages,
   requests,
   systems,
@@ -464,7 +465,16 @@ export const exportSchema = z.object({
         createdAt: z.number(),
         updatedAt: z.number(),
         resolvedAt: z.number().nullable(),
-        messages: z.array(z.object({ id: z.string(), authorId: z.string(), body: z.string(), createdAt: z.number() })),
+        messages: z.array(
+          z.object({
+            id: z.string(),
+            authorId: z.string(),
+            body: z.string(),
+            createdAt: z.number(),
+            // The pictures attached to the message, in their order. Like `files`, their bytes travel only in the ZIP.
+            files: z.array(z.object({ id: z.string(), mime: z.string(), size: z.number(), createdBy: z.string(), createdAt: z.number() })).default([]),
+          }),
+        ),
       }),
     )
     .default([]),
@@ -496,6 +506,13 @@ export function buildExport(db: DB, id: string): SystemExport {
         .orderBy(requestMessages.createdAt, sql`rowid`)
         .all()
     : [];
+  // Pictures that belong to no message (uploaded and never sent) are not part of the System.
+  const pictureRows = db
+    .select()
+    .from(requestFiles)
+    .where(and(eq(requestFiles.systemId, id), isNotNull(requestFiles.messageId)))
+    .orderBy(requestFiles.position, sql`rowid`)
+    .all();
   return {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
@@ -518,7 +535,14 @@ export function buildExport(db: DB, id: string): SystemExport {
     files: db.select().from(files).where(eq(files.systemId, id)).orderBy(files.createdAt).all().map(strip),
     requests: requestRows.map((r) => ({
       ...strip(r),
-      messages: messageRows.filter((m) => m.requestId === r.id).map(({ requestId: _r, ...rest }) => rest),
+      messages: messageRows
+        .filter((m) => m.requestId === r.id)
+        .map(({ requestId: _r, ...rest }) => ({
+          ...rest,
+          files: pictureRows
+            .filter((f) => f.messageId === rest.id)
+            .map((f) => ({ id: f.id, mime: f.mime, size: f.size, createdBy: f.createdBy, createdAt: f.createdAt })),
+        })),
     })),
     changes: db
       .select()
@@ -571,7 +595,11 @@ export function importSystem(
   } catch (e) {
     throw new TRPCError({ code: 'BAD_REQUEST', message: (e as Error).message });
   }
-  const picturesIn = source.files.filter((f) => IMAGE_TYPES[f.mime] && pictures?.bytes.has(f.id));
+  const hasBytes = (f: { id: string; mime: string }) => !!IMAGE_TYPES[f.mime] && !!pictures?.bytes.has(f.id);
+  const picturesIn = source.files.filter(hasBytes);
+  // Pictures of request messages, at most as many per message as a message may carry.
+  const messagePicturesIn = (m: SystemExport['requests'][number]['messages'][number]) => m.files.filter(hasBytes).slice(0, MAX_MESSAGE_PICTURES);
+  const requestPictureIds = source.requests.flatMap((r) => r.messages.flatMap((m) => messagePicturesIn(m).map((f) => f.id)));
   const oldIds = [
     source.system.id,
     ...source.campaigns.map((c) => c.id),
@@ -580,6 +608,7 @@ export function importSystem(
     ...source.links.map((l) => l.id),
     ...source.requests.flatMap((r) => [r.id, ...r.messages.map((m) => m.id)]),
     ...picturesIn.map((f) => f.id),
+    ...requestPictureIds,
   ];
 
   // Which ids change: all of them for a copy; for a restore only those of people who have
@@ -589,7 +618,7 @@ export function importSystem(
   if (restore) {
     if (new Set(oldIds).size !== oldIds.length || !oldIds.every((id) => PLAIN_ID.test(id)))
       throw new TRPCError({ code: 'BAD_REQUEST', message: 'This export file cannot be restored: its ids are damaged' });
-    assertNotHere(db, source, picturesIn.map((f) => f.id));
+    assertNotHere(db, source, [...picturesIn.map((f) => f.id), ...requestPictureIds]);
     accounts = matchPeople(db, source, newIds);
   } else {
     for (const oldId of oldIds) newIds.set(oldId, nanoid());
@@ -599,10 +628,31 @@ export function importSystem(
   const data = JSON.parse(text) as SystemExport;
   const newSystemId = data.system.id;
 
-  const targets = picturesIn.map((f) => {
+  const targetOf = (f: { id: string; mime: string }) => {
     const id = newIds.get(f.id) ?? f.id;
-    return { f, id, bytes: pictures!.bytes.get(f.id)!, target: path.join(pictures!.dir, `${id}.${IMAGE_TYPES[f.mime]}`) };
+    return { id, bytes: pictures!.bytes.get(f.id)!, target: path.join(pictures!.dir, `${id}.${IMAGE_TYPES[f.mime]}`) };
+  };
+  const entityTargets = picturesIn.map(targetOf);
+  // A request that is left out (see requestsComingIn) brings no pictures: nothing of it is written to disk.
+  const coming = requestsComingIn(db, data, importerId, accounts);
+  const requestTargets: (ReturnType<typeof targetOf> & { row: typeof requestFiles.$inferInsert })[] = [];
+  source.requests.forEach((r, i) => {
+    const request = data.requests[i]!;
+    if (!coming.has(request.id)) return;
+    r.messages.forEach((m, j) => {
+      // The rows of the rewritten document, so the ids in them (picture, message, uploader) are the new ones.
+      const byId = new Map(request.messages[j]!.files.map((f) => [f.id, f]));
+      messagePicturesIn(m).forEach((f, position) => {
+        const t = targetOf(f);
+        const { createdBy, createdAt } = byId.get(t.id)!;
+        requestTargets.push({
+          ...t,
+          row: { id: t.id, systemId: newSystemId, messageId: request.messages[j]!.id, position, mime: f.mime, size: t.bytes.length, createdBy, createdAt },
+        });
+      });
+    });
   });
+  const targets = [...entityTargets, ...requestTargets];
   // A restore writes pictures under ids that were used before, so a file may already lie there
   // (the uploads folder was copied over, say). The same picture is left as it is; another one stops the restore.
   const alreadyThere = new Set<string>();
@@ -616,23 +666,32 @@ export function importSystem(
   // The bytes are written first and taken away again if the database part fails.
   const rewritten = new Map(data.files.map((row) => [row.id, row]));
   const written: string[] = [];
-  const fileRows = targets.map(({ id, bytes, target }) => {
-    if (!alreadyThere.has(target)) {
+  try {
+    for (const { bytes, target } of targets) {
+      if (alreadyThere.has(target)) continue;
       fs.mkdirSync(pictures!.dir, { recursive: true });
       fs.writeFileSync(target, bytes);
       written.push(target);
     }
     // The row of the rewritten document, so the ids in it (entity, uploader) are the new ones.
-    return { ...rewritten.get(id)!, systemId: newSystemId, size: bytes.length };
-  });
-
-  try {
-    insertImport(db, data, importerId, fileRows, restore, accounts);
+    const fileRows = entityTargets.map(({ id, bytes }) => ({ ...rewritten.get(id)!, systemId: newSystemId, size: bytes.length }));
+    insertImport(db, data, importerId, fileRows, restore, accounts, coming, requestTargets.map((t) => t.row));
   } catch (e) {
     for (const f of written) fs.rmSync(f, { force: true });
     throw e;
   }
   return newSystemId;
+}
+
+/**
+ * The requests of an import file that come in. A request belongs to a player's account: it comes in
+ * when that account is on this server (or is made by this restore) and is not a DM of the new System
+ * (the importer is one); otherwise it is left out, like the membership. `data` is the rewritten document.
+ */
+function requestsComingIn(db: Reader, data: SystemExport, importerId: string, accounts: NewAccount[]): Set<string> {
+  const knownUsers = new Set([...db.select({ id: users.id }).from(users).all().map((u) => u.id), ...accounts.map((a) => a.id)]);
+  const dms = new Set([importerId, ...data.members.filter((m) => m.role === 'dm' && knownUsers.has(m.userId)).map((m) => m.userId)]);
+  return new Set(data.requests.filter((r) => knownUsers.has(r.playerId) && !dms.has(r.playerId)).map((r) => r.id));
 }
 
 function runsASystem(db: Reader, userId: string) {
@@ -657,14 +716,16 @@ function assertNotHere(db: Reader, source: SystemExport, pictureIds: string[]) {
   const find = (ids: string[], inSystems: (part: string[]) => string[]) => {
     for (let i = 0; i < ids.length; i += 500) for (const id of inSystems(ids.slice(i, i + 500))) holders.add(id);
   };
-  const owned = (table: typeof campaigns | typeof parties | typeof entities | typeof links | typeof requests | typeof files) =>
+  const owned = (table: typeof campaigns | typeof parties | typeof entities | typeof links | typeof requests | typeof files | typeof requestFiles) =>
     (part: string[]) => db.select({ systemId: table.systemId }).from(table).where(inArray(table.id, part)).all().map((r) => r.systemId);
   find(source.campaigns.map((c) => c.id), owned(campaigns));
   find(source.parties.map((p) => p.id), owned(parties));
   find(source.entities.map((e) => e.id), owned(entities));
   find(source.links.map((l) => l.id), owned(links));
   find(source.requests.map((r) => r.id), owned(requests));
+  // Entity pictures and request pictures lie in one folder under their ids, so both tables are asked for every picture.
   find(pictureIds, owned(files));
+  find(pictureIds, owned(requestFiles));
   find(source.requests.flatMap((r) => r.messages.map((m) => m.id)), (part) =>
     db
       .select({ systemId: requests.systemId })
@@ -713,6 +774,9 @@ function insertImport(
   fileRows: (typeof files.$inferInsert)[],
   restore: boolean,
   accounts: NewAccount[],
+  /** Ids of the requests that come in (requestsComingIn), and the rows of their pictures. */
+  coming: Set<string>,
+  requestFileRows: (typeof requestFiles.$inferInsert)[],
 ) {
   const newSystemId = data.system.id;
   db.transaction((tx) => {
@@ -760,14 +824,12 @@ function insertImport(
     // The file may be older than the schemas in the code: its data is brought up to date like any System.
     migrateSystem(tx, newSystemId, data.schemaVersion);
 
-    // A request belongs to a player's account. It comes in when that account exists on this server
-    // and is not a DM of the new System (the importer is one); otherwise it is left out, like the membership.
-    const dms = new Set(tx.select().from(members).where(and(eq(members.systemId, newSystemId), eq(members.role, 'dm'))).all().map((m) => m.userId));
     for (const { messages, ...r } of data.requests) {
-      if (!knownUsers.has(r.playerId) || dms.has(r.playerId)) continue;
+      if (!coming.has(r.id)) continue;
       tx.insert(requests).values({ ...r, systemId: newSystemId }).run();
       // Cleaned again: an export file can be edited by hand, and message text is shown as it is stored.
-      for (const m of messages) tx.insert(requestMessages).values({ ...m, requestId: r.id, body: cleanHtml(m.body) }).run();
+      for (const { files: _pictures, ...m } of messages) tx.insert(requestMessages).values({ ...m, requestId: r.id, body: cleanHtml(m.body) }).run();
     }
+    for (const f of requestFileRows) tx.insert(requestFiles).values(f).run();
   });
 }

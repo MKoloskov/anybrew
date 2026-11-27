@@ -239,3 +239,25 @@ export const requestMessages = sqliteTable(
   },
   (t) => [index('request_messages_request').on(t.requestId, t.createdAt)],
 );
+
+/**
+ * A picture attached to a message of a request. Kept apart from `files` because the rule for who may
+ * see it is another one: the request's player and the DMs, nobody else. The bytes lie in the same
+ * uploads folder. A picture is uploaded first and attached when its message is sent; while `messageId`
+ * is empty it belongs to no message and is served to nobody.
+ */
+export const requestFiles = sqliteTable(
+  'request_files',
+  {
+    id: text('id').primaryKey(),
+    systemId: text('system_id').notNull().references(() => systems.id, { onDelete: 'cascade' }),
+    messageId: text('message_id').references(() => requestMessages.id, { onDelete: 'cascade' }),
+    // Order of the pictures under their message.
+    position: integer('position').notNull().default(0),
+    mime: text('mime').notNull(),
+    size: integer('size').notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('request_files_message').on(t.messageId), index('request_files_waiting').on(t.createdBy, t.messageId)],
+);

@@ -1,7 +1,8 @@
 # AnyBrew Campaign Manager — TODOs
 
-Last updated: 2026-11-27 (F17 done and merged into `main`: import that keeps ids, "Restore"; F21 done: `main` pushed, the Wave 1 branch deleted; F20 added. Next: U4b, pictures in messages).
+Last updated: 2026-11-27 (U4b done and merged into `main`: pictures in the messages of requests; the owner's checks U4c, U4d and V10 moved to `Test-plan.md`; F7 extended).
 The single list of open work for this project. Every new task goes here, not into other files.
+One exception (owner, 2026-11-27): the owner's checks of what is built are in `Test-plan.md`, with their steps. A new owner check goes there, not here; a fault found by a check becomes a task here.
 First filled from `PLAN.md`, the README and the Chronica import documents; the code itself was not audited, so a task marked "check" may turn out to be done.
 
 ## How to read the ratings
@@ -48,7 +49,7 @@ Order of work (owner, 2026-11-18): structure first, hosting after, players last.
 
 Order of the F tasks (owner, 2026-11-27):
 1. Wave 1, done: F8, F13, F11, F14.
-2. F17, done 2026-11-27. U4b follows; its pictures go into both kinds of import (copy and restore).
+2. F17, done 2026-11-27. U4b followed, built 2026-11-27; its pictures go into both kinds of import (copy and restore).
 3. Between feature tasks: F15, F12, F9, F19, F20 (F18 and F21 done).
 4. Hosting, after A1: F1, then F2 right after it, then F16.
 5. Before players are invited: F6.
@@ -66,7 +67,7 @@ Order of the F tasks (owner, 2026-11-27):
 | F9 | Delete the 88 old "Category" values on features: the field was replaced by Type and Class on 2026-11-16 and its values stayed in the database. They are sent to nobody; they only travel in the export. The id `category` is already marked as never to be used again. | P4 | 1 | Haiku 5.5 |
 | F10 | Schema migrations for removing or renaming a whole entity type. The schema check refuses such a change until this exists; build it when a type first has to go or change its key. | P4 | 3 | Fable 5.2 |
 | F6 | Security review of the visibility filter before the first real players join the live server: every endpoint, search, links, images, imports, the ZIP export and import routes (`/api/export`, `/api/import`). After F1, before players are invited. | P3 | 4 | Fable 5.2 |
-| F7 | Delete picture files that no field holds any more (replaced or removed pictures stay in `server\data\uploads`; they are no longer served). The same for pictures of deleted requests, once U4b is built. Keep the ones an undo in the change log could bring back, or delete only after a set time. The backup folder `backups\uploads` is never pruned either; decide whether it follows, and the same for the copy in `X:\Campaign Manager\backups\uploads`. Until 2026-11-27 the browser tests also wrote their uploaded pictures into the live `server\data\uploads`; those files belong to no live field and can go too. | P4 | 2 | Sonnet 5.5 |
+| F7 | Delete picture files that no field holds any more (replaced or removed pictures stay in `server\data\uploads`; they are no longer served). The same for the pictures of deleted requests (`request_files`, U4b): the rows go with the request, the files stay. Pictures uploaded for a message that was never sent are already removed a day later, with their uploader's next upload; one who never uploads again leaves up to 20 behind, which this task can clear as well. Keep the ones an undo in the change log could bring back, or delete only after a set time. The backup folder `backups\uploads` is never pruned either; decide whether it follows, and the same for the copy in `X:\Campaign Manager\backups\uploads`. Until 2026-11-27 the browser tests also wrote their uploaded pictures into the live `server\data\uploads`; those files belong to no live field and can go too. | P4 | 2 | Sonnet 5.5 |
 
 ## C. Character sheet leftovers (phase 1)
 
@@ -84,8 +85,6 @@ Decisions are in `PLAN.md` section 10.7. Build in this order; each step leaves t
 
 | ID | Task | Priority | Complexity | Model |
 |---|---|---|---|---|
-| U4c | Owner check of U4a: as a player, write a request on PC and phone and see the count beside "Requests"; as the DM, answer with formatted text, mark it resolved, find it in Archive, reopen it; write to a player from the DM's side; delete a request; log in as another player and see that the request is not there. | P2 | 1 | Owner |
-| U4b | Player Requests, step 2, pictures in messages: up to 10 pictures attached to a message, shown under its text and opened large; `request_files` table and its own address, served only to the request's player and the DMs; part of the ZIP export and of both kinds of import (a copy gives them new ids, a restore keeps them and refuses when one exists, F17); server tests that another player never receives them, browser test. U4a is built. | P2 | 3 | Fable 5.2 |
 | U5 | Preview page by the owner's design: which fields other players receive beyond the first version, and how the page looks. The server rule itself is built in U1. Needs the owner's design. | P3 | 2 | Fable 5.2 |
 | U6 | Home page of the sheet: the owner's design of the summary. | P3 | 2 | Opus 5.5 (medium) |
 | U7 | Spells Known page: spell slot allotments, spells per day rules, binding memorized spells for the day. Designed and built together with S4. | P3 | 4 | Opus 5.5 (medium) |
@@ -95,11 +94,10 @@ Decisions are in `PLAN.md` section 10.7. Build in this order; each step leaves t
 
 ## V. Look and theme: Slate & Brass (PLAN.md section 11)
 
-Build in this order. V1, V2, V3 and V4 are done; V1 shipped alone so the owner can compare light and dark on today's look.
+Build in this order. V1, V2, V3 and V4 are done; V1 shipped alone so the owner can compare light and dark on today's look. The owner's check of V4 is V10 in `Test-plan.md`.
 
 | ID | Task | Priority | Complexity | Model |
 |---|---|---|---|---|
-| V10 | Owner check of V4 (DM-only style) on PC and phone, light and dark: the Notes and Features lists and the character cards (tinted rows and cards with their chip); a note and a character while reading and in Edit (the chip beside the name, on DM Secrets, on a section opened to other players); change who can see something through the chip in Edit; an item players cannot see in a character's inventory; log in as a player and see no chip and no tint. Say whether the tint is strong enough. | P2 | 1 | Owner |
 | V7 | Login page artwork carousel: the DM uploads pictures and marks them for the login page, each with a title; they change every few seconds. They are the only pictures served without a login, kept apart from other uploads; browser test that other uploads stay closed. | P3 | 3 | Fable 5.2 |
 
 Also in other tasks: portrait frames (cards in U2, sheet header in U3b), d20 dividers on the sheet (U3b, done), spell School field (S1) and school colour dots (S2).
@@ -182,6 +180,7 @@ Not tasks until the owner asks:
 
 | ID | Task | Finished |
 |---|---|---|
+| U4b | Player Requests, step 2, pictures in messages (`PLAN.md` 10.4). Up to 10 pictures per message (PNG, JPEG, WebP, GIF, 8 MB each), added with a button, dropped or pasted; they go to the server when the message is sent, are shown under its text and open large with the gallery's view (`PictureViewer` in `web/src/components/Gallery.tsx`). A message may be pictures without text. Table `request_files` (migration 0006); upload at `/api/request-upload` for members of the System, the picture belongs to no message and is served to nobody until `request.create` or `request.reply` attaches it (only the sender's own, of this System, each once); read at `/api/request-file/<id>`, only for the request's player and the DMs, never at the address of entity pictures. An account may have 20 unsent pictures waiting; its unsent ones older than a day are removed with its next upload. Part of the ZIP export and of both kinds of import: a copy gives new ids, a restore keeps them and refuses when one is on the server; a request that is left out writes no picture; a JSON file brings the messages without pictures. 19 server tests in `server/test/request-pictures.test.ts`, a second browser test in `e2e/u4-requests.spec.ts`. Built on the branch `u4b-request-pictures`, merged into `main` on the owner's word; the owner's check is U4d in `Test-plan.md`. | 2026-11-27 |
 | F17 | Import that keeps ids, "Restore", next to "Import as a copy" (a choice on the Data tab; `mode` on `system.import` and `/api/import?mode=restore`; `importSystem` in `server/src/routers/system.ts`). The System, campaigns, parties, entries, links, requests, messages and pictures keep their ids, and the System its creation date. Refused with nothing written when the server holds the System or any single object of the file (the message names the System in the way), when a different picture file with the same id is on disk, or when the ids of the file are damaged or repeated. Only someone who runs a System on the server may restore. People: an account with the same id, or else the same login name, is taken as the same person; a missing member account is made again under its old id without a password (nobody can log in to it), marked "No password yet" for the DM on the People tab, who sets one, for a DM account made this way too. 10 server tests in `server/test/restore.test.ts` (their temporary files go to `server\data\test-tmp`), browser test `e2e/y-restore.spec.ts`. Found and fixed: a picture brought in by an import kept the uploader id of the file. No database change. Built on the branch `f17-restore-import`, merged into `main` on the owner's word. | 2026-11-27 |
 | F21 | Wave 1 merge finished on the owner's word: `wave-1-foundation` squash-merged into `main`, `main` pushed to GitHub, the branch deleted on the PC and on GitHub. The F17 branch was merged and deleted the same way. | 2026-11-27 |
 | F18 | First CI run on GitHub: the browser tests failed on Linux because Playwright loads its config in every worker and each load removed the e2e run folders, the running server's own folder too (Linux deletes open files), so every picture upload failed. Only the first load now picks and cleans the run folder (`ANYBREW_E2E_RUN`). The actions moved to v5 (Node 24). The run on `wave-1-foundation` is green in 1m37s. GitHub CLI 2.106.0 installed in `X:\Campaign Manager\tools\gh`, signed in, settings in `tools\gh-config` (pass `GH_CONFIG_DIR`). | 2026-11-27 |

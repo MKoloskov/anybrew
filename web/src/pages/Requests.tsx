@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
+import { PictureViewer } from '../components/Gallery';
 import { EmptyState } from '../components/Icons';
 import { RichTextEditor, RichTextView } from '../components/RichText';
 import { trpc, type Out, type System } from '../trpc';
@@ -13,27 +14,174 @@ type Folder = 'open' | 'archive';
 const when = (t: number) => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const folderOf = (status: Row['status']): Folder => (status === 'open' ? 'open' : 'archive');
 
-/** A message box with a Send button. It empties itself after a successful send. */
-function Composer({ label, sendLabel, disabled, onSend }: { label: string; sendLabel: string; disabled: boolean; onSend: (html: string, done: () => void) => void }) {
+/** A message carries 10 pictures at most, each up to 8 MB (the server enforces both). */
+const MAX_PICTURES = 10;
+const MAX_PICTURE_BYTES = 8 * 1024 * 1024;
+const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+const requestPicture = (id: string) => `/api/request-file/${id}`;
+
+/** A picture chosen for a message. It goes to the server when the message is sent; `id` is set once it is there. */
+type Chosen = { key: number; file: File; url: string; id?: string };
+let nextKey = 0;
+
+/**
+ * A message box with a Send button, and pictures to send with the text: chosen with the button,
+ * dropped onto the box, or pasted. It empties itself after a successful send.
+ */
+function Composer({
+  systemId,
+  label,
+  sendLabel,
+  disabled,
+  onSend,
+}: {
+  systemId: string;
+  label: string;
+  sendLabel: string;
+  disabled: boolean;
+  onSend: (html: string, fileIds: string[], done: () => void) => void;
+}) {
   const [draft, setDraft] = useState('');
   // A new key gives a fresh, empty editor.
   const [round, setRound] = useState(0);
-  return (
-    <div className="space-y-2">
-      <RichTextEditor key={round} value={draft} disabled={false} label={label} onSave={() => {}} onChange={setDraft} />
-      <button
-        type="button"
-        className="btn btn-primary"
-        disabled={disabled || !draft}
-        onClick={() =>
-          onSend(draft, () => {
-            setDraft('');
-            setRound((n) => n + 1);
-          })
+  const [pictures, setPictures] = useState<Chosen[]>([]);
+  const [message, setMessage] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  // The previews are freed when the box goes away.
+  const shown = useRef<Chosen[]>([]);
+  shown.current = pictures;
+  useEffect(() => () => shown.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
+
+  const add = (files: File[]) => {
+    const images = files.filter((f) => PICTURE_TYPES.includes(f.type));
+    const fitting = images.filter((f) => f.size <= MAX_PICTURE_BYTES);
+    const taken = fitting.slice(0, Math.max(0, MAX_PICTURES - pictures.length));
+    setMessage(
+      images.length < files.length
+        ? 'Not added. Use PNG, JPEG, WebP or GIF pictures.'
+        : fitting.length < images.length
+          ? 'Not added: a picture may be 8 MB at most.'
+          : taken.length < fitting.length
+            ? `A message carries ${MAX_PICTURES} pictures at most. ${fitting.length - taken.length} not added.`
+            : null,
+    );
+    if (taken.length) setPictures((now) => [...now, ...taken.map((file) => ({ key: nextKey++, file, url: URL.createObjectURL(file) }))]);
+  };
+  const removePicture = (p: Chosen) => {
+    URL.revokeObjectURL(p.url);
+    setPictures((now) => now.filter((x) => x.key !== p.key));
+    setMessage(null);
+  };
+
+  // The pictures go up one after another, in their order; then the message is sent with their ids.
+  // A picture that is already on the server is not sent again when the send is tried a second time.
+  const send = async () => {
+    setUploading(true);
+    setMessage(null);
+    const ids: string[] = [];
+    for (const [i, p] of pictures.entries()) {
+      if (!p.id) {
+        setMessage(`Uploading picture ${i + 1} of ${pictures.length}…`);
+        let response: Response | undefined;
+        try {
+          response = await fetch(`/api/request-upload?systemId=${encodeURIComponent(systemId)}`, { method: 'POST', headers: { 'content-type': p.file.type }, body: p.file });
+        } catch {
+          // No connection: reported below.
         }
-      >
-        {sendLabel}
-      </button>
+        if (!response?.ok) {
+          setUploading(false);
+          const reason =
+            response?.status === 413
+              ? 'it is larger than 8 MB'
+              : response?.status === 429
+                ? 'too many pictures are waiting to be sent; try again tomorrow'
+                : 'the server did not take it';
+          return setMessage(`Not sent: picture ${i + 1} was not uploaded (${reason}).`);
+        }
+        p.id = ((await response.json()) as { id: string }).id;
+      }
+      ids.push(p.id);
+    }
+    setUploading(false);
+    setMessage(null);
+    onSend(draft, ids, () => {
+      pictures.forEach((p) => URL.revokeObjectURL(p.url));
+      setPictures([]);
+      setDraft('');
+      setRound((n) => n + 1);
+    });
+  };
+
+  return (
+    <div
+      className={`space-y-2 rounded-md ${dragging ? 'outline-2 outline-offset-4 outline-accent outline-dashed' : ''}`}
+      data-composer
+      onDragOver={(ev) => {
+        if (!ev.dataTransfer.types.includes('Files')) return;
+        ev.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(ev) => {
+        ev.preventDefault();
+        setDragging(false);
+        add([...ev.dataTransfer.files]);
+      }}
+      // A pasted picture (a screenshot, say) is attached; pasted text goes into the editor as usual.
+      onPasteCapture={(ev) => {
+        const files = [...ev.clipboardData.files];
+        if (!files.some((f) => f.type.startsWith('image/'))) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        add(files);
+      }}
+    >
+      <RichTextEditor key={round} value={draft} disabled={false} label={label} onSave={() => {}} onChange={setDraft} />
+      {pictures.length > 0 && (
+        <ul className="flex flex-wrap gap-2" data-chosen-pictures>
+          {pictures.map((p, i) => (
+            <li key={p.key} className="relative">
+              <img src={p.url} alt={`Picture ${i + 1} to send`} className="size-20 rounded-sm border border-line object-cover" />
+              <button
+                type="button"
+                className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full border border-line bg-surface text-xs leading-none hover:bg-surface-2"
+                aria-label={`Remove picture ${i + 1}`}
+                disabled={uploading}
+                onClick={() => removePicture(p)}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn btn-primary" disabled={disabled || uploading || (!draft && !pictures.length)} onClick={() => void send()}>
+          {sendLabel}
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          multiple
+          accept={PICTURE_TYPES.join(',')}
+          className="hidden"
+          onChange={(ev) => {
+            add([...(ev.target.files ?? [])]);
+            ev.target.value = '';
+          }}
+        />
+        <button type="button" className="btn" disabled={uploading || pictures.length >= MAX_PICTURES} onClick={() => fileInput.current?.click()}>
+          Add pictures…
+        </button>
+        <span className="muted text-xs">{pictures.length ? `${pictures.length} of ${MAX_PICTURES}` : 'or drop or paste them here'}</span>
+      </div>
+      {message && (
+        <p className="muted text-sm" data-composer-message>
+          {message}
+        </p>
+      )}
     </div>
   );
 }
@@ -175,12 +323,13 @@ function NewRequest({ system }: { system: System }) {
       </label>
       <span className="label">Message</span>
       <Composer
+        systemId={system.id}
         label="Message"
         sendLabel="Send"
         disabled={!ready || create.isPending}
-        onSend={(body) =>
+        onSend={(body, fileIds) =>
           create.mutate(
-            { systemId: system.id, subject, body, playerId: isDm ? playerId : undefined },
+            { systemId: system.id, subject, body, fileIds, playerId: isDm ? playerId : undefined },
             {
               onSuccess: async ({ id }) => {
                 await Promise.all([utils.request.list.invalidate(), utils.request.waiting.invalidate()]);
@@ -201,6 +350,8 @@ function Thread({ requestId, system }: { requestId: string; system: System }) {
   const request = trpc.request.get.useQuery({ id: requestId }, { refetchInterval: 10_000, retry: false });
   const refresh = () => Promise.all([utils.request.get.invalidate({ id: requestId }), utils.request.list.invalidate(), utils.request.waiting.invalidate()]);
   const reply = trpc.request.reply.useMutation();
+  // The picture opened large: the pictures of its message, and which of them.
+  const [opened, setOpened] = useState<{ pictures: string[]; index: number } | null>(null);
   const resolve = trpc.request.resolve.useMutation({ onSuccess: refresh });
   const reopen = trpc.request.reopen.useMutation({ onSuccess: refresh });
   const remove = trpc.request.remove.useMutation({
@@ -269,7 +420,23 @@ function Thread({ requestId, system }: { requestId: string; system: System }) {
             <p className="mb-1 text-xs text-muted">
               <span className="font-medium text-fg">{m.authorName}</span> · {m.from === 'dm' ? 'DM' : 'player'} · {when(m.createdAt)}
             </p>
-            <RichTextView html={m.body} />
+            {m.body && <RichTextView html={m.body} />}
+            {m.pictures.length > 0 && (
+              <ul className={`flex flex-wrap gap-2 ${m.body ? 'mt-2' : ''}`} data-message-pictures>
+                {m.pictures.map((id, i) => (
+                  <li key={id}>
+                    <button
+                      type="button"
+                      className="portrait-frame block size-24 cursor-zoom-in overflow-hidden rounded-sm bg-surface-2"
+                      aria-label={`Open picture ${i + 1} of ${m.pictures.length}`}
+                      onClick={() => setOpened({ pictures: m.pictures, index: i })}
+                    >
+                      <img src={requestPicture(id)} alt={`Picture ${i + 1}`} loading="lazy" className="h-full w-full object-cover" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </li>
         ))}
       </ol>
@@ -278,12 +445,13 @@ function Thread({ requestId, system }: { requestId: string; system: System }) {
         {r.canReply ? (
           <>
             <Composer
+              systemId={system.id}
               label="Reply"
               sendLabel="Send reply"
               disabled={reply.isPending}
-              onSend={(body, done) =>
+              onSend={(body, fileIds, done) =>
                 reply.mutate(
-                  { id: r.id, body },
+                  { id: r.id, body, fileIds },
                   {
                     onSuccess: async () => {
                       done();
@@ -303,6 +471,15 @@ function Thread({ requestId, system }: { requestId: string; system: System }) {
           </p>
         )}
       </div>
+      {opened && (
+        <PictureViewer
+          pictures={opened.pictures}
+          index={opened.index}
+          src={requestPicture}
+          onIndex={(index) => setOpened({ pictures: opened.pictures, index })}
+          onClose={() => setOpened(null)}
+        />
+      )}
     </div>
   );
 }

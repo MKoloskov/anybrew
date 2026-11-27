@@ -150,3 +150,114 @@ test('requests: a player writes, the DM answers and resolves; folders, the count
 
   for (const c of [elaraContext, dmContext, brannContext]) await c.close();
 });
+
+// Two tiny different pictures: RED is 2 pixels wide, BLUE is 1.
+const RED = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGP8z8Dwn4GBgYGJAQoAHxcCAr7pnmkAAAAASUVORK5CYII=', 'base64');
+const BLUE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC', 'base64');
+const widthOf = (img: import('@playwright/test').Locator) => img.evaluate((el: HTMLImageElement) => el.naturalWidth);
+
+// Pictures in messages (task U4b). Runs after the test above: the DM has one open request, to Brann.
+test('request pictures: sent with a message, opened large, pasted by the DM, and closed to another player', async ({ browser }) => {
+  // ---- Elara, on a phone, sends two pictures without any text ----
+  const elaraContext = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  const elara = await elaraContext.newPage();
+  await login(elara, 'elara', 'elara-password');
+  await elara.getByRole('link', { name: 'Requests' }).click();
+  await elara.getByRole('link', { name: 'New request' }).click();
+  await elara.getByLabel('Subject').fill('My map');
+  const send = elara.getByRole('button', { name: 'Send', exact: true });
+  await expect(send).toBeDisabled(); // neither text nor a picture yet
+  const chooser = elara.locator('[data-composer] input[type=file]');
+  await chooser.setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not a picture') });
+  await expect(elara.locator('[data-composer-message]')).toContainText('Use PNG, JPEG, WebP or GIF pictures');
+  await expect(send).toBeDisabled();
+  await chooser.setInputFiles([
+    { name: 'blue.png', mimeType: 'image/png', buffer: BLUE },
+    { name: 'red.png', mimeType: 'image/png', buffer: RED },
+    { name: 'blue-again.png', mimeType: 'image/png', buffer: BLUE },
+  ]);
+  const chosen = elara.locator('[data-chosen-pictures] li');
+  await expect(chosen).toHaveCount(3);
+  await expect(elara.locator('[data-composer]')).toContainText('3 of 10');
+  await elara.getByRole('button', { name: 'Remove picture 1' }).click();
+  await expect(chosen).toHaveCount(2);
+  await send.click(); // a picture alone is a message
+  await expect(elara.locator('[data-request-subject]')).toHaveText('My map');
+  const elaraPictures = elara.locator('[data-message] [data-message-pictures] img');
+  await expect(elaraPictures).toHaveCount(2);
+  // In the order they were chosen: the red one first.
+  await expect.poll(() => widthOf(elaraPictures.nth(0))).toBe(2);
+  await expect.poll(() => widthOf(elaraPictures.nth(1))).toBe(1);
+  await elara.screenshot({ path: path.join(shots, 'u4b-pictures-player-phone.png'), fullPage: true });
+  const pictureUrl = (await elaraPictures.nth(0).getAttribute('src'))!;
+  expect(pictureUrl).toMatch(/^\/api\/request-file\//);
+
+  // ---- The DM sees them, opens one large and steps to the next ----
+  const dmContext = await browser.newContext();
+  const dm = await dmContext.newPage();
+  dm.on('dialog', (d) => d.accept());
+  await login(dm, 'dm', 'dm-password');
+  await expect(count(dm)).toHaveText('1');
+  await dm.getByRole('link', { name: 'Requests' }).click();
+  await row(dm, 'My map').getByRole('link').click();
+  const dmPictures = dm.locator('[data-message] [data-message-pictures] img');
+  await expect(dmPictures).toHaveCount(2);
+  await expect.poll(() => widthOf(dmPictures.nth(0))).toBe(2);
+  await dm.getByRole('button', { name: 'Open picture 1 of 2' }).click();
+  await expect(dm.getByRole('dialog', { name: 'Picture 1 of 2' })).toBeVisible();
+  await expect.poll(() => widthOf(dm.getByRole('dialog').getByRole('img'))).toBe(2);
+  await dm.keyboard.press('ArrowRight');
+  await expect(dm.getByRole('dialog', { name: 'Picture 2 of 2' })).toBeVisible();
+  await expect.poll(() => widthOf(dm.getByRole('dialog').getByRole('img'))).toBe(1);
+  // Nothing is changed after sending: the large view offers no "Remove".
+  await expect(dm.getByRole('dialog').getByRole('button', { name: 'Remove' })).toHaveCount(0);
+  await dm.screenshot({ path: path.join(shots, 'u4b-picture-large-dm.png') });
+  await dm.keyboard.press('Escape');
+  await expect(dm.getByRole('dialog')).toHaveCount(0);
+
+  // ---- The DM answers with text and a pasted picture ----
+  const reply = dm.getByRole('textbox', { name: 'Reply' });
+  await reply.click();
+  await dm.keyboard.type('Here is the other half.');
+  await reply.evaluate((el, bytes) => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array(bytes)], 'screenshot.png', { type: 'image/png' }));
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, [...BLUE]);
+  await expect(dm.locator('[data-chosen-pictures] li')).toHaveCount(1);
+  await expect(reply).toHaveText('Here is the other half.'); // the paste put nothing into the text
+  await dm.getByRole('button', { name: 'Send reply' }).click();
+  await expect(dm.locator('[data-message]')).toHaveCount(2);
+  await expect(dm.locator('[data-chosen-pictures]')).toHaveCount(0); // the box is empty again
+  const answer = dm.locator('[data-message][data-from="dm"]');
+  await expect(answer).toContainText('Here is the other half.');
+  await expect(answer.locator('[data-message-pictures] img')).toHaveCount(1);
+  await expect.poll(() => widthOf(answer.locator('[data-message-pictures] img'))).toBe(1);
+  await dm.screenshot({ path: path.join(shots, 'u4b-pictures-dm.png'), fullPage: true });
+  const answerUrl = (await answer.locator('[data-message-pictures] img').getAttribute('src'))!;
+
+  // ---- Elara receives the DM's picture; Brann, another player, receives neither by its address ----
+  await elara.reload();
+  await expect(elara.locator('[data-message][data-from="dm"] [data-message-pictures] img')).toHaveCount(1);
+  expect((await elara.request.get(answerUrl)).status()).toBe(200);
+  const brannContext = await browser.newContext();
+  const brann = await brannContext.newPage();
+  await login(brann, 'brann', 'brann-password');
+  for (const url of [pictureUrl, answerUrl]) {
+    const res = await brann.request.get(url);
+    expect(res.status()).toBe(404);
+    expect(await res.text()).toBe(await (await brann.request.get('/api/request-file/no-such-picture')).text());
+  }
+  const anonymous = await browser.newContext();
+  expect((await anonymous.request.get(`http://127.0.0.1:3199${pictureUrl}`)).status()).toBe(404);
+  // The address of entity pictures does not serve it either.
+  expect((await elara.request.get(pictureUrl.replace('/api/request-file/', '/api/file/'))).status()).toBe(404);
+
+  // ---- The DM deletes the request: its pictures are gone for both ----
+  await dm.getByRole('button', { name: 'Delete' }).click();
+  await expect(row(dm, 'My map')).toHaveCount(0);
+  expect((await dm.request.get(pictureUrl)).status()).toBe(404);
+  expect((await elara.request.get(pictureUrl)).status()).toBe(404);
+
+  for (const c of [elaraContext, dmContext, brannContext, anonymous]) await c.close();
+});

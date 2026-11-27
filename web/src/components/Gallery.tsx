@@ -130,7 +130,7 @@ export function Gallery({ entityId, fieldId, pictures, main, disabled, canSetMai
         </div>
       )}
       {open !== null && pictures[open] && (
-        <Viewer
+        <PictureViewer
           pictures={pictures}
           index={open}
           main={main}
@@ -147,15 +147,17 @@ export function Gallery({ entityId, fieldId, pictures, main, disabled, canSetMai
 type ViewerProps = {
   pictures: string[];
   index: number;
-  main: string | undefined;
+  main?: string;
+  /** The address a picture loads from. Entity pictures by default; request pictures have their own. */
+  src?: (id: string) => string;
   onIndex: (index: number) => void;
   onClose: () => void;
   onMakeMain?: (id: string) => void;
   onRemove?: (id: string) => void;
 };
 
-/** One picture large over the page. Arrow keys step through the gallery, Escape closes it. */
-function Viewer({ pictures, index, main, onIndex, onClose, onMakeMain, onRemove }: ViewerProps) {
+/** One picture large over the page. Arrow keys step through the pictures, Escape closes it. */
+export function PictureViewer({ pictures, index, main, src = (id) => `/api/file/${id}`, onIndex, onClose, onMakeMain, onRemove }: ViewerProps) {
   const id = pictures[index]!;
   const step = (by: number) => onIndex((index + by + pictures.length) % pictures.length);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -204,7 +206,7 @@ function Viewer({ pictures, index, main, onIndex, onClose, onMakeMain, onRemove 
             ‹
           </button>
         )}
-        <img src={`/api/file/${id}`} alt={`Picture ${index + 1}`} className="max-h-full min-w-0 max-w-full object-contain" />
+        <img src={src(id)} alt={`Picture ${index + 1}`} className="max-h-full min-w-0 max-w-full object-contain" />
         {pictures.length > 1 && (
           <button type="button" className="btn shrink-0 px-3 text-lg" aria-label="Next picture" onClick={() => step(1)}>
             ›
