@@ -7,9 +7,9 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { registerArchiveRoutes } from '../src/archive';
 import { mirrorUploads } from '../src/backup-uploads';
-import { files } from '../src/db/schema';
+import { files, members, systems } from '../src/db/schema';
 import { registerFileRoutes } from '../src/files';
-import { world, type Client } from './helpers';
+import { code, world, type Client } from './helpers';
 import { testDir } from './tmp';
 
 // Uploaded pictures in the ZIP export and import, and in the backup command (task F3).
@@ -132,6 +132,26 @@ describe('ZIP import with pictures', () => {
     const b = (await importZip(dm, zip)).json().systemId as string;
     expect(a).not.toBe(b);
     expect(db.select().from(files).where(eq(files.systemId, b)).all()).toHaveLength(3);
+  });
+
+  it('a player may not import a copy (ZIP or JSON), and nothing is written; a DM may', async () => {
+    const { db, dm, alice, systemId, exportZip, importZip, uploads } = await pictured();
+    const zip = (await exportZip(dm)).rawPayload;
+    const data = JSON.parse(JSON.stringify(await dm.system.export({ systemId })));
+    const snapshot = () => ({
+      systems: db.select().from(systems).all().length,
+      members: db.select().from(members).all().length,
+      files: db.select().from(files).all().length,
+      onDisk: fs.readdirSync(uploads).length,
+    });
+    const before = snapshot();
+    const res = await importZip(alice, zip);
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error).toBe('Only a DM can import a System');
+    expect(await code(alice.system.import({ data }))).toBe('FORBIDDEN');
+    expect(snapshot()).toEqual(before);
+    expect((await importZip(dm, zip)).statusCode).toBe(200);
+    expect(snapshot().systems).toBe(before.systems + 1);
   });
 
   it('a JSON export without pictures still imports, with no pictures', async () => {

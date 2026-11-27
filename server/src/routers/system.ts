@@ -587,8 +587,9 @@ export function importSystem(
   mode: ImportMode = 'copy',
 ): string {
   const restore = mode === 'restore';
-  if (restore && !runsASystem(db, importerId))
-    throw new TRPCError({ code: 'FORBIDDEN', message: 'Only a DM can restore a System' });
+  // Both kinds of import are for someone who already runs a System (same rule as system.create).
+  if (!runsASystem(db, importerId))
+    throw new TRPCError({ code: 'FORBIDDEN', message: restore ? 'Only a DM can restore a System' : 'Only a DM can import a System' });
   // A file from a newer version of the app holds data this version has no schemas for.
   try {
     assertKnownVersion(source.schemaVersion, 'This export');

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { registerArchiveRoutes } from '../src/archive';
-import { entities, files, systems, users } from '../src/db/schema';
+import { entities, files, members as membersTable, systems, users } from '../src/db/schema';
 import { registerFileRoutes } from '../src/files';
 import { client, code, world, type Client } from './helpers';
 
@@ -265,6 +265,26 @@ describe('restore is refused', () => {
     const data = JSON.parse(JSON.stringify(await old.dm.system.export({ systemId: old.systemId })));
     expect(await code(fresh.players.alice!.system.import({ data, mode: 'restore' }))).toBe('FORBIDDEN');
     expect(fresh.counts()).toEqual(before);
+  });
+
+  it('for a player: a copy import is refused too, through both doors, and nothing is written', async () => {
+    const old = await oldServer();
+    const fresh = await server(['alice']);
+    const zip = await old.exportZip(old.dm);
+    const before = fresh.counts();
+    const members0 = fresh.db.select().from(membersTable).all().length;
+    const res = await fresh.importZip(fresh.players.alice!, zip, 'copy');
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error).toBe('Only a DM can import a System');
+    const data = JSON.parse(JSON.stringify(await old.dm.system.export({ systemId: old.systemId })));
+    expect(await code(fresh.players.alice!.system.import({ data }))).toBe('FORBIDDEN');
+    expect(await code(fresh.players.alice!.system.import({ data, mode: 'copy' }))).toBe('FORBIDDEN');
+    expect(fresh.counts()).toEqual(before);
+    expect(fresh.db.select().from(membersTable).all()).toHaveLength(members0);
+    // A DM still imports a copy.
+    const ok = await fresh.importZip(fresh.dm, zip, 'copy');
+    expect(ok.statusCode).toBe(200);
+    expect(fresh.counts().systems).toBe(before.systems + 1);
   });
 
   it('for a file with damaged ids, and for an unknown kind of import', async () => {
