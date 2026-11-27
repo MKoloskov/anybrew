@@ -111,6 +111,11 @@ function checkType(type: string, S: TypePrint, C: TypePrint, ops: SchemaOp[], er
     else if (op.op === 'removeModule') moduleOps.set(op.key, null);
     else {
       const id = op.op === 'rename' ? op.from : op.id;
+      // An id that is already retired can be removed again: its stored values may still be there (see F9).
+      if (op.op === 'remove' && S.retired.includes(id) && !S.nodes[id]) {
+        removed.add(id);
+        continue;
+      }
       if (!S.nodes[id]) {
         say(`the migration names "${id}" (${op.op}), which was not a node before it.`);
         continue;
