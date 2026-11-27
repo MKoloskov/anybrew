@@ -11,6 +11,7 @@ import { LinksPanel } from './LinksPanel';
 import { Gallery } from './Gallery';
 import { PageMenu, type SheetPage } from './SheetPages';
 import { D20Divider, FramedPortrait, HomeSummary } from './SheetViews';
+import { GlossaryText, OwnTerm } from './GlossaryText';
 import { RichTextEditor, RichTextView } from './RichText';
 import { TalentTree, talentText, type Picks, type TalentData } from './TalentTree';
 
@@ -301,17 +302,19 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
     if (node.type === 'image') return <ImageInput entityId={e.id} fieldId={node.id} value={value} disabled={disabled} onChanged={refresh} onSave={onSave} />;
     if (node.type === 'longtext' || node.type === 'richtext')
       return (
-        <LongText
-          field={node}
-          value={value}
-          translation={e.translations[node.id] ?? null}
-          lang={lang}
-          canTranslate={isDm && editing}
-          reading={!editing}
-          disabled={disabled}
-          onSave={onSave}
-          onTranslate={(text) => setTranslation.mutate({ id: e.id, fieldId: node.id, text })}
-        />
+        <OwnTerm id={e.typeKey === 'glossary' ? e.id : null}>
+          <LongText
+            field={node}
+            value={value}
+            translation={e.translations[node.id] ?? null}
+            lang={lang}
+            canTranslate={isDm && editing}
+            reading={!editing}
+            disabled={disabled}
+            onSave={onSave}
+            onTranslate={(text) => setTranslation.mutate({ id: e.id, fieldId: node.id, text })}
+          />
+        </OwnTerm>
       );
     return (
       <FieldInput
@@ -893,7 +896,7 @@ function FieldInput({ field, value, disabled, reading, onSave, suggestions }: Fi
       );
     }
     if (type === 'select') return <span className="block py-1 text-sm">{field.options?.find((o) => o.value === value)?.label ?? (asText || '–')}</span>;
-    if (type === 'richtext') return asText ? <RichTextView html={asText} /> : <p className="text-sm text-muted">–</p>;
+    if (type === 'richtext') return asText ? <RichTextView html={asText} glossary /> : <p className="text-sm text-muted">–</p>;
     if (type === 'table') return <TableView value={value as TableValue | null} />;
     if (type === 'list' && Array.isArray(value))
       return (
@@ -903,7 +906,8 @@ function FieldInput({ field, value, disabled, reading, onSave, suggestions }: Fi
           ))}
         </ul>
       );
-    if (type === 'longtext' || type === 'list') return <p className="text-sm whitespace-pre-wrap">{asText || '–'}</p>;
+    if (type === 'longtext') return <p className="text-sm whitespace-pre-wrap">{asText ? <GlossaryText text={asText} /> : '–'}</p>;
+    if (type === 'list') return <p className="text-sm whitespace-pre-wrap">{asText || '–'}</p>;
     if (type !== 'pips') return <span className="block py-1 text-sm">{asText || '–'}</span>;
   }
 
@@ -1028,9 +1032,11 @@ function LongText({ field, value, translation, lang, canTranslate, reading, disa
     <div>
       {showRussian ? (
         field.type === 'richtext' ? (
-          <RichTextView html={translation.text} />
+          <RichTextView html={translation.text} glossary />
         ) : (
-          <p className="text-sm whitespace-pre-wrap">{translation.text}</p>
+          <p className="text-sm whitespace-pre-wrap">
+            <GlossaryText text={translation.text} />
+          </p>
         )
       ) : (
         <FieldInput field={field} value={value} disabled={disabled} reading={reading} onSave={onSave} />
