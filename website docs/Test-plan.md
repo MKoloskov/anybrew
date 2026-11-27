@@ -142,6 +142,28 @@ Decided by the flow:
 - The card counts the texts by building the file each time the Data tab is opened.
 - Russian names of entries are not in the file (new task S12).
 
+### V7 — artwork carousel on the login page (merged 2026-11-28)
+
+As the DM, on the Data tab:
+- [ ] A "Login page pictures" card says that anyone with the address of the site can see these pictures.
+- [ ] Type a title, press "Add picture…" and choose a picture: it appears in the list with a small preview. Add a second one.
+- [ ] Change a title in the list and click elsewhere: it is kept after a reload.
+- [ ] The arrows change the order; "Remove" takes a picture away.
+- [ ] A file that is not a picture is refused with a message.
+
+Logged out (or in a private window), on PC and on a phone:
+- [ ] The login page shows one of the pictures over the whole page, its title in the lower left corner, and the login card stays readable.
+- [ ] After about eight seconds the next picture fades in.
+- [ ] Still logged out, the address of a portrait (`/api/file/…`, copied from a character while logged in) shows "Not found".
+- [ ] With every picture removed again, the login page is the stone texture as before.
+
+Decided by the flow:
+- A picture is uploaded for the login page directly; an existing portrait cannot be marked for it.
+- The login page shows the pictures of all Systems on the server together, in a fixed order, starting at a random one.
+- The pictures are managed over their own addresses (`/api/login-pictures/…`), not through the app's usual calls.
+- A picture stays eight seconds; the fade takes 1.2 seconds.
+- The login pictures are not part of the export of a System (task V11).
+
 ### In the wave so far, nothing to check by hand
 
 - F22 (rules for parallel flows), F19 (test folders) and F15 (migration numbering check) change no screen.
