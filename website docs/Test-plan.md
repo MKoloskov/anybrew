@@ -183,8 +183,30 @@ With Russian as the reading language, on a phone:
 Decided by the flow:
 - Word forms come only from "Also written as"; plurals are not guessed.
 - A term without a definition is not marked.
-- Terms are not marked in headings of links and code, in request messages, in names, in table fields and in talent descriptions.
+- Terms are not marked inside links and code, in request messages, in names, in table fields and in talent descriptions.
 - Sheet labels now open the same box instead of the browser's own tooltip, so they work on a tap too.
+
+### S11 — the Spells section like Features (merged 2026-11-28)
+
+As the DM, on the Spells tab:
+- [ ] The spells are a table with the columns Name, Circle, Casting and Characters; a cantrip shows "Cantrip".
+- [ ] A click on a column heading sorts by it; a second click turns the order; spells without a value stay last.
+- [ ] The filters Circle, Casting and Character narrow the list; "Reset filters" brings all back.
+- [ ] The search finds a spell by a word of its name, its Russian name, a tag or its summary.
+- [ ] "Folders" files the spells by circle: Cantrips, 1st circle, 2nd circle… After a reload the page is still on Folders.
+- [ ] A spell opens on the right, in Read mode.
+- [ ] A spell that players cannot see has the brass tint and its chip.
+
+On the Features tab:
+- [ ] Everything works as before: table, filters, sorting, folders.
+
+As a player, on a phone:
+- [ ] The Spells tab shows the same table without the DM-only spells.
+
+Decided by the flow:
+- A spell without a circle is filed in a last folder "No circle", and the Circle filter offers "Circle: none".
+- The Casting filter lists the casting texts exactly as written, so "1 action" and "1 Action" are two choices.
+- The search of Features is unchanged: it does not read tags and summary.
 
 ### In the wave so far, nothing to check by hand
 
