@@ -7,7 +7,7 @@
 // The Windows scheduled task that runs it every night is set up by scripts\install-backup-task.ps1.
 import fs from 'node:fs';
 import path from 'node:path';
-import { mirrorUploads } from './backup-uploads';
+import { LOGIN_PICTURES_FOLDER, mirrorUploads } from './backup-uploads';
 import { pruneCopies, writeBackup } from './backup';
 
 const target = path.resolve(process.argv[2] ?? path.resolve(import.meta.dirname, '../../../backups'));
@@ -38,7 +38,9 @@ try {
   fs.mkdirSync(target, { recursive: true });
   const copies = mirrorCopies(dir, target);
   pruneCopies(target);
-  const pictures = mirrorUploads(path.join(dir, 'uploads'), path.join(target, 'uploads'));
+  const pictures =
+    mirrorUploads(path.join(dir, 'uploads'), path.join(target, 'uploads')) +
+    mirrorUploads(path.join(dir, LOGIN_PICTURES_FOLDER), path.join(target, LOGIN_PICTURES_FOLDER));
   log(`OK  ${path.basename(written)}; copied ${copies} database copies and ${pictures} pictures to ${target}`);
 } catch (e) {
   log(`FAILED  ${(e as Error).message}`);

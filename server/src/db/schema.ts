@@ -202,6 +202,26 @@ export const files = sqliteTable(
   (t) => [index('files_entity').on(t.entityId)],
 );
 
+/**
+ * Pictures of the login page (PLAN.md 11.5). They are public: anyone with the address of the site
+ * can load them. So they are their own table and their own folder (`login-pictures` next to
+ * `uploads`), never a row of `files` or `request_files`.
+ */
+export const loginPictures = sqliteTable(
+  'login_pictures',
+  {
+    id: text('id').primaryKey(),
+    systemId: text('system_id').notNull().references(() => systems.id, { onDelete: 'cascade' }),
+    title: text('title').notNull().default(''),
+    position: integer('position').notNull().default(0),
+    mime: text('mime').notNull(),
+    size: integer('size').notNull(),
+    createdBy: text('created_by').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('login_pictures_system').on(t.systemId, t.position)],
+);
+
 export type RequestStatus = 'open' | 'resolved';
 
 /**

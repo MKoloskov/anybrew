@@ -2,15 +2,18 @@ import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { Centered } from '../App';
 import { D20 } from '../components/Icons';
+import { LoginCarousel } from '../components/LoginCarousel';
 import { trpc } from '../trpc';
 
 type User = { id: string; displayName: string } | null;
 
 // The pages before login: a dark stone texture in both modes with a brass-framed card on it (PLAN.md section 11.5).
+// When the DMs chose pictures for it, they fill the page behind the card.
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="stone flex min-h-dvh items-center justify-center p-4" data-login-page>
-      <div className="login-card w-full max-w-sm p-6">
+      <LoginCarousel />
+      <div className="login-card relative w-full max-w-sm p-6">
         <div className="display mb-3 flex items-center justify-center gap-2 text-xl">
           <D20 className="size-6 text-accent" />
           AnyBrew

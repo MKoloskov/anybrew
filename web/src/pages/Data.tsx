@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useLocation } from 'wouter';
+import { LoginPicturesCard } from '../components/LoginPictures';
 import { TranslationCard } from '../components/TranslationCard';
 import { trpc, type System } from '../trpc';
 
@@ -155,6 +156,8 @@ export function DataTab({ system }: { system: System }) {
           ))}
         </ul>
       </section>
+
+      <LoginPicturesCard systemId={system.id} />
     </div>
   );
 }

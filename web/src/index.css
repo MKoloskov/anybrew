@@ -157,6 +157,32 @@
     0 18px 40px rgb(0 0 0 / 0.4);
 }
 
+/* The artwork of the login page (the DM's chosen pictures): each one fades in over the one before it,
+   under a dark veil that keeps the card and the title readable. */
+.login-art-fade {
+  animation: login-art-fade 1.2s ease-in-out both;
+}
+@keyframes login-art-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* Reduced motion: the picture changes at once. */
+@media (prefers-reduced-motion: reduce) {
+  .login-art-fade {
+    animation: none;
+  }
+}
+.login-art-veil {
+  background: linear-gradient(rgb(12 14 19 / 0.4), rgb(12 14 19 / 0.3) 55%, rgb(12 14 19 / 0.75));
+}
+.login-art-title {
+  color: #f1e9d8;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 0.9),
+    0 0 14px rgb(0 0 0 / 0.7);
+}
+
 /* Sheet search: every match is tinted, the one the view jumped to gets a ring. */
 .match-target[data-match] {
   background-color: rgb(253 224 71 / 0.35);

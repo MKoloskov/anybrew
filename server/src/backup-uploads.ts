@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/** The folder of the login page's pictures, next to the `uploads` folder. It is copied the same way. */
+export const LOGIN_PICTURES_FOLDER = 'login-pictures';
+
 /**
  * Copies every uploaded picture that the backup folder does not have yet.
  * A picture never changes after upload (each upload gets a new id), so one shared folder serves
