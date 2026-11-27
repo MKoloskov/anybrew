@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — TODOs
 
-Last updated: 2026-11-28 (F19, F15 and F20 done by cloud flows and merged into `wave-2`; F22 updated; F23 added).
+Last updated: 2026-11-28 (the plan of wave 2 added: three rounds of parallel flows; F19, F15 and F20 done by cloud flows and merged into `wave-2`).
 The single list of open work for this project. Every new task goes here, not into other files.
 One exception (owner, 2026-11-27): the owner's checks of what is built are in `Test-plan.md`, with their steps. A new owner check goes there, not here; a fault found by a check becomes a task here.
 First filled from `PLAN.md`, the README and the Chronica import documents; the code itself was not audited, so a task marked "check" may turn out to be done.
@@ -29,11 +29,69 @@ First filled from `PLAN.md`, the README and the Chronica import documents; the c
 
 A new task gets the next free number in its section. A finished task is moved to "Done" at the bottom with its date.
 
+## Wave 2: the structure of the app, built by parallel flows
+
+Planned 2026-11-28 (owner: many tasks at once, checked together; `CLAUDE.md` Rule 6). The wave branch is `wave-2`. Each task below is one cloud flow on its own branch, started from `wave-2` and squash-merged back into it by the coordinator. The tasks keep their rows and ratings in their own sections; this is only the order. A round starts when the round before it is merged, because its tasks build on that code. How a session runs a round is written in `multi-plan.md`. The owner checks the whole wave at the end, with the steps collected in `Test-plan.md`, and then gives the word for `main`.
+
+**In the wave already:** F22, F19, F15, F20.
+
+**Round A — eight flows side by side, parts that do not depend on each other:**
+
+| Task | What | Model | Meets other flows in |
+|---|---|---|---|
+| F9 | Delete the old "Category" values | Sonnet 5.5 | `versions.ts`, schema snapshot |
+| I1 | Inventory on the sheet | Opus 5.5 | sheet components, schema snapshot, maybe a table migration |
+| S11 | Shared library browser; Spells like Features | Opus 5.5 | `Lists.tsx`, `System.tsx` |
+| C3 | Talent tree as a graph | Opus 5.5 | `TalentTree.tsx` only |
+| S8 | Glossary terms highlighted in long texts | Opus 5.5 | `RichText.tsx` |
+| S9 | Bulk translation export and import | Opus 5.5 | `Data.tsx` |
+| W1 | Wiki pages | Opus 5.5 | schema snapshot, `System.tsx` |
+| V7 | Login page artwork carousel | Fable 5.2 | a table migration, `Auth.tsx` |
+
+**Round B — after round A is merged:**
+
+| Task | What | Model | Builds on |
+|---|---|---|---|
+| I2 + I4 | Inventory table columns and carried weight, one flow | Opus 5.5 | I1 |
+| I3 | Side panel for an item | Opus 5.5 | I1 |
+| I5 | One-off custom items | Sonnet 5.5 | I1 |
+| S1 | Spell schema, 25 properties; Component and Quality | Opus 5.5 | S11; the coordinator puts the text of the three Obsidian `_Schema` notes into the prompt |
+| S3 | Spell lists as entities | Sonnet 5.5 | S11 |
+| C1 | Class table values feed sheet fields | Opus 5.5 | — |
+| C2 | Remove the free-text Class field | Sonnet 5.5 | F9 (the same kind of schema change) |
+| W2 | `@mentions` and "Mentioned in" | Fable 5.2 | W1 |
+| W4 | Story beats | Opus 5.5 | W1 |
+| W5 | Campaign summary page and session logs | Sonnet 5.5 | W1 |
+| W7 | Global search | Opus 5.5 | W1 |
+| F23 | Two older tests use the test folder helper | Haiku 5.5 | — |
+
+**Round C — after round B is merged:**
+
+| Task | What | Model | Builds on |
+|---|---|---|---|
+| S2 | Spell table: filters, columns, saved views | Opus 5.5 | S1, S11 |
+| S4 + U7 | Known and memorized spells, slots, the Spells Known page, one flow | Opus 5.5 | S1, C1 |
+| W3 | Secret blocks | Fable 5.2 | W1, W2 |
+| U8 | Progression History recorded automatically | Fable 5.2 | C1 |
+| F12 | ESLint, last and alone: it touches almost every file | Sonnet 5.5 | everything |
+
+**After round C:** the coordinator runs the whole wave on the PC and reads the full CI run; the owner checks the wave by `Test-plan.md`; faults become tasks and are fixed on the wave; the wave goes to `main` on the owner's word.
+
+**Not in wave 2:**
+- Needs the owner's design first: U5, U6, U9, U10.
+- Needs the PC (live data, a secret, or folders outside the repository): F1, F2, C4, C5, S5, S6, S7, S10, W6, I6 and the A tasks. F1 and F2 can run in a session on the PC next to the wave.
+- Needs a decision or comes later: F7 (what to keep and for how long), F10 (only when needed), F16 (after F1), F6 (the security review: after the wave, before players).
+- A wave of their own: D1 to D4 (the DM summary table and live updates), then M and L.
+
+**What to expect:**
+- A flow builds from `PLAN.md` and its task row and can ask nobody. What they leave open, the flow decides and names in its report; the coordinator lists these decisions with the task's check in `Test-plan.md`, so the owner can overrule them.
+- A flow cannot run the browser tests. A browser test it wrote is first run by CI; when it fails, the coordinator fixes it or sends the flow back.
+- Flows that meet in the same file are merged one after another and the later one is fitted by the coordinator. Table migrations and the schema snapshot take their final numbers at the merge.
+
 ## A. Owner actions
 
 | ID | Task | Priority | Complexity | Model |
 |---|---|---|---|---|
-| A1 | Create the VPS account (proposed: Hetzner Cloud, Helsinki) and buy the domain; choose the exact address. Create an API token with narrow rights so Claude can set up the server and DNS (`Teuz_plan.md`, suggestion 9). Blocks F1 and F2. Started on the owner's word of 2026-11-27, ahead of the structure (`PLAN.md` section 7). Done 2026-11-27: the address is `anybrew.quest`, bought at Namecheap for two years (auto-renew on, domain privacy on). Done 2026-11-28: the Hetzner Cloud account, the project "AnyBrew" and a Read & Write token, saved in `X:\Campaign Manager\misc\hetzner-token.txt` (outside the repository) and checked against the API; Claude created the empty DNS zone `anybrew.quest` in the project. Left: at Namecheap, set the domain's nameservers to Custom DNS with `hydrogen.ns.hetzner.com`, `oxygen.ns.hetzner.com` and `helium.ns.hetzner.de`. | P1 | 1 | Owner |
 | A2 | Approve or correct the 12 item names in `Chronica Exports\English names - added at import.md` (3 are marked "?"). | P2 | 1 | Owner |
 | A3 | Set the owner of each imported character once players have accounts (the player numbers are in `Import report.md`). | P2 | 1 | Owner |
 | A4 | Look through the differences listed in `Import report.md` (for example Calissa's Armor Class has no number) and correct the sheets where needed. | P3 | 1 | Owner |
@@ -179,6 +237,7 @@ Not tasks until the owner asks:
 
 | ID | Task | Finished |
 |---|---|---|
+| A1 | Hosting account and domain, started on the owner's word of 2026-11-27, ahead of the structure (`PLAN.md` section 7). The address is `anybrew.quest`, bought at Namecheap for two years (auto-renew on, domain privacy on). A Hetzner Cloud account with the project "AnyBrew" and a Read & Write API token, saved in `X:\Campaign Manager\misc\hetzner-token.txt` (outside the repository) and checked against the API. Claude created the empty DNS zone `anybrew.quest` in the project; the owner set the domain's nameservers at Namecheap to Hetzner's (`hydrogen.ns.hetzner.com`, `oxygen.ns.hetzner.com`, `helium.ns.hetzner.de`), confirmed by public DNS lookups. No server exists yet; F1 creates it. | 2026-11-28 |
 | F20 | "Import as a copy" is limited to someone who runs a System on the server, like Restore and like creating an empty System (owner's decision, 2026-11-28). `importSystem` in `server/src/routers/system.ts` refuses both kinds of import before anything is written; the JSON import and the ZIP route share the check (the ZIP route answers 403, "Only a DM can import a System"). The web app needed no change: the Data tab is shown to a DM only, so this closes the way around the app, not a button. No other way for a player to make a System was found. Two server tests (`restore.test.ts`, `archive.test.ts`). No check by hand for the owner: a player has no screen for it. Built by a cloud flow (Sonnet 5.5, 92 seconds). In `wave-2`. | 2026-11-28 |
 | F15 | Check of migration numbering: `npm run migrations:check -w server` (`server/src/migration-check.ts`), also a step in CI. It fails when the table migrations in `server/drizzle` are not consecutive, a number repeats, or the `.sql` files, the journal and the snapshots do not agree; when the schema change versions in `versions.ts` are not consecutive; and when the branch does not continue `origin/main` (something of `main` changed or missing, a new entry not after its last). A branch behind `main` fails until it is brought up to date. 19 server tests in `server/test/migration-check.test.ts`. Built by a cloud flow (Sonnet 5.5, 2.5 minutes); found in the review on the PC and fixed: the check did not run on Windows. In `wave-2`. | 2026-11-28 |
 | F19 | Server tests no longer write to the system temp folder on drive C:. The four tests (`archive`, `character-ux`, `live-guard`, `schema-versioning`) make their folders through one helper, `server/test/tmp.ts`, in `server\data\test-tmp`, on the PC and in CI alike (decided in the session instead of `X:\Campaign Manager\tmp`: it needs no setting per machine and stays on X:). Built by a cloud flow (Haiku 5.5, 74 seconds), the first to push its branch. In `wave-2`. | 2026-11-28 |

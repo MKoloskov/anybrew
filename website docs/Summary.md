@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Summary
 
-Last updated: 2026-11-27, after pictures in the messages of requests (U4b), merged into `main`; the owner's checks now live in `Test-plan.md`. A commit is offered after each Summary update.
+Last updated: 2026-11-28, after the setup of parallel cloud flows (F22) and the first three tasks built by them (F19, F15, F20), collected on the branch `wave-2`, not yet in `main`; and after the owner's hosting steps (A1): the domain `anybrew.quest` points at Hetzner, ready for the deployment (F1). A commit is offered after each Summary update.
 A short picture of the project as it stands. The full plan and every decision are in `PLAN.md`; open work is in `TODOs.md`; the decisions on process and infrastructure are in `Teuz_plan.md`; how to run the app is in `..\README.md`.
 
 ## What it is
@@ -14,10 +14,12 @@ Claude writes the code. The owner tests behaviour and does not read code, so aut
 | Place | What is in it |
 |---|---|
 | `X:\Campaign Manager\anybrew` | The app: `server\` (API, database, visibility filter), `web\` (browser app), `e2e\` (browser tests). |
-| `anybrew\website docs` | `PLAN.md`, this summary, `TODOs.md`, `Test-plan.md` (the owner's checks of what is built, with their steps), `Teuz_plan.md`. |
+| `anybrew\website docs` | `PLAN.md`, this summary, `TODOs.md`, `Test-plan.md` (the owner's checks of what is built, with their steps), `Teuz_plan.md`, `multi-plan.md` (how a session runs a round of parallel cloud flows). |
 | `anybrew\server\data` | The database `anybrew.db`, uploaded pictures in `uploads`, backups in `backups` (database copies, their pictures in `backups\uploads`, and the copies made before a schema change, `before-schema-…`). Also the data copies of branches in `branches\<branch>` and the throwaway data of browser test runs in `e2e`. |
 | `X:\Campaign Manager\backups` | The nightly copy of the backups, outside the repository, with `backup-log.txt`. |
 | `X:\Campaign Manager\tools` | The GitHub CLI (`gh\bin\gh.exe`), signed in to the owner's GitHub account, with its settings in `gh-config`. Claude uses it to read CI runs and their logs. |
+| `X:\Campaign Manager\misc` | Secrets outside the repository, such as the Hetzner API token. |
+| `X:\Campaign Manager\misc` | The Hetzner API token (`hetzner-token.txt`). Never copied into the repository or a chat. |
 | `X:\Campaign Manager\tmp` | Temporary files of the sessions. Nothing is stored on drives C: or D: (`CLAUDE.md` Rule 5). |
 | `X:\Campaign Manager\Chronica Exports` | The 15 Chronica JSON exports, the two English-name lists and the import report. |
 | `X:\Campaign Manager\Rules imports` | Class files converted from PDF handbooks (now: `Alternate Wizard.class.json`). |
@@ -37,7 +39,7 @@ Claude writes the code. The owner tests behaviour and does not read code, so aut
 - **Change log:** every field edit is recorded with who, when, old and new value, and the DM can undo it.
 - **Bilingual:** English is the source. A Russian reader sees "English (Russian)" for names and labels, and full Russian translations of long texts. The app's own buttons stay English.
 - **Login:** invite link plus password, no email service. The DM resets passwords.
-- **Stack:** TypeScript everywhere. React, Vite and Tailwind in the browser; Node.js with Fastify, tRPC and Zod on the server; SQLite in one file with Drizzle; Vitest and Playwright for tests. Planned hosting: one VPS with Docker and Caddy.
+- **Stack:** TypeScript everywhere. React, Vite and Tailwind in the browser; Node.js with Fastify, tRPC and Zod on the server; SQLite in one file with Drizzle; Vitest and Playwright for tests. Planned hosting: one VPS at Hetzner Cloud with Docker and Caddy, at `anybrew.quest`.
 
 ## What is done
 
@@ -47,7 +49,8 @@ Accounts by invite link, Systems with a switcher, roles, campaigns with their wa
 - **Two kinds of import (F17, 2026-11-27).** The Data tab offers "Import as a copy" (a new System beside the others, with new ids and page addresses, as before) and "Restore": the same System again with every id kept, for a server that does not hold it, such as the move to the VPS. A restore is refused, with nothing written, when the server already holds the System or any single part of the file; the message names the System in the way. Only someone who runs a System on the server may restore. People come back too: an account with the same login name on the server is taken as the same person, and a missing member account is made again under its old id without a password. Nobody can log in to such an account until the DM sets a password on the People tab, where it is marked "No password yet". The export file holds no passwords. On the owner's PC a restore of the live System is always refused, because the System is there.
 - **Schema versioning (F5, 2026-11-18).** Every System records the version of the schemas its data fits. A numbered list of schema changes (`server\src\schemas\versions.ts`) carries stored data along when a schema changes: values, audience overrides, translations, pictures and the change log follow a renamed, removed, moved or converted field. It runs on server start, after a full copy of the database to `backups\before-schema-v<n>-<time>.db`, and on import of an older export; data from a newer version of the app is refused. A schema change never shows a field to more people than before, and a change of who sees a field by default must be stated on purpose. A server test compares the schemas with an accepted snapshot of every id (`snapshot.json`) and fails, with the lines to write, when a schema changed without the matching entry. The live System is at version 0, the schemas of 2026-11-18.
 - **Nightly backup on the owner's PC (F8, 2026-11-27).** The Windows scheduled task "AnyBrew nightly backup" runs `npm run backup:copy` every night at 03:00, or at the next chance if the PC was off. It writes a backup and copies the database copies and pictures to `X:\Campaign Manager\backups`, only what is new, keeping the newest 30 copies, and adds a line to `backup-log.txt`. That folder is on the same drive X: as the live data: it guards against a broken database or a mistake, not against a failed drive. The task is set up, changed or removed with `scripts\install-backup-task.ps1`.
-Missing: deployment to the VPS and the backup off the server. Both come after the structure of the app is built (see "Order of work" below).
+- **Imports are for someone who runs a System (F20, 2026-11-28, in `wave-2`).** "Import as a copy" is refused, like Restore and like creating an empty System, for an account that is DM of no System, before anything is written. The Data tab was already shown to a DM only; this closes the way around the app.
+Missing: deployment to the VPS and the backup off the server. Both are next, ahead of the structure (see "Order of work" below).
 
 **Phase 1, Character sheets — complete.**
 - Character sheet built from the Chronica stat groups, with formulas, tick boxes, pools, lists and tables; sheet search; custom sections and fields on a single character.
@@ -126,21 +129,34 @@ Missing: deployment to the VPS and the backup off the server. Both come after th
 - **A branch runs on a copy of the data** (F14): `npm run dev:copy` copies the live database and pictures once into `server\data\branches\<branch>` and runs the app on it at http://localhost:5174, next to the live app. The server refuses to open the live database from any branch but `main`, so an unmerged migration cannot reach the live data. The browser tests also keep their own data folder now; until 2026-11-27 they wrote their pictures into the live uploads folder.
 - **CI on GitHub Actions** (F11) on every push and pull request: type check of server and web, server tests, the schema check and the browser tests. The first run on GitHub found that on Linux the browser tests deleted the data folder of their own running server; that is fixed, and the branch `wave-1-foundation` is green (F18). The browser test report of a failed run can be downloaded from the run.
 
-**Decided 2026-11-21, not built yet** (`Teuz_plan.md`, tasks F12, F15, F16 and A12):
+**Built 2026-11-28 (in `wave-2`, not yet in `main`):**
+- **Parallel flows in the cloud** (F22, `CLAUDE.md` Rule 6). Several tasks are built at the same time, each by a cloud session on its own branch of a clone from GitHub, not on the owner's PC. A session on the PC is the coordinator: it starts each flow as a cloud routine with the task and the rules in its prompt, reads the flow's report, and reviews its branch.
+- **Waves.** Finished flows are collected on a wave branch (now `wave-2`), one squash commit per task. The coordinator merges a flow into the wave without asking, when its GitHub checks are green and its changes are read and run on the PC. The owner checks the whole wave at once with `npm run dev:copy`, and the wave reaches `main` only on the owner's word.
+- **What a flow cannot do.** It has no live data, no secrets and no folders outside the repository; it cannot run the browser tests (they run in CI after its push) and it never runs on Windows, so the coordinator runs every branch on the PC before the merge. Shared documents are written by the coordinator, not by flows.
+- **Pushing** (`CLAUDE.md` Rule 3): work done on the owner's PC is pushed only on the owner's word; a cloud session pushes its own task branch and never `main`. The Claude GitHub App is installed for the repository.
+- **First results:** F19 (74 seconds), F15 (2.5 minutes) and F20 (92 seconds) ran side by side. One fault was found on the PC and fixed: the new migration check did not run on Windows.
+- **Migration numbering check** (F15): `npm run migrations:check -w server`, also a step in CI. It fails when the table migrations or the schema change versions are not consecutive, repeat, or do not continue what `main` has. With it, several flows may change the database at once; each takes its final numbers at its merge into the wave.
+- **Server tests keep their temporary folders on drive X:** (F19), in `server\data\test-tmp`.
+- `CLAUDE.md` now lives inside the repository, so cloud sessions read the project rules.
+
+**Decided 2026-11-21, not built yet** (`Teuz_plan.md`, tasks F12, F16 and A12):
 - **The stack stays.** MongoDB, Express and plain JavaScript were considered and rejected; so was AWS S3 as hosting, because the app needs a running server and pictures are handed out only after a visibility check. The VPS with Docker and Caddy stays the plan.
-- **More in CI:** ESLint (F12) and a check that migration numbers are consecutive (F15). Branch protection on `main` is the owner's step (A12).
-- **Hosting is set up by Claude through the provider's API** (server, DNS, deployment), with a narrow token kept in secrets; the app itself gets no outward admin API.
+- **More in CI:** ESLint (F12). Branch protection on `main` is the owner's step (A12).
+- **Hosting is set up by Claude through the provider's API** (server, DNS, deployment), with a token limited to the Hetzner project "AnyBrew", kept in `X:\Campaign Manager\misc\hetzner-token.txt`, outside the repository; the app itself gets no outward admin API.
 - **Releases**, once the app is hosted: a `release` branch that only points at a checked commit of `main`, and a workflow that copies the database, migrates, validates and returns to the copy on failure (F16).
 - **Ids:** every object keeps its id for life. Importing a System as a copy gives new ids on purpose; the "Restore" import keeps them (F17, built, see Phase 0).
 - **If a hosting ever has no persistent disk:** attach a volume, or replicate SQLite to an S3-type storage, or move the database to a managed service through Drizzle. Not needed on a VPS.
 
 ## What is next
 
-**Order of the foundation tasks — decided 2026-11-27** (written in `TODOs.md`, section F): Wave 1 (F8, F13, F11, F14) and F17, the restore import that keeps ids, are built, and so is U4b, whose pictures go into both kinds of import. F15, F12, F9, F19 and F20 come between feature tasks.
+**Wave 2 — planned 2026-11-28** (`TODOs.md`, section "Wave 2"). The wave collects the structure of the app in three rounds of parallel flows: round A opens the independent parts (inventory, the shared library browser for Spells, the talent tree graph, glossary highlighting, bulk translation, wiki pages, the login carousel, the old Category values), round B builds on them, round C finishes with the spell table, known and memorized spells and ESLint. The owner checks the wave as a whole at the end. In it so far: F22, F19, F15, F20.
 
-**Order of work — decided 2026-11-18** (`PLAN.md` section 7): structure first, hosting after, players last.
-- First the structure of the whole app is built on the owner's PC, every section in its working shape, and some content is put in.
-- Then hosting: the VPS and domain (A1), deployment set up through the provider's API (F1), the nightly backup to an S3-type storage off the server (F2) and the release workflow (F16).
+**Order of the foundation tasks — decided 2026-11-27** (written in `TODOs.md`, section F): Wave 1 (F8, F13, F11, F14) and F17, the restore import that keeps ids, are built, and so is U4b, whose pictures go into both kinds of import. F15, F19 and F20 are built in `wave-2`; F9 and F12 are planned in it.
+
+**Order of work — decided 2026-11-18, changed by the owner on 2026-11-27** (`PLAN.md` section 7): hosting moves ahead, the PC stays the master, players last.
+- Hosting comes now, and the owner's part is done (A1, 2026-11-28): the domain `anybrew.quest` is bought at Namecheap for two years, the Hetzner Cloud account, the project "AnyBrew" and its API token exist, the DNS zone of the domain is in that project, and the domain's nameservers point at Hetzner. There is no server yet. Deployment (F1) and the nightly backup off the server (F2) follow. The server holds a restored copy of the System; the live data stays on the owner's PC.
+- The structure of the whole app is built meanwhile, every section in its working shape (wave 2), and some content is put in.
+- The live data moves to the server when the structure is built; the release workflow (F16) is needed from then on.
 - Then the security review of the visibility filter (F6), and only after it are players invited.
 
 **Character UX rework and Player Requests — decided 2026-11-17, U1 to U4b built** (`PLAN.md` section 10, tasks U5 to U10).
@@ -169,15 +185,15 @@ Missing: deployment to the VPS and the backup off the server. Both come after th
 
 ## Open points
 
-
 - Schema changes cannot yet remove or rename a whole entity type; the schema check refuses it until that is built (F10).
 - The 88 features still store their old "Category" text from before the Type and Class split; nobody receives it (F9).
-- The VPS account and the domain are not bought yet, on purpose: hosting comes after the structure is built. The exact address is not chosen. Proposed: Hetzner Cloud, Helsinki.
+- `wave-2` is not in `main` yet: F22, F19, F15 and F20 reach `main` with the owner's word on the wave.
+- The domain `anybrew.quest` is pointed at Hetzner's nameservers and its DNS zone is empty; no server exists and nothing is deployed yet (F1). The address leads nowhere until then.
 - Until hosting, all copies of the data are on the owner's PC, on drive X:; there is no copy on another drive or off the PC.
 - Branch protection on `main` (A12) is not switched on yet.
-- "Import as a copy" is open to every logged-in account, a player too, who then becomes DM of the new System; whether it gets the same limit as Restore is not decided (F20).
 - A System cannot be deleted in the app, so a restore can be tried on the owner's PC only with an empty data folder.
-- Some server tests still write temporary files to drive C: (F19).
+- Claude Code's own data is not fully moved off drive C: yet (A13).
+- A flow cannot run the browser tests; a browser test written by a flow is first run by CI on GitHub.
 - Where the "structure" ends is not written down yet: which sections must exist before hosting.
 - Imported characters have no owners and are visible to the DM only, because the export has no player names.
 - 12 English item names in `Chronica Exports\English names - added at import.md` wait for approval.

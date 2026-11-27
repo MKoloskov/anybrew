@@ -1,11 +1,12 @@
 # AnyBrew Campaign Manager — Test plan
 
-Last updated: 2026-11-27 (created; U4c, U4d and V10 moved here from `TODOs.md`; T1 to T3 added).
+Last updated: 2026-11-28 (the wave 2 section added: how to open the wave; its checks are added as its tasks are merged).
 The owner's checks of what is built: what to do in the app, and what should happen. Automated tests already cover each of these; this list is for the owner's own eyes and hands.
 
 ## How to use it
 
-- Start the app with `npm run dev` in `X:\Campaign Manager\anybrew` and open http://localhost:5173. Everything below is in `main`.
+- Start the app with `npm run dev` in `X:\Campaign Manager\anybrew` and open http://localhost:5173. Everything under "Open checks" is in `main`.
+- The checks under "Wave 2" are on the branch `wave-2` and run on a copy of the data; how to open it is written there.
 - For a phone, open the same address from the phone, or make the browser window narrow.
 - Tick a step when it works: change `[ ]` to `[x]`. When something is wrong, write a line under the step, or tell Claude.
 - A check with every step ticked is moved to "Checked" at the bottom with the date. A fault becomes a task in `TODOs.md`.
@@ -87,6 +88,22 @@ As the DM, on the Data tab:
 
 - [ ] `X:\Campaign Manager\backups\backup-log.txt` has a line for last night (or for the last time the PC was on at night).
 - [ ] The folder holds database copies with recent dates, and an `uploads` folder with pictures.
+
+## Wave 2 (branch `wave-2`, not in `main`)
+
+The tasks of wave 2 are checked together, once the wave is complete. Each task that needs the owner's eyes adds its check here when it is merged into the wave.
+
+### How to open the wave
+
+- [ ] Stop the app if it runs. In `X:\Campaign Manager\anybrew` run `git switch wave-2`, then `git pull`.
+- [ ] Run `npm install` (a task of the wave may have added a package), then `npm run dev:copy -- --fresh`. It copies the live data once and prints the address.
+- [ ] Open http://localhost:5174. You see your own System with your data; nothing you do here changes the live data.
+- [ ] When done, close the window and run `git switch main`. The live app starts with `npm run dev` as before.
+
+### In the wave so far, nothing to check by hand
+
+- F22 (rules for parallel flows), F19 (test folders) and F15 (migration numbering check) change no screen.
+- F20 (importing a copy only for someone who runs a System) has no screen for a player; two server tests cover it.
 
 ## Checked
 

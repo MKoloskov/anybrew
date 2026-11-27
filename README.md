@@ -28,6 +28,8 @@ Everything is in one file: `server\data\anybrew.db`. Deleting it resets the app 
 
 Every task is built on its own branch, made from the latest `main` and named after the task (for example `f11-ci`). Its work and its fixes stay on that branch. It is merged into `main` as one squash commit, and only when the owner says so. After the merge the branch is deleted.
 
+Several tasks can be built at the same time by cloud sessions, each on its own branch (the rules are in `CLAUDE.md`, Rule 6). Their branches are collected on a wave branch such as `wave-2`, one squash commit per task; the owner checks the wave as a whole, and it reaches `main` only when the owner says so. To look at a wave on this PC: `git switch wave-2`, then `npm run dev:copy`.
+
 A branch never runs on the live data. A table migration or a schema change that is not merged yet would change the live database for good, and `main` would then refuse to start on it. So the server refuses to open `server\data\anybrew.db` from any branch but `main`. On a branch, start the app with:
 
     npm run dev:copy
@@ -36,7 +38,7 @@ It copies the live database and pictures once into `server\data\branches\<branch
 
 ## Checks
 
-GitHub Actions runs the type check, the server tests, the schema check and the browser tests on every push and pull request (`.github\workflows\ci.yml`). A failed run shows as a red mark on the commit and the branch, and its browser test report can be downloaded from the run.
+GitHub Actions runs the type check, the server tests, the schema check, the migration numbering check and the browser tests on every push and pull request (`.github\workflows\ci.yml`). A failed run shows as a red mark on the commit and the branch, and its browser test report can be downloaded from the run.
 
 | Command | What it proves |
 |---|---|
