@@ -108,6 +108,8 @@ test('phase 1: Russian names and texts, glossary, custom fields, talent tree, pi
   await expect(talent('First Seal of Darkness')).toHaveAttribute('data-state', 'taken');
   await expect(talent('Second Seal of Darkness')).toHaveAttribute('data-state', 'available');
   await expect(talent('Third Seal of Darkness')).toHaveAttribute('data-state', 'locked');
+  // The tree is drawn as a graph: choosing a node opens its card with the Take button.
+  await talent('Second Seal of Darkness').click();
   await dm.getByRole('button', { name: 'Take Second Seal of Darkness' }).click();
   await expect(dm.getByText('Spent 8 of 60 PP')).toBeVisible();
   await expect(talent('Third Seal of Darkness')).toHaveAttribute('data-state', 'available');
