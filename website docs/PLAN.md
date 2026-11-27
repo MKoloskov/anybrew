@@ -6,7 +6,7 @@ The stack is approved (section 8). The existing data and what it changes are in 
 
 ## 0. Decisions made (2026-11-16)
 
-- **Name (official, 2026-11-16):** AnyBrew Campaign Manager. Code folder `anybrew`. The domain will use this name; the exact address is not chosen yet.
+- **Name (official, 2026-11-16):** AnyBrew Campaign Manager. Code folder `anybrew`. The address is `anybrew.quest`, bought by the owner at Namecheap on 2026-11-27 for two years.
 - **Audience:** the owner's own group(s) only, roughly 5 to 15 accounts. Not a public product.
 - **System is the top-level container (decided 2026-11-16).** A System is one rule set with all its content, for example the D&D homebrew, or LANCER. Switching System is the only switch in the app: nothing from one System is visible in another.
 - **A campaign is a filter, not a container.** Inside a System the DM sees and reaches all content at once, with no switching between campaigns. A campaign is a group of players and a tag on content: what is filed under a campaign (characters, party notes, story) is closed to players of other campaigns. Rules, items and spells are filed under no campaign, so their visibility has nothing to do with campaigns.
@@ -241,6 +241,7 @@ Phases 0 and 1 carry most of the technical risk. Everything after them reuses th
 
 - **VPS and domain:** proposed Hetzner Cloud, Helsinki, smallest shared server; the domain will be based on the name AnyBrew, exact address still to be chosen. The owner pays with a Georgian card; players are in Georgia, Latvia, France and Russia. The player in Russia uses a VPN, so blocking of foreign hosts is not a concern. **Development starts local:** the app runs on the owner's PC until the owner creates the server account and buys the domain; deployment is the last step of phase 0 and does not block phase 1.
 - **Order of work (owner, 2026-11-18): structure first, hosting after, players last.** First the structure of the whole app is built on the owner's PC (the "bones": every section in its working shape), then some content is put in (the "meat"). Only then comes hosting: the VPS and domain, deployment and the nightly off-server backup. Inviting players comes later still, after the security review of the visibility filter. Until hosting, the data is protected by backups made on the owner's PC.
+- **Changed by the owner on 2026-11-27: hosting moves ahead, the PC stays the master.** The VPS and domain are bought now (A1), and deployment (F1) and the off-server backup (F2) follow, before the structure is finished. The live data stays on the owner's PC: the server holds a restored copy of the System (the "Restore" import, F17) that proves deployment, HTTPS and backups, and work goes on on the PC as before. The real move of the live data to the server comes when the structure is built; the release workflow (F16) is needed only from then on. Players are still invited only after the security review (F6).
 
 Answered 2026-11-16:
 - `(+)` after a talent name means "taken".
