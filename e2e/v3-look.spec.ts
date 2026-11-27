@@ -37,7 +37,7 @@ test('login page: stone texture in both modes, brass-framed card with the d20 lo
 });
 
 test('tabs have icons; on a phone the labels drop and the icons stay; the d20 marks the logo and empty lists', async ({ browser }) => {
-  const tabs = ['Characters', 'Features', 'Spells', 'Items', 'Rules', 'Glossary', 'Notes', 'People', 'Data'];
+  const tabs = ['Characters', 'Features', 'Spells', 'Items', 'Rules', 'Glossary', 'Wiki', 'Notes', 'People', 'Data'];
   for (const viewport of [
     { name: 'pc', width: 1280, height: 900 },
     { name: 'phone', width: 390, height: 800 },
@@ -63,7 +63,7 @@ test('tabs have icons; on a phone the labels drop and the icons stay; the d20 ma
       if (viewport.name === 'pc') await expect(text).toBeVisible();
       else expect((await text.boundingBox())?.width ?? 0).toBeLessThanOrEqual(1);
     }
-    // On a phone the nine icons fit on one line.
+    // On a phone the icons fit on one line.
     if (viewport.name === 'phone') {
       const tops = await page.locator('header.bar nav a').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
       expect(new Set(tops).size).toBe(1);

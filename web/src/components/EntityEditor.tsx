@@ -27,6 +27,9 @@ type Props = {
    */
   page?: string;
   pageHref?: (page: string) => string;
+  /** Extra parts of a page without sheet pages: above its name, and after its sections (the wiki tree). */
+  above?: (editing: boolean) => React.ReactNode;
+  below?: (editing: boolean) => React.ReactNode;
 };
 
 /** What a character has, listed on the page it belongs to. */
@@ -89,7 +92,7 @@ function isEmpty(value: unknown): boolean {
   return false;
 }
 
-export function EntityEditor({ entityId, system, noun, onClose, back, page, pageHref }: Props) {
+export function EntityEditor({ entityId, system, noun, onClose, back, page, pageHref, above, below }: Props) {
   const utils = trpc.useUtils();
   const entity = trpc.entity.get.useQuery({ id: entityId }, { refetchInterval: 10_000 });
   const isDm = system.role === 'dm';
@@ -602,7 +605,10 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
           <D20Divider />
         </>
       ) : (
-        nameBlock
+        <>
+          {above?.(editing)}
+          {nameBlock}
+        </>
       )}
 
       <div className="sticky top-0 z-10 -mx-1 mb-4 flex flex-wrap items-center gap-2 bg-bg/95 px-1 py-2 text-sm">
@@ -736,6 +742,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
       ) : (
         <>
       {(e.schema.groups as Node[]).map((g) => renderNode(g, 0))}
+
+      {below?.(editing)}
 
       {['character', 'feature', 'spell', 'item'].includes(e.typeKey) && (
         <LinksPanel system={system} entityId={e.id} systemId={e.systemId} typeKey={e.typeKey} canEdit={e.canEdit && editing} canAddHolders={isDm && editing} />

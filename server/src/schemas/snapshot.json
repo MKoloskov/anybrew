@@ -359,6 +359,19 @@
     "tags": {"k":"field","p":"spell","t":"list"}
    },
    "retired": []
+  },
+  "wiki": {
+   "outside": false,
+   "modules": [],
+   "nodes": {
+    "categories": {"k":"field","p":"page","t":"list"},
+    "dm": {"k":"group","p":null,"a":"dm"},
+    "dm_notes": {"k":"field","p":"dm","t":"longtext"},
+    "page": {"k":"group","p":null},
+    "summary": {"k":"field","p":"page","t":"text"},
+    "text": {"k":"field","p":"page","t":"richtext"}
+   },
+   "retired": []
   }
  }
 }

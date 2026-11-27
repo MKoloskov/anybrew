@@ -14,6 +14,7 @@ import { allFields, findField, hasNode, type EntitySchema, type SchemaField, typ
 import { parseTalents, type TalentPicks } from '../talents';
 import { authedProcedure, requireDm, router, viewerFor } from '../trpc';
 import { canEditEntity, canSeeEntity, DM_ONLY, EVERYONE, filterSchema, filterValues, isOutsider, type Viewer } from '../visibility';
+import { checkParent, childLinksOf, PARENT, parentsFor, WIKI, wikiInfo } from '../wiki';
 
 type EntityRow = typeof entities.$inferSelect;
 type Tx = Parameters<Parameters<DB['transaction']>[0]>[0];
@@ -318,6 +319,7 @@ export const entityRouter = router({
       const viewer = viewerFor(ctx.db, ctx.user.id, input.systemId);
       const holders = holdersOf(ctx.db, input.systemId, viewer);
       const card = cardsOf(ctx.db, input.systemId, viewer);
+      const parentOf = parentsFor(ctx.db, input.systemId, viewer);
       return ctx.db
         .select()
         .from(entities)
@@ -349,6 +351,9 @@ export const entityRouter = router({
           holderIds: row.typeKey in LINK_KIND ? holders(row.id) : [],
           // A rules document that characters can take as a class.
           isClass: isClass(row),
+          // The parent of a wiki page, only when the viewer may see the parent.
+          parentId: row.typeKey === WIKI ? parentOf(row.id) : null,
+          wiki: row.typeKey === WIKI ? wikiInfo(seen) : null,
         }));
     }),
 
@@ -671,6 +676,11 @@ export const entityRouter = router({
     ctx.db.transaction((tx) => {
       tx.update(entities).set({ deletedAt: Date.now() }).where(eq(entities.id, row.id)).run();
       logChange(tx, row, ctx.user.id, 'delete', null, null, null);
+      // The child pages of a deleted wiki page go to the top level.
+      for (const l of childLinksOf(tx, row.id)) {
+        tx.delete(links).where(eq(links.id, l.id)).run();
+        logChange(tx, { id: l.fromId, systemId: row.systemId }, ctx.user.id, 'link', l.id, { kind: l.kind, toId: l.toId, data: l.data }, null);
+      }
     });
     return { ok: true };
   }),
@@ -928,6 +938,11 @@ export const entityRouter = router({
       if (!canEditEntity(from.viewer, from.row)) throw new TRPCError({ code: 'FORBIDDEN' });
       const to = loadVisible(ctx.db, ctx.user.id, input.toId);
       if (to.row.systemId !== from.row.systemId) throw new TRPCError({ code: 'BAD_REQUEST' });
+      // The wiki tree is the DM's to arrange.
+      if (input.kind === PARENT) {
+        requireDm(from.viewer);
+        checkParent(ctx.db, from.row, to.row);
+      }
       const id = nanoid();
       ctx.db.transaction((tx) => {
         tx.insert(links)
@@ -943,6 +958,7 @@ export const entityRouter = router({
     if (!link) throw new TRPCError({ code: 'NOT_FOUND' });
     const from = loadVisible(ctx.db, ctx.user.id, link.fromId);
     if (!canEditEntity(from.viewer, from.row)) throw new TRPCError({ code: 'FORBIDDEN' });
+    if (link.kind === PARENT) requireDm(from.viewer);
     ctx.db.transaction((tx) => {
       tx.delete(links).where(eq(links.id, link.id)).run();
       logChange(tx, from.row, ctx.user.id, 'link', link.id, { kind: link.kind, toId: link.toId, data: link.data }, null);
