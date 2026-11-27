@@ -231,6 +231,31 @@ Decided by the flow:
 - While a search or filter is on, every branch is open and the arrows do nothing.
 - Restoring a deleted parent from the Data tab does not put its child pages back under it.
 
+### I1 — inventory on the sheet (merged 2026-11-28)
+
+As the DM or the character's owner, on the Inventory page of a character, on PC and on a phone:
+- [ ] The items are a list with the columns Qty, Equipped and Attuned.
+- [ ] Without pressing Edit, + and − change the quantity, and the two tick boxes can be ticked.
+- [ ] In Edit, type a container ("Backpack") for an item: the item moves under the heading "Backpack". A second item is offered "Backpack" when typing.
+- [ ] In Edit, a note typed for an item shows under its name after Done.
+- [ ] "This copy…": give the item its own name and its own weight, "Save this copy". The row shows the own name, a "this copy" mark and the own weight; the item's page in the Items tab is unchanged.
+- [ ] "Back to the library item" removes the own name and values.
+- [ ] "+ Add item" and the cross to remove an item work as before.
+- [ ] On the item's page, "Characters that have it" still lists the character.
+
+As the DM:
+- [ ] History of the character lists the changes in words ("changed "Rope": quantity 1 → 3"), and "Undo this" puts the old value back.
+
+As another player of the campaign:
+- [ ] The character's Inventory page is not there.
+
+Decided by the flow:
+- A quantity of 0 keeps the item in the list; only the cross removes it.
+- The quantity is typed in Edit; in Read it changes by + and − only.
+- An own value can be given to text, number, yes / no, choice and list fields of an item, not to pictures.
+- Adding or removing an item cannot be undone from History, only a change of its data.
+- The container is a typed name on each item; renaming a container means retyping it on its items.
+
 ### In the wave so far, nothing to check by hand
 
 - F22 (rules for parallel flows), F19 (test folders) and F15 (migration numbering check) change no screen.
