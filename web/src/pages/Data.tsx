@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useLocation } from 'wouter';
+import { TranslationCard } from '../components/TranslationCard';
 import { trpc, type System } from '../trpc';
 
 export function DataTab({ system }: { system: System }) {
@@ -135,6 +136,8 @@ export function DataTab({ system }: { system: System }) {
           </p>
         )}
       </section>
+
+      <TranslationCard system={system} />
 
       <section className="card p-4 lg:col-span-2">
         <h2 className="display mb-1 text-lg">Deleted items</h2>

@@ -45,7 +45,7 @@ test('restore: a System from another server comes in under its own ids, and a se
   await dm.getByRole('link', { name: 'Data' }).click();
   await expect(dm.getByRole('radio', { name: /^Import as a copy/ })).toBeChecked();
   await dm.getByRole('radio', { name: /^Restore/ }).check();
-  await dm.locator('input[type=file]').setInputFiles(file);
+  await dm.locator('section', { has: dm.getByRole('heading', { name: 'Import', exact: true }) }).locator('input[type=file]').setInputFiles(file);
   await expect(dm).toHaveURL(new RegExp(`/s/r-${systemId}`));
 
   // The character has the address it had on the other server.
@@ -75,7 +75,7 @@ test('restore: a System from another server comes in under its own ids, and a se
   // ---- The same file a second time: refused, with the reason ----
   await dm.getByRole('link', { name: 'Data' }).click();
   await dm.getByRole('radio', { name: /^Restore/ }).check();
-  await dm.locator('input[type=file]').setInputFiles(file);
+  await dm.locator('section', { has: dm.getByRole('heading', { name: 'Import', exact: true }) }).locator('input[type=file]').setInputFiles(file);
   await expect(dm.getByRole('alert')).toContainText('this System is already on this server');
   const systems = await api<{ id: string }[]>(dm, 'system.list', undefined, true);
   expect(systems.filter((s) => s.id === `r-${systemId}`)).toHaveLength(1);

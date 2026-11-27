@@ -48,7 +48,7 @@ test('export with pictures as a ZIP, import it as a new System, and the portrait
   expect(jsonDownload.suggestedFilename()).toMatch(/\.json$/);
 
   // ---- Import the ZIP: a new System opens, and the card shows the portrait ----
-  await dm.locator('input[type=file]').setInputFiles(zipPath);
+  await dm.locator('section', { has: dm.getByRole('heading', { name: 'Import', exact: true }) }).locator('input[type=file]').setInputFiles(zipPath);
   await expect(dm).not.toHaveURL(new RegExp(`/s/${systemId}`));
   await dm.getByRole('link', { name: 'Characters' }).click();
   const portrait = dm.locator('li[data-entity="Pictured Exporter"] img');
@@ -60,6 +60,6 @@ test('export with pictures as a ZIP, import it as a new System, and the portrait
 
   // ---- A file that is not an export is refused with a message ----
   await dm.getByRole('link', { name: 'Data' }).click();
-  await dm.locator('input[type=file]').setInputFiles({ name: 'broken.zip', mimeType: 'application/zip', buffer: Buffer.from('not a zip') });
+  await dm.locator('section', { has: dm.getByRole('heading', { name: 'Import', exact: true }) }).locator('input[type=file]').setInputFiles({ name: 'broken.zip', mimeType: 'application/zip', buffer: Buffer.from('not a zip') });
   await expect(dm.getByText('This is not a system export file')).toBeVisible();
 });
