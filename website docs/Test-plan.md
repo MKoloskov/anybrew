@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Test plan
 
-Last updated: 2026-11-28 (the wave 2 section added: how to open the wave; its checks are added as its tasks are merged).
+Last updated: 2026-11-28 (wave 2: F9 merged, nothing to check by hand).
 The owner's checks of what is built: what to do in the app, and what should happen. Automated tests already cover each of these; this list is for the owner's own eyes and hands.
 
 ## How to use it
@@ -104,6 +104,7 @@ The tasks of wave 2 are checked together, once the wave is complete. Each task t
 
 - F22 (rules for parallel flows), F19 (test folders) and F15 (migration numbering check) change no screen.
 - F20 (importing a copy only for someone who runs a System) has no screen for a player; two server tests cover it.
+- F9 (the old "Category" values of features deleted) changes no screen: the value was shown nowhere. When the wave is opened, the copy of the data moves to schema version 1 at the start, after a safety copy in `backups`. Decided by the flow: the schema check accepts a `remove` of an id that is already retired; the versioning tests start from an empty list of changes instead of being renumbered; the change is dated 2026-11-27 (the cloud's date).
 
 ## Checked
 

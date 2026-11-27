@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — TODOs
 
-Last updated: 2026-11-28 (the plan of wave 2 added: three rounds of parallel flows; F19, F15 and F20 done by cloud flows and merged into `wave-2`).
+Last updated: 2026-11-28 (round A of wave 2 started: eight flows; F9 done and merged into `wave-2`).
 The single list of open work for this project. Every new task goes here, not into other files.
 One exception (owner, 2026-11-27): the owner's checks of what is built are in `Test-plan.md`, with their steps. A new owner check goes there, not here; a fault found by a check becomes a task here.
 First filled from `PLAN.md`, the README and the Chronica import documents; the code itself was not audited, so a task marked "check" may turn out to be done.
@@ -33,13 +33,12 @@ A new task gets the next free number in its section. A finished task is moved to
 
 Planned 2026-11-28 (owner: many tasks at once, checked together; `CLAUDE.md` Rule 6). The wave branch is `wave-2`. Each task below is one cloud flow on its own branch, started from `wave-2` and squash-merged back into it by the coordinator. The tasks keep their rows and ratings in their own sections; this is only the order. A round starts when the round before it is merged, because its tasks build on that code. How a session runs a round is written in `multi-plan.md`. The owner checks the whole wave at the end, with the steps collected in `Test-plan.md`, and then gives the word for `main`.
 
-**In the wave already:** F22, F19, F15, F20.
+**In the wave already:** F22, F19, F15, F20, F9.
 
-**Round A — eight flows side by side, parts that do not depend on each other:**
+**Round A — eight flows side by side, parts that do not depend on each other (started 2026-11-28; F9 is merged, the rows below are running or wait for their merge):**
 
 | Task | What | Model | Meets other flows in |
 |---|---|---|---|
-| F9 | Delete the old "Category" values | Sonnet 5.5 | `versions.ts`, schema snapshot |
 | I1 | Inventory on the sheet | Opus 5.5 | sheet components, schema snapshot, maybe a table migration |
 | S11 | Shared library browser; Spells like Features | Opus 5.5 | `Lists.tsx`, `System.tsx` |
 | C3 | Talent tree as a graph | Opus 5.5 | `TalentTree.tsx` only |
@@ -108,7 +107,7 @@ Order of work (owner, 2026-11-18): structure first, hosting after, players last.
 Order of the F tasks (owner, 2026-11-27):
 1. Wave 1, done: F8, F13, F11, F14.
 2. F17, done 2026-11-27. U4b followed, built 2026-11-27; its pictures go into both kinds of import (copy and restore).
-3. Between feature tasks: F12, F9 (F15, F19, F20, F18 and F21 done).
+3. Between feature tasks: F12 (F9, F15, F19, F20, F18 and F21 done).
 4. Hosting, after A1 (now, owner 2026-11-27): F1, then F2 right after it. F16 when the live data moves to the server.
 5. Before players are invited: F6.
 6. Only when needed: F10, and F7 after U4b.
@@ -121,7 +120,6 @@ Order of the F tasks (owner, 2026-11-27):
 | F12 | ESLint for `server` and `web` (TypeScript and React rules), existing findings fixed or switched off with a reason, added to CI (F11). | P3 | 2 | Sonnet 5.5 |
 | F23 | Use the test folder helper `server/test/tmp.ts` (F19) in `restore.test.ts` and `request-pictures.test.ts` too; they build the same `server\data\test-tmp` path by themselves. | P4 | 1 | Haiku 5.5 |
 | F16 | Release workflow: a `release` branch that only moves forward to a checked commit of `main`; the workflow copies the database, runs the migrations as its own step, validates (`schema:audit`, a short smoke test), switches to the new version, and returns to the copy and the previous version on failure. After F1. | P3 | 4 | Fable 5.2 |
-| F9 | Delete the 88 old "Category" values on features: the field was replaced by Type and Class on 2026-11-16 and its values stayed in the database. They are sent to nobody; they only travel in the export. The id `category` is already marked as never to be used again. | P4 | 1 | Haiku 5.5 |
 | F10 | Schema migrations for removing or renaming a whole entity type. The schema check refuses such a change until this exists; build it when a type first has to go or change its key. | P4 | 3 | Fable 5.2 |
 | F6 | Security review of the visibility filter before the first real players join the live server: every endpoint, search, links, images, imports, the ZIP export and import routes (`/api/export`, `/api/import`). After F1, before players are invited. | P3 | 4 | Fable 5.2 |
 | F7 | Delete picture files that no field holds any more (replaced or removed pictures stay in `server\data\uploads`; they are no longer served). The same for the pictures of deleted requests (`request_files`, U4b): the rows go with the request, the files stay. Pictures uploaded for a message that was never sent are already removed a day later, with their uploader's next upload; one who never uploads again leaves up to 20 behind, which this task can clear as well. Keep the ones an undo in the change log could bring back, or delete only after a set time. The backup folder `backups\uploads` is never pruned either; decide whether it follows, and the same for the copy in `X:\Campaign Manager\backups\uploads`. Until 2026-11-27 the browser tests also wrote their uploaded pictures into the live `server\data\uploads`; those files belong to no live field and can go too. | P4 | 2 | Sonnet 5.5 |
@@ -237,6 +235,7 @@ Not tasks until the owner asks:
 
 | ID | Task | Finished |
 |---|---|---|
+| F9 | The old "Category" values of features are deleted: schema change version 1 in `server/src/schemas/versions.ts`, the first real entry of the list, a `remove` of `category` on the type `feature`. A System at version 0 loses the value, its audience override and its translation at the next server start (after the usual safety copy of the database), and an older export file loses them at import; `ftype`, `class` and every other value stay, and other types are not touched. The schema check (`fingerprint.ts`) now accepts a `remove` of an id that is already retired, and still refuses an unknown id; `category` stays retired. The versioning tests start from an empty list, and the guard test uses the real one. 4 server tests in `server/test/category-values.test.ts`, one more in `schema-versioning.test.ts`. No check by hand for the owner: the value was shown nowhere. Built by a cloud flow (Sonnet 5.5, 103 seconds). In `wave-2`. | 2026-11-28 |
 | A1 | Hosting account and domain, started on the owner's word of 2026-11-27, ahead of the structure (`PLAN.md` section 7). The address is `anybrew.quest`, bought at Namecheap for two years (auto-renew on, domain privacy on). A Hetzner Cloud account with the project "AnyBrew" and a Read & Write API token, saved in `X:\Campaign Manager\misc\hetzner-token.txt` (outside the repository) and checked against the API. Claude created the empty DNS zone `anybrew.quest` in the project; the owner set the domain's nameservers at Namecheap to Hetzner's (`hydrogen.ns.hetzner.com`, `oxygen.ns.hetzner.com`, `helium.ns.hetzner.de`), confirmed by public DNS lookups. No server exists yet; F1 creates it. | 2026-11-28 |
 | F20 | "Import as a copy" is limited to someone who runs a System on the server, like Restore and like creating an empty System (owner's decision, 2026-11-28). `importSystem` in `server/src/routers/system.ts` refuses both kinds of import before anything is written; the JSON import and the ZIP route share the check (the ZIP route answers 403, "Only a DM can import a System"). The web app needed no change: the Data tab is shown to a DM only, so this closes the way around the app, not a button. No other way for a player to make a System was found. Two server tests (`restore.test.ts`, `archive.test.ts`). No check by hand for the owner: a player has no screen for it. Built by a cloud flow (Sonnet 5.5, 92 seconds). In `wave-2`. | 2026-11-28 |
 | F15 | Check of migration numbering: `npm run migrations:check -w server` (`server/src/migration-check.ts`), also a step in CI. It fails when the table migrations in `server/drizzle` are not consecutive, a number repeats, or the `.sql` files, the journal and the snapshots do not agree; when the schema change versions in `versions.ts` are not consecutive; and when the branch does not continue `origin/main` (something of `main` changed or missing, a new entry not after its last). A branch behind `main` fails until it is brought up to date. 19 server tests in `server/test/migration-check.test.ts`. Built by a cloud flow (Sonnet 5.5, 2.5 minutes); found in the review on the PC and fixed: the check did not run on Windows. In `wave-2`. | 2026-11-28 |
