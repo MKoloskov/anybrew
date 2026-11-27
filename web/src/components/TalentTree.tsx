@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { TalentGraph, type TalentState } from './TalentGraph';
 
 type Talent = {
   id: string;
@@ -38,8 +39,20 @@ const TYPE_STYLE: Record<string, string> = {
   Milestone: 'bg-accent text-accent-ink',
 };
 
+const VIEW_KEY = 'talent-view';
+const savedView = (): 'graph' | 'cards' => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'cards' ? 'cards' : 'graph';
+  } catch {
+    return 'graph';
+  }
+};
+
 export function TalentTree({ data, picks, canPick, canLoad, onPicks, onLoad, loadMessage }: Props) {
   const [show, setShow] = useState<'all' | 'taken' | 'available'>('all');
+  // The graph is the default; the choice is remembered per browser.
+  const [view, setView] = useState(savedView);
+  const [selected, setSelected] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState('');
 
@@ -108,6 +121,87 @@ export function TalentTree({ data, picks, canPick, canLoad, onPicks, onLoad, loa
     else delete next[id];
     onPicks(next);
   };
+  const stateOf = (t: Talent, tree: Tree): TalentState => (taken(t.id) ? 'taken' : missing(t, tree).length ? 'locked' : 'available');
+  const chooseView = (v: 'graph' | 'cards') => {
+    setView(v);
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* storage blocked: the choice lasts until the page is left */
+    }
+  };
+
+  /** A talent's full card: in a row of cards, or (`detail`) the talent chosen on the graph. */
+  const card = (t: Talent, tree: Tree, detail = false) => {
+    const isTaken = taken(t.id);
+    const lacks = missing(t, tree);
+    const clash = isTaken ? sameLevelClash(t) : null;
+    const state = isTaken ? 'taken' : lacks.length ? 'locked' : 'available';
+    return (
+      <div
+        key={t.id}
+        {...(detail ? { 'data-talent-card': t.name } : { 'data-talent': t.name })}
+        data-state={state}
+        className={`rounded-md border p-2 text-sm ${
+          isTaken ? 'border-accent bg-accent/10' : lacks.length ? `border-line ${detail ? '' : 'opacity-60'}` : 'border-emerald-500'
+        }`}
+      >
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="font-semibold">{t.name}</span>
+          {t.type && <span className={`rounded px-1.5 py-0.5 text-xs ${TYPE_STYLE[t.type] ?? ''}`}>{t.type}</span>}
+          <span className="text-xs font-medium">{t.cost} PP</span>
+          {t.tier !== null && <span className="text-xs text-muted">Tier {t.tier}</span>}
+          <span className="ml-auto text-xs font-medium">{isTaken ? 'Taken' : lacks.length ? 'Locked' : 'Can be taken'}</span>
+          {detail && (
+            <button type="button" className="rounded px-1.5 text-xs text-muted hover:bg-surface-2" aria-label="Close the talent card" onClick={() => setSelected(null)}>
+              ✕
+            </button>
+          )}
+        </div>
+        {t.prereq && <div className="mt-1 text-xs text-muted">Requires: {t.prereq}</div>}
+        {!isTaken && lacks.length > 0 && detail && <div className="mt-1 text-xs text-muted">Still missing: {lacks.join(', ')}</div>}
+        {isTaken && lacks.length > 0 && <div className="mt-1 text-xs text-red-600 dark:text-red-400">Taken without: {lacks.join(', ')}</div>}
+        {clash && <div className="mt-1 text-xs text-red-600 dark:text-red-400">Same Contract level as its prerequisite {clash}</div>}
+        {t.description &&
+          (detail ? (
+            <p className="mt-1 whitespace-pre-wrap text-fg">{t.description}</p>
+          ) : (
+            <details className="mt-1">
+              <summary className="cursor-pointer text-xs text-accent">Description</summary>
+              <p className="mt-1 whitespace-pre-wrap text-fg">{t.description}</p>
+            </details>
+          ))}
+        {canPick && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="btn px-2 py-0.5 text-xs"
+              aria-label={`${isTaken ? 'Untake' : 'Take'} ${t.name}`}
+              onClick={() => setPick(t.id, isTaken ? null : { level: null })}
+            >
+              {isTaken ? 'Untake' : 'Take'}
+            </button>
+            {isTaken && (
+              <label className="flex items-center gap-1 text-xs text-muted">
+                Contract level
+                <input
+                  className="input w-14 px-1 py-0.5 text-center"
+                  inputMode="numeric"
+                  key={String(picks[t.id]?.level)}
+                  defaultValue={picks[t.id]?.level ?? ''}
+                  onBlur={(e) => {
+                    const n = e.target.value.trim() === '' ? null : Math.max(0, Math.min(99, Math.floor(Number(e.target.value) || 0)));
+                    if (n !== (picks[t.id]?.level ?? null)) setPick(t.id, { level: n });
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                />
+              </label>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div>
@@ -125,6 +219,19 @@ export function TalentTree({ data, picks, canPick, canLoad, onPicks, onLoad, loa
               onClick={() => setShow(mode)}
             >
               {mode === 'all' ? 'All' : mode === 'taken' ? 'Taken' : 'Can be taken'}
+            </button>
+          ))}
+        </span>
+        <span className="ml-auto flex gap-1" role="group" aria-label="Talent view">
+          {(['graph', 'cards'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={view === v}
+              className={`rounded px-2 py-0.5 text-xs font-medium ${view === v ? 'bg-accent text-accent-ink' : 'hover:bg-surface-2'}`}
+              onClick={() => chooseView(v)}
+            >
+              {v === 'graph' ? 'Graph' : 'Cards'}
             </button>
           ))}
         </span>
@@ -155,87 +262,33 @@ export function TalentTree({ data, picks, canPick, canLoad, onPicks, onLoad, loa
           <h3 className="mb-2 border-b border-line pb-1 display text-base">{patron.name}</h3>
           {patron.trees.length === 0 && <p className="muted">No trees yet.</p>}
           {patron.trees.map((tree) => {
-            const visible = tree.talents.filter((t) => {
-              const state = taken(t.id) ? 'taken' : missing(t, tree).length ? 'locked' : 'available';
-              return show === 'all' || show === state;
-            });
+            const visible = tree.talents.filter((t) => show === 'all' || show === stateOf(t, tree));
             const treeSpent = tree.talents.filter((t) => taken(t.id)).reduce((s, t) => s + t.cost, 0);
+            const chosen = tree.talents.find((t) => t.id === selected);
             return (
-              <div key={tree.id} className="mb-3">
+              <div key={tree.id} className="mb-3" data-tree={tree.name}>
                 <div className="mb-1 flex flex-wrap items-baseline gap-x-2">
                   <span className="font-semibold">{tree.name}</span>
                   {tree.about && <span className="muted">{tree.about}</span>}
                   <span className="ml-auto text-xs text-muted">{treeSpent} PP spent</span>
                 </div>
-                {visible.length === 0 && <p className="muted">Nothing to show here.</p>}
-                <div className="grid gap-2 lg:grid-cols-2">
-                  {visible.map((t) => {
-                    const isTaken = taken(t.id);
-                    const lacks = missing(t, tree);
-                    const clash = isTaken ? sameLevelClash(t) : null;
-                    return (
-                      <div
-                        key={t.id}
-                        data-talent={t.name}
-                        data-state={isTaken ? 'taken' : lacks.length ? 'locked' : 'available'}
-                        className={`rounded-md border p-2 text-sm ${
-                          isTaken
-                            ? 'border-accent bg-accent/10'
-                            : lacks.length
-                              ? 'border-line opacity-60'
-                              : 'border-emerald-500'
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="font-semibold">{t.name}</span>
-                          {t.type && <span className={`rounded px-1.5 py-0.5 text-xs ${TYPE_STYLE[t.type] ?? ''}`}>{t.type}</span>}
-                          <span className="text-xs font-medium">{t.cost} PP</span>
-                          {t.tier !== null && <span className="text-xs text-muted">Tier {t.tier}</span>}
-                          <span className="ml-auto text-xs font-medium">{isTaken ? 'Taken' : lacks.length ? 'Locked' : 'Can be taken'}</span>
-                        </div>
-                        {t.prereq && <div className="mt-1 text-xs text-muted">Requires: {t.prereq}</div>}
-                        {isTaken && lacks.length > 0 && (
-                          <div className="mt-1 text-xs text-red-600 dark:text-red-400">Taken without: {lacks.join(', ')}</div>
-                        )}
-                        {clash && <div className="mt-1 text-xs text-red-600 dark:text-red-400">Same Contract level as its prerequisite {clash}</div>}
-                        {t.description && (
-                          <details className="mt-1">
-                            <summary className="cursor-pointer text-xs text-accent">Description</summary>
-                            <p className="mt-1 whitespace-pre-wrap text-fg">{t.description}</p>
-                          </details>
-                        )}
-                        {canPick && (
-                          <div className="mt-2 flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              className="btn px-2 py-0.5 text-xs"
-                              aria-label={`${isTaken ? 'Untake' : 'Take'} ${t.name}`}
-                              onClick={() => setPick(t.id, isTaken ? null : { level: null })}
-                            >
-                              {isTaken ? 'Untake' : 'Take'}
-                            </button>
-                            {isTaken && (
-                              <label className="flex items-center gap-1 text-xs text-muted">
-                                Contract level
-                                <input
-                                  className="input w-14 px-1 py-0.5 text-center"
-                                  inputMode="numeric"
-                                  key={String(picks[t.id]?.level)}
-                                  defaultValue={picks[t.id]?.level ?? ''}
-                                  onBlur={(e) => {
-                                    const n = e.target.value.trim() === '' ? null : Math.max(0, Math.min(99, Math.floor(Number(e.target.value) || 0)));
-                                    if (n !== (picks[t.id]?.level ?? null)) setPick(t.id, { level: n });
-                                  }}
-                                  onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-                                />
-                              </label>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                {view === 'graph' ? (
+                  <>
+                    <TalentGraph
+                      talents={tree.talents}
+                      state={(t) => stateOf(t, tree)}
+                      faded={(t) => show !== 'all' && show !== stateOf(t, tree)}
+                      selected={selected}
+                      onSelect={setSelected}
+                    />
+                    {chosen && <div className="mt-2">{card(chosen, tree, true)}</div>}
+                  </>
+                ) : (
+                  <>
+                    {visible.length === 0 && <p className="muted">Nothing to show here.</p>}
+                    <div className="grid gap-2 lg:grid-cols-2">{visible.map((t) => card(t, tree))}</div>
+                  </>
+                )}
               </div>
             );
           })}
