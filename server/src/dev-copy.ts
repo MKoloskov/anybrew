@@ -7,7 +7,7 @@ import Database from 'better-sqlite3';
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { mirrorUploads } from './backup-uploads';
+import { LOGIN_PICTURES_FOLDER, mirrorUploads } from './backup-uploads';
 import { currentBranch, LIVE_DB_FILE } from './db/live-guard';
 
 const WEB_PORT = 5174;
@@ -32,7 +32,9 @@ if (!fs.existsSync(dbFile)) {
     const live = new Database(LIVE_DB_FILE, { readonly: true });
     await live.backup(dbFile);
     live.close();
-    const pictures = mirrorUploads(liveUploads, path.join(dataDir, 'uploads'));
+    const pictures =
+      mirrorUploads(liveUploads, path.join(dataDir, 'uploads')) +
+      mirrorUploads(path.join(path.dirname(LIVE_DB_FILE), LOGIN_PICTURES_FOLDER), path.join(dataDir, LOGIN_PICTURES_FOLDER));
     console.log(`Copied the live database and ${pictures} pictures for branch "${branch}" into ${dataDir}`);
   } else {
     console.log(`No live database yet; branch "${branch}" starts empty in ${dataDir}`);

@@ -8,6 +8,7 @@ import { SESSION_MAX_AGE_SECONDS, userFromToken } from './auth';
 import { openDb } from './db';
 import { registerArchiveRoutes } from './archive';
 import { registerFileRoutes } from './files';
+import { LOGIN_PICTURES_FOLDER, registerLoginPictureRoutes } from './login-pictures';
 import { appRouter, type AppRouter } from './router';
 import type { Ctx } from './trpc';
 
@@ -59,6 +60,7 @@ await app.register(fastifyTRPCPlugin, {
 const UPLOADS_DIR = path.join(path.dirname(DB_FILE), 'uploads');
 registerFileRoutes(app, db, COOKIE, UPLOADS_DIR);
 registerArchiveRoutes(app, db, COOKIE, UPLOADS_DIR);
+registerLoginPictureRoutes(app, db, COOKIE, path.join(path.dirname(DB_FILE), LOGIN_PICTURES_FOLDER));
 
 // In production the built web app is served by this same process.
 const webDist = path.resolve(import.meta.dirname, '../../web/dist');
