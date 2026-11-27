@@ -121,6 +121,27 @@ Decided by the flow:
 - A prerequisite in another tree has no line; the box gets an "other tree" mark.
 - The chosen view is one choice for all characters in the browser, not one per character.
 
+### S9 — bulk translation (merged 2026-11-28)
+
+As the DM, on the Data tab:
+- [ ] A "Translation" card says how many texts wait for translation.
+- [ ] "Download texts to translate" saves a `.json` file. Opened in a text editor it holds the glossary and a list of texts, each with an English `source` and an empty `ru`.
+- [ ] Write a Russian text into the `ru` of one entry, save the file, and choose it with "Import translated file…". The card says "1 translation stored" and how many were skipped as left empty.
+- [ ] With Russian as the reading language, that text on its page is now Russian.
+- [ ] The count on the card is one lower.
+- [ ] Change the English of that text on its page: it is marked "translation outdated", and it is in the next downloaded file with its old Russian.
+- [ ] An export file of the System (not a translation file) chosen here is refused with a message.
+
+As a player:
+- [ ] There is no Data tab, as before.
+
+Decided by the flow:
+- The file is JSON. Each entry also carries the names of its entry and field, so the translator sees what the text belongs to.
+- "Written by a player" means: the last edit of the English in the change log was made by someone who is not a DM. A text with no edit in the log, such as an imported one, counts as the DM's.
+- A translation file of another System is refused as a whole.
+- The card counts the texts by building the file each time the Data tab is opened.
+- Russian names of entries are not in the file (new task S12).
+
 ### In the wave so far, nothing to check by hand
 
 - F22 (rules for parallel flows), F19 (test folders) and F15 (migration numbering check) change no screen.
