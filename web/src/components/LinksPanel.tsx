@@ -190,7 +190,7 @@ type AddLinkProps = {
   onAdded: () => void;
 };
 
-function AddLink(props: AddLinkProps) {
+export function AddLink(props: AddLinkProps) {
   const { section } = props;
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState('');
