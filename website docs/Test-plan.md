@@ -208,6 +208,29 @@ Decided by the flow:
 - The Casting filter lists the casting texts exactly as written, so "1 action" and "1 Action" are two choices.
 - The search of Features is unchanged: it does not read tags and summary.
 
+### W1 — wiki pages (merged 2026-11-28)
+
+As the DM:
+- [ ] There is a "Wiki" tab before Notes. On a phone all tab icons still fit on one line.
+- [ ] "New wiki page…" makes a page and opens it in Edit. Write a summary, a category and a text.
+- [ ] In Edit, "+ Child page" under the text makes a page under this one. The tree on the left shows it under its parent; the arrow closes and opens the branch, and it stays so after a reload.
+- [ ] The child page shows the trail of its parent pages above its name; the parent lists its child pages under the text.
+- [ ] In Edit, "Parent page" moves a page under another page or to the top level; pages under it are not offered.
+- [ ] The search finds a page by its name, summary or category; the category filter narrows the tree.
+- [ ] A new page has the brass tint and the "DM only" chip until it is opened to players.
+- [ ] Delete a page that has child pages: the child pages are now at the top level.
+
+As a player, on a phone:
+- [ ] A page opened to players is in the Wiki tab; a DM-only page is not.
+- [ ] A page opened to players whose parent is DM-only is at the top level, with no trail.
+- [ ] There is no "New wiki page" field.
+
+Decided by the flow:
+- Only the DM sets or clears a parent page, also on a page a player might own later.
+- A child page made with "+ Child page" is filed under the same campaigns as its parent.
+- While a search or filter is on, every branch is open and the arrows do nothing.
+- Restoring a deleted parent from the Data tab does not put its child pages back under it.
+
 ### In the wave so far, nothing to check by hand
 
 - F22 (rules for parallel flows), F19 (test folders) and F15 (migration numbering check) change no screen.
