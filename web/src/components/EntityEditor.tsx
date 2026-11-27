@@ -7,6 +7,7 @@ import { AudiencePicker, describeAudience } from './AudiencePicker';
 import { entityMark, nodeMark, VisChip } from './Visibility';
 import { ClassesInput } from './Classes';
 import { CustomFields, type CustomGroup } from './CustomFields';
+import { Inventory, linkChangeText } from './Inventory';
 import { LinksPanel } from './LinksPanel';
 import { Gallery } from './Gallery';
 import { PageMenu, type SheetPage } from './SheetPages';
@@ -101,6 +102,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
     void utils.entity.get.invalidate({ id: entityId });
     void utils.entity.list.invalidate();
     void utils.entity.history.invalidate({ id: entityId });
+    // An undo in the History may have changed the data of a link.
+    void utils.entity.links.invalidate();
     // A class, a level or a class feature may have changed what the classes give.
     void utils.entity.classInfo.invalidate();
     // A glossary term may have just been edited; labels everywhere read from the glossary.
@@ -690,7 +693,9 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
             </section>
           )}
           {sheet.current.groups.map((g) => renderNode(g, 0))}
-          {sheet.current.part && (
+          {sheet.current.part === 'items' ? (
+            <Inventory system={system} entityId={e.id} systemId={e.systemId} canChange={e.canEdit} editing={editing} />
+          ) : sheet.current.part && (
             <LinksPanel
               system={system}
               entityId={e.id}
@@ -1307,7 +1312,7 @@ function History({ entity, noun, onChanged }: { entity: Entity; noun: string; on
     link: 'changed a link',
   };
   return (
-    <div className="card mt-3 divide-y divide-line text-sm">
+    <div className="card mt-3 divide-y divide-line text-sm" data-history>
       {history.data.map((c) => (
         <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
           <div className="min-w-0">
@@ -1317,6 +1322,8 @@ function History({ entity, noun, onChanged }: { entity: Entity; noun: string; on
                 changed <span className="font-medium">{c.label}</span>: <span className="text-muted">{show(c.oldValue)}</span> →{' '}
                 {show(c.newValue)}
               </>
+            ) : c.target === 'link' ? (
+              linkChangeText(c.label, c.oldValue, c.newValue)
             ) : c.target === 'name' ? (
               <>
                 renamed: <span className="text-muted">{show(c.oldValue)}</span> → {show(c.newValue)}

@@ -52,7 +52,7 @@ test('library: a feature and an item are added to a character from its sheet', a
   await items.getByLabel('Items to add').selectOption({ label: 'Potion of Healing' });
   await items.getByLabel('Quantity').fill('3');
   await items.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(items.locator('[data-link="Potion of Healing"]')).toContainText('× 3');
+  await expect(items.locator('li[data-link="Potion of Healing"]')).toHaveAttribute('data-quantity', '3');
   await dm.screenshot({ path: path.join(shots, 'phase2-linked.png'), fullPage: true });
 
   // The name opens the library page, which shows who has it.

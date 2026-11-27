@@ -6,6 +6,7 @@ import { CLASS_MODULE, classFile, classPicks, featureKey, parseSaves, picksOf, t
 import type { DB } from '../db';
 import { campaigns, changes, entities, files, links, members, systems, translations, users, type ChangeTarget } from '../db/schema';
 import { evaluate, type Tables } from '../formula';
+import { linkDataFor, nextLinkData } from '../inventory';
 import { searchInfo } from '../list-info';
 import { cleanHtml, htmlToText } from '../richtext';
 import { effectiveSchema, getSchema, listModules, listSchemas } from '../schemas';
@@ -738,9 +739,13 @@ export const entityRouter = router({
       .all()
       .map((c) => ({
         ...c,
-        label: c.target === 'field' && c.key ? (findField(schema, c.key)?.label ?? c.key) : null,
+        label: c.target === 'field' && c.key ? (findField(schema, c.key)?.label ?? c.key) : c.target === 'link' ? linkedName(ctx.db, c) : null,
         // A change to a field that a later schema removed stays in the history, but cannot be put back.
-        canRevert: (c.target === 'field' && !!c.key && !!findField(schema, c.key)) || c.target === 'name',
+        // Of a link, the change of its data can be undone (not adding or removing it).
+        canRevert:
+          (c.target === 'field' && !!c.key && !!findField(schema, c.key)) ||
+          c.target === 'name' ||
+          (c.target === 'link' && c.oldValue !== null && c.newValue !== null),
       }));
   }),
 
@@ -757,6 +762,10 @@ export const entityRouter = router({
       } else if (change.target === 'name' && typeof change.oldValue === 'string') {
         tx.update(entities).set({ name: change.oldValue, updatedAt: Date.now() }).where(eq(entities.id, row.id)).run();
         logChange(tx, row, ctx.user.id, 'name', null, row.name, change.oldValue);
+      } else if (change.target === 'link' && change.key && change.oldValue !== null && change.newValue !== null) {
+        const link = tx.select().from(links).where(eq(links.id, change.key)).get();
+        if (!link) throw new TRPCError({ code: 'BAD_REQUEST', message: 'This link no longer exists' });
+        writeLinkData(tx, row, link, (change.oldValue as { data?: Record<string, unknown> }).data ?? {}, ctx.user.id);
       } else {
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'This kind of change cannot be reverted' });
       }
@@ -950,12 +959,13 @@ export const entityRouter = router({
         requireDm(from.viewer);
         checkParent(ctx.db, from.row, to.row);
       }
+      const data = nextLinkData(input.kind, {}, input.data, to.row, to.viewer);
       const id = nanoid();
       ctx.db.transaction((tx) => {
         tx.insert(links)
-          .values({ id, systemId: from.row.systemId, fromId: from.row.id, kind: input.kind, toId: to.row.id, data: input.data, createdAt: Date.now() })
+          .values({ id, systemId: from.row.systemId, fromId: from.row.id, kind: input.kind, toId: to.row.id, data, createdAt: Date.now() })
           .run();
-        logChange(tx, from.row, ctx.user.id, 'link', id, null, { kind: input.kind, toId: to.row.id, data: input.data });
+        logChange(tx, from.row, ctx.user.id, 'link', id, null, { kind: input.kind, toId: to.row.id, data });
       });
       return { id };
     }),
@@ -972,6 +982,24 @@ export const entityRouter = router({
     });
     return { ok: true };
   }),
+
+  /**
+   * Changes the data of a link: only the keys given, a key set to null is removed. Same right as
+   * link and unlink, and the caller must see the other end too. One change-log entry.
+   */
+  updateLink: authedProcedure
+    .input(z.object({ linkId: z.string(), data: z.record(z.string(), z.unknown()) }))
+    .mutation(({ ctx, input }) => {
+      const link = ctx.db.select().from(links).where(eq(links.id, input.linkId)).get();
+      if (!link) throw new TRPCError({ code: 'NOT_FOUND' });
+      const from = loadVisible(ctx.db, ctx.user.id, link.fromId);
+      if (!canEditEntity(from.viewer, from.row)) throw new TRPCError({ code: 'FORBIDDEN' });
+      const to = loadVisible(ctx.db, ctx.user.id, link.toId);
+      const data = nextLinkData(link.kind, link.data, input.data, to.row, to.viewer);
+      if (JSON.stringify(data) === JSON.stringify(link.data)) return { ok: true };
+      ctx.db.transaction((tx) => writeLinkData(tx, from.row, link, data, ctx.user.id));
+      return { ok: true };
+    }),
 
   /** Links from and to an entity. A link is returned only when the caller may see both ends. */
   links: authedProcedure.input(z.object({ id: z.string() })).query(({ ctx, input }) => {
@@ -992,7 +1020,8 @@ export const entityRouter = router({
         id: l.id,
         kind: l.kind,
         direction: l.fromId === row.id ? ('out' as const) : ('in' as const),
-        data: l.data,
+        // The item is the end the link points to; an override of a field hidden on it stays on the server.
+        data: linkDataFor(l.kind, l.data, l.toId === row.id ? row : other, viewer),
         other: {
           id: other.id,
           name: other.name,
@@ -1007,6 +1036,19 @@ export const entityRouter = router({
     return out;
   }),
 });
+
+/** Writes the data of a link and its change-log entry on the entity it starts from. */
+function writeLinkData(tx: Tx, from: EntityRow, link: typeof links.$inferSelect, data: Record<string, unknown>, userId: string) {
+  tx.update(links).set({ data }).where(eq(links.id, link.id)).run();
+  logChange(tx, from, userId, 'link', link.id, { kind: link.kind, toId: link.toId, data: link.data }, { kind: link.kind, toId: link.toId, data });
+}
+
+/** For the history: the name of what a logged link change points to. */
+function linkedName(db: DB, c: { oldValue: unknown; newValue: unknown }): string | null {
+  const toId = ((c.newValue ?? c.oldValue) as { toId?: unknown } | null)?.toId;
+  if (typeof toId !== 'string') return null;
+  return db.select({ name: entities.name }).from(entities).where(eq(entities.id, toId)).get()?.name ?? null;
+}
 
 /** The few values shown next to a linked entity in a list: only ones the viewer may see arrive here. */
 function linkInfo(values: Record<string, unknown>) {
