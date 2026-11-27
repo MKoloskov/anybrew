@@ -10,6 +10,7 @@
     "db:generate": "drizzle-kit generate",
     "backup": "tsx src/backup.ts",
     "schema:check": "tsx src/schema-tool.ts check",
+    "migrations:check": "tsx src/migration-check.ts",
     "schema:accept": "tsx src/schema-tool.ts accept",
     "schema:audit": "tsx src/schema-tool.ts audit",
     "import:chronica": "tsx src/import/chronica.ts",

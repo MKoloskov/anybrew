@@ -1,4 +1,4 @@
-# Checks every push and pull request (task F11): type check, server tests, schema check, browser tests.
+# Checks every push and pull request (task F11): type check, server tests, schema check, migration numbering, browser tests.
 # A failed run shows as a red mark on the commit, the branch and the pull request.
 name: CI
 
@@ -34,6 +34,12 @@ jobs:
 
       - name: Schema check
         run: npm run schema:check -w server
+
+      # The checkout is shallow, so fetch main to compare with. On main itself the branch equals origin/main.
+      - name: Migration numbering
+        run: |
+          git fetch --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+          npm run migrations:check -w server
 
       - name: Install the browser for Playwright
         run: npx playwright install --with-deps chromium

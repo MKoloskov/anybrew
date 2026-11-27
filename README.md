@@ -44,6 +44,7 @@ GitHub Actions runs the type check, the server tests, the schema check and the b
 | `npm test` | Server tests: accounts, invites, the change log, export/import, that a player cannot receive hidden data through any endpoint, and that campaigns and Systems stay closed to outsiders. |
 | `npm run test:browser` | A real browser plays a DM and two players of different campaigns through setup, invites, a note with secret parts, the campaign wall, history and undo. Screenshots land in `e2e\screenshots`. Each run has its own database and pictures in `server\data\e2e`. |
 | `npm run schema:check -w server` | The schemas in the code match the accepted snapshot. After a schema change it lists what the change needs (see the top of `server\src\schemas\versions.ts`). |
+| `npm run migrations:check -w server` | The numbering of the table migrations (`server\drizzle`) and of the schema changes (`versions.ts`): consecutive, no repeats, files and journal agree, and the branch continues `origin/main` without changing or inserting before what main has. Skipped part: the comparison with main when `origin/main` is not fetched (`git fetch origin main`). Runs in CI. |
 | `npm run schema:accept -w server` | Stores the schemas as the new snapshot, once nothing is missing. Commit `snapshot.json` with the code. |
 | `npm run schema:audit -w server` | Looks through the database for data stored under ids no schema knows. Changes nothing. |
 
