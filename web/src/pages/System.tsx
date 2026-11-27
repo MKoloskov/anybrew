@@ -5,7 +5,8 @@ import { ClassImport } from '../components/Classes';
 import { EntityEditor, markNew } from '../components/EntityEditor';
 import { CharacterList } from '../components/CharacterList';
 import { D20, EmptyState, SectionIcon } from '../components/Icons';
-import { FeatureBrowser, type ListRow } from '../components/Lists';
+import { LIBRARIES } from '../components/libraries';
+import { LibraryBrowser, type ListRow } from '../components/Lists';
 import { entityMark, VisChip } from '../components/Visibility';
 import { LangProvider, useBilingual, type Lang } from '../lang';
 import { ENTITY_TABS, type EntityTabDef } from '../tabs';
@@ -217,6 +218,7 @@ function EntityTab({ system, entityId, def }: EntityTabProps) {
   const campaignNames = (ids: string[]) => system.campaigns.filter((c) => ids.includes(c.id)).map((c) => c.name).join(', ');
 
   const href = (id: string) => `/s/${system.id}/${tab}/${id}`;
+  const library = LIBRARIES[typeKey];
   const row = (e: ListRow) => {
     // Only the DM receives who can see a row; an entry players cannot see is tinted, with its chip.
     const secret = entityMark(system, e);
@@ -242,8 +244,8 @@ function EntityTab({ system, entityId, def }: EntityTabProps) {
   };
 
   return (
-    // The feature table needs more room than a list of names.
-    <div className={`grid flex-1 ${typeKey === 'feature' ? 'md:grid-cols-[22rem_1fr] lg:grid-cols-[34rem_1fr]' : 'md:grid-cols-[18rem_1fr]'}`}>
+    // The library table (features, spells) needs more room than a list of names.
+    <div className={`grid flex-1 ${library ? 'md:grid-cols-[22rem_1fr] lg:grid-cols-[34rem_1fr]' : 'md:grid-cols-[18rem_1fr]'}`}>
       {/* On a phone the list and the editor are separate screens. */}
       <aside className={`border-line p-4 md:border-r ${entityId ? 'hidden md:block' : ''}`}>
         {canCreate && (
@@ -277,8 +279,8 @@ function EntityTab({ system, entityId, def }: EntityTabProps) {
         )}
         {list.data?.length === 0 && <EmptyState>No {plural} yet.</EmptyState>}
         {list.data && list.data.length > 0 && shown?.length === 0 && <EmptyState>Nothing here.</EmptyState>}
-        {typeKey === 'feature' ? (
-          <FeatureBrowser system={system} rows={shown ?? []} selectedId={entityId} href={href} />
+        {library ? (
+          <LibraryBrowser system={system} library={library} rows={shown ?? []} selectedId={entityId} href={href} />
         ) : (
           <ul className="space-y-1">{shown?.map(row)}</ul>
         )}

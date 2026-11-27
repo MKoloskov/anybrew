@@ -1,0 +1,113 @@
+import { isClassFeature, plural } from '../features';
+import { characterFilter, distinct, holdersColumn, NONE, valueFilter, type LibraryConfig, type LibraryFolder, type ListRow } from './Lists';
+
+// How each section of the library is browsed: its columns, filters, search and folders.
+// A section listed here gets the library browser; the others stay plain lists.
+
+const byName = (list: ListRow[]) => [...list].sort((a, b) => a.name.localeCompare(b.name));
+const byLevel = (list: ListRow[]) => [...list].sort((a, b) => (a.info.tier ?? 0) - (b.info.tier ?? 0) || a.name.localeCompare(b.name));
+
+// ---------- Features ----------
+
+/** Class features → class → features, with every other type as its own folder. */
+function featureFolders(shown: ListRow[]): LibraryFolder[] {
+  const classFeatures = shown.filter((e) => isClassFeature(e.info.ftype));
+  const classes = [...distinct(classFeatures.map((e) => e.info.class)), ...(classFeatures.some((e) => !e.info.class) ? [NONE] : [])];
+  const otherTypes = distinct(shown.filter((e) => !isClassFeature(e.info.ftype)).map((e) => e.info.ftype));
+  const untyped = shown.filter((e) => !e.info.ftype);
+  return [
+    ...(classFeatures.length > 0
+      ? [
+          {
+            id: 'features:class',
+            title: 'Class features',
+            children: classes.map((cls) => ({
+              id: `features:class:${cls}`,
+              title: cls === NONE ? 'No class' : cls,
+              rows: byLevel(classFeatures.filter((e) => (cls === NONE ? !e.info.class : e.info.class === cls))),
+            })),
+          },
+        ]
+      : []),
+    ...otherTypes.map((t) => ({ id: `features:type:${t}`, title: plural(t), rows: byLevel(shown.filter((e) => e.info.ftype === t)) })),
+    ...(untyped.length > 0 ? [{ id: 'features:untyped', title: 'No type', rows: byLevel(untyped) }] : []),
+  ];
+}
+
+const features: LibraryConfig = {
+  plural: 'features',
+  noun: 'feature',
+  viewKey: 'features-view',
+  columns: [
+    { key: 'ftype', title: 'Type', className: 'w-24', value: (e) => e.info.ftype },
+    { key: 'class', title: 'Class', className: 'w-20', value: (e) => e.info.class },
+    { key: 'tier', title: 'Lvl', className: 'w-10 text-right', value: (e) => e.info.tier, cellClassName: 'text-right' },
+    holdersColumn,
+  ],
+  filters: [
+    valueFilter('ftype', 'Type', (e) => e.info.ftype, { withNone: true }),
+    valueFilter('class', 'Class', (e) => e.info.class, { withNone: true }),
+    characterFilter,
+  ],
+  search: (e) => [e.name, e.nameRu, e.info.ftype, e.info.class],
+  groupings: [{ key: 'type', label: 'type', folders: featureFolders }],
+  folderRow: (e, { bilingual }) => (
+    <>
+      {e.info.tier !== null && <span className="mr-1 text-xs text-muted">[{e.info.tier}]</span>}
+      {bilingual(e.name, e.nameRu)}
+      {!isClassFeature(e.info.ftype) && e.info.class && <span className="ml-1 text-xs text-muted">· {e.info.class}</span>}
+      {e.info.subclass && <span className="ml-1 text-xs text-muted">· {e.info.subclass}</span>}
+    </>
+  ),
+};
+
+// ---------- Spells ----------
+
+/** 1 → "1st", 2 → "2nd", 3 → "3rd", 4 → "4th", 11 → "11th". */
+function ordinal(n: number): string {
+  const tens = n % 100;
+  const suffix = tens >= 11 && tens <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th';
+  return `${n}${suffix}`;
+}
+/** The name of a circle in a filter or a folder: "Cantrip", "1st circle"… */
+const circleName = (circle: number) => (circle === 0 ? 'Cantrip' : `${ordinal(circle)} circle`);
+
+/** A folder per circle, cantrips first; a spell without a circle goes to the last folder. */
+function circleFolders(shown: ListRow[]): LibraryFolder[] {
+  const none = shown.filter((e) => e.info.circle === null);
+  return [
+    ...distinct(shown.map((e) => e.info.circle)).map((c) => ({
+      id: `spells:circle:${c}`,
+      title: c === 0 ? 'Cantrips' : circleName(c),
+      rows: byName(shown.filter((e) => e.info.circle === c)),
+    })),
+    ...(none.length > 0 ? [{ id: 'spells:circle:none', title: 'No circle', rows: byName(none) }] : []),
+  ];
+}
+
+const spells: LibraryConfig = {
+  plural: 'spells',
+  noun: 'spell',
+  viewKey: 'spells-view',
+  columns: [
+    { key: 'circle', title: 'Circle', className: 'w-16', value: (e) => e.info.circle, show: (e) => (e.info.circle === 0 ? 'Cantrip' : e.info.circle) },
+    { key: 'action', title: 'Casting', className: 'w-24', value: (e) => e.info.action, tooltip: (e) => e.info.action ?? undefined },
+    holdersColumn,
+  ],
+  filters: [
+    valueFilter('circle', 'Circle', (e) => e.info.circle, { show: (v) => circleName(Number(v)), withNone: true }),
+    valueFilter('action', 'Casting', (e) => e.info.action, { withNone: true }),
+    characterFilter,
+  ],
+  search: (e) => [e.name, e.nameRu, ...e.info.tags, e.info.summary],
+  groupings: [{ key: 'circle', label: 'circle', folders: circleFolders }],
+  folderRow: (e, { bilingual }) => (
+    <>
+      {bilingual(e.name, e.nameRu)}
+      {e.info.action && <span className="ml-1 text-xs text-muted">· {e.info.action}</span>}
+    </>
+  ),
+};
+
+/** The sections browsed with the library browser, by entity type. */
+export const LIBRARIES: Partial<Record<string, LibraryConfig>> = { feature: features, spell: spells };
