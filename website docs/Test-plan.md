@@ -164,6 +164,28 @@ Decided by the flow:
 - A picture stays eight seconds; the fade takes 1.2 seconds.
 - The login pictures are not part of the export of a System (task V11).
 
+### S8 — glossary terms in long texts (merged 2026-11-28)
+
+As the DM:
+- [ ] Take a glossary term that has a definition, and add another spelling under "Also written as" (a plural, say).
+- [ ] Write the term, the other spelling and the term in capitals into the description of a spell or a note. In Read mode all three have a dotted underline.
+- [ ] A longer word that only contains the term is not underlined.
+- [ ] Moving the mouse onto an underlined word shows the definition in a small box; moving away closes it.
+- [ ] In Edit mode the text in the editor has no underlines.
+- [ ] On the term's own page, its name is not underlined in its own definition.
+- [ ] A sheet label that is a glossary term (Perception, for example) shows the same box.
+
+With Russian as the reading language, on a phone:
+- [ ] A tap on an underlined word shows the Russian form of the term and the definition; a tap elsewhere closes it.
+- [ ] The box stays inside the screen when the word is near the right edge.
+- [ ] In a text that has a Russian translation, a term written in English inside the Russian text is underlined as well.
+
+Decided by the flow:
+- Word forms come only from "Also written as"; plurals are not guessed.
+- A term without a definition is not marked.
+- Terms are not marked in headings of links and code, in request messages, in names, in table fields and in talent descriptions.
+- Sheet labels now open the same box instead of the browser's own tooltip, so they work on a tap too.
+
 ### In the wave so far, nothing to check by hand
 
 - F22 (rules for parallel flows), F19 (test folders) and F15 (migration numbering check) change no screen.
