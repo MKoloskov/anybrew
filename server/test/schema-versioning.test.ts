@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { eq } from 'drizzle-orm';
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDb } from '../src/db';
 import { changes, entities, files, systems, translations } from '../src/db/schema';
 import { readSnapshot } from '../src/schema-tool';
@@ -21,8 +21,11 @@ const group = (id: string, children: SchemaNode[], extra: object = {}): SchemaGr
 const schema = (groups: SchemaGroup[], extra: Partial<EntitySchema> = {}): EntitySchema => ({ key: T, name: 'V', plural: 'Vs', playerCreatable: true, groups, ...extra });
 const only = (players: string[]): Audience => ({ all: false, players, parties: [] });
 
-/** The real migration list is put back after every test. */
+/** The tests add their own entries to an empty list; the real list is put back after every test. */
 const realMigrations = [...schemaMigrations];
+beforeEach(() => {
+  schemaMigrations.length = 0;
+});
 afterEach(() => {
   schemaMigrations.length = 0;
   schemaMigrations.push(...realMigrations);
@@ -31,7 +34,7 @@ const addMigration = (...ops: SchemaOp[]) => schemaMigrations.push({ version: sc
 
 describe('the schemas in the code match the accepted snapshot', () => {
   it('needs no migration and no new snapshot', () => {
-    const result = checkSchemas(readSnapshot(), fingerprint(), schemaMigrations);
+    const result = checkSchemas(readSnapshot(), fingerprint(), realMigrations);
     // A failure here means a schema changed. Follow the steps at the top of src/schemas/versions.ts.
     expect(result.errors).toEqual([]);
     expect(result.upToDate, 'The schemas changed: run `npm run schema:accept -w server` and commit snapshot.json').toBe(true);
@@ -71,6 +74,14 @@ describe('schema check: what a schema change needs', () => {
     const again = checkSchemas(removed.next, now(base), [{ version: 1, date: '', what: '', ops: [{ op: 'remove', type: T, id: 'b' }] }]);
     expect(again.errors.join()).toContain('uses an id that was in use before');
     expect(check(snap(base), now(schema([group('g', [field('a'), field('c')])])), { op: 'rename', type: T, from: 'b', to: 'a' }).join()).toContain('is or was in use');
+  });
+
+  it('takes a remove of an id that is already retired (its stored values may remain), but not of an unknown id', () => {
+    const gone = now(schema([group('g', [field('a')])]));
+    const before = snap(schema([group('g', [field('a')])]), [], ['old']);
+    expect(check(before, gone, { op: 'remove', type: T, id: 'old' })).toEqual([]);
+    expect(check(before, gone, { op: 'remove', type: T, id: 'never' }).join()).toContain('was not a node before it');
+    expect(checkSchemas(before, gone, [{ version: 1, date: '', what: '', ops: [{ op: 'remove', type: T, id: 'old' }] }]).next.types[T]!.retired).toEqual(['old']);
   });
 
   it('refuses a type change or a lost option without a convert', () => {

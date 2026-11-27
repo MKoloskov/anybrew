@@ -52,6 +52,13 @@ export type SchemaMigration = {
 };
 
 /** Version 0 is the schemas as they stood on 2026-11-18. Tests add their own entries. */
-export const schemaMigrations: SchemaMigration[] = [];
+export const schemaMigrations: SchemaMigration[] = [
+  {
+    version: 1,
+    date: '2026-11-27',
+    what: 'Delete the old text field "category" of features: it was replaced by "ftype" and "class", and its stored values were only carried along in exports.',
+    ops: [{ op: 'remove', type: 'feature', id: 'category' }],
+  },
+];
 
 export const currentSchemaVersion = () => schemaMigrations.length;
