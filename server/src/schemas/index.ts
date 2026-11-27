@@ -4,6 +4,7 @@ import { glossary } from './glossary';
 import { feature, item, spell } from './library';
 import { rule, ruleModules } from './rule';
 import type { EntitySchema, SchemaGroup, SheetModule } from './types';
+import { wiki } from './wiki';
 
 // Phase 0 ships one small type that exercises groups, field types and DM-only content.
 // The real Character, Item, Spell and Feature schemas arrive in phases 1 to 3.
@@ -42,6 +43,7 @@ const registry = new Map<string, EntitySchema>([
   [spell.key, spell],
   [item.key, item],
   [glossary.key, glossary],
+  [wiki.key, wiki],
   [note.key, note],
 ]);
 const modules = new Map<string, SheetModule>([...characterModules, ...ruleModules].map((m) => [m.key, m]));

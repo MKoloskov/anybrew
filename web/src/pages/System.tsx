@@ -8,6 +8,7 @@ import { D20, EmptyState, SectionIcon } from '../components/Icons';
 import { LIBRARIES } from '../components/libraries';
 import { LibraryBrowser, type ListRow } from '../components/Lists';
 import { entityMark, VisChip } from '../components/Visibility';
+import { WikiTab } from '../components/WikiTree';
 import { LangProvider, useBilingual, type Lang } from '../lang';
 import { ENTITY_TABS, type EntityTabDef } from '../tabs';
 import { useTheme, type ThemeChoice } from '../theme';
@@ -177,6 +178,8 @@ export function SystemPage({ systemId, tab, entityId, page, user }: Props) {
         ) : (
           <CharacterList system={c} />
         )
+      ) : tab === 'wiki' ? (
+        <WikiTab system={c} entityId={entityId} />
       ) : (
         <EntityTab
           key={tab}
