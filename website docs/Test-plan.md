@@ -256,6 +256,43 @@ Decided by the flow:
 - Adding or removing an item cannot be undone from History, only a change of its data.
 - The container is a typed name on each item; renaming a container means retyping it on its items.
 
+### I2 and I4 — inventory columns and carried weight (merged 2026-11-28)
+
+As the DM:
+- [ ] An item's page has two new fields, Scarcity (a choice) and Type (typed; types already in use are offered). Fill them and a weight on two items.
+- [ ] On a character's Inventory page, "Columns…" opens four tick boxes: Weight, Value, Scarcity, Type. Ticked ones appear as columns for every character.
+- [ ] Under the list, "Carried" shows the total weight; it changes with + and − on a quantity.
+- [ ] A container heading shows the weight of its items.
+- [ ] An item without a weight is counted in "n items have no weight".
+- [ ] A copy with its own weight ("This copy…") counts with that weight.
+- [ ] With enough weight the state changes from "Not encumbered" to "Encumbered" (over 5 × Strength), "Heavily encumbered" (over 10 ×) and "Over the most carried" (over 15 ×).
+
+As the owner, on a phone:
+- [ ] The chosen columns show as a small second line under each item's name, and the row is not wider than the screen.
+- [ ] There is no "Columns…" button.
+
+Decided by the flow:
+- The thresholds are fixed in the sheet as 5, 10 and 15 times Strength; the two older Encumbrance fields got the labels "Encumbered" and "Heavily encumbered".
+- A character without a Strength value shows the weight without a state.
+- Weights are summed in the pounds of the Weight field and rounded to two decimals.
+
+### I3 — the side panel (merged 2026-11-28)
+
+As the owner or the DM, on a character's Inventory page, on PC:
+- [ ] A click on an item's name opens the item in a panel on the right; the inventory stays visible beside it.
+- [ ] Escape, the Close button and the browser's Back close it.
+- [ ] With the panel open, a reload opens it again.
+- [ ] A copy with its own name or values shows them at the top of the panel, above the library item.
+- [ ] "Open the full page" goes to the item in the Items tab. Ctrl + click on the name opens that page in a new tab.
+- [ ] Whoever may edit the item can press Edit inside the panel.
+
+On a phone:
+- [ ] The panel covers the screen and closes with its button.
+
+Decided by the flow:
+- Opening another item while the panel is open replaces it; Back then closes the panel in one step.
+- The panel is 30 rem wide from the large screen size up; below that it covers the screen.
+
 ### S3 — spell lists (merged 2026-11-28)
 
 As the DM, on the Spells tab:
