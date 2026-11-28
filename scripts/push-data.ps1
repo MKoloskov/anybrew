@@ -64,6 +64,8 @@ if [ "$running" = yes ]; then docker compose start app; fi
 echo "Data in place: $(sudo find data -type f | wc -l) files, database $(sudo stat -c %s data/anybrew.db) bytes. App was running: $running"
 # end (PowerShell adds a Windows line end after the last line; it lands in this comment)
 '@ -replace "`r`n", "`n"
+# Without this, Windows PowerShell puts a byte order mark before the first line and `set -e` is lost.
+$OutputEncoding = New-Object System.Text.UTF8Encoding $false
 $swap | & ssh.exe @ssh $server 'bash -s'
 if ($LASTEXITCODE -ne 0) { throw "The swap on the server failed ($LASTEXITCODE). The old data is in /srv/anybrew/data or /srv/anybrew/data-previous." }
 

@@ -2,28 +2,36 @@
 # Built by .github/workflows/deploy.yml. The data is not in the image: it is the folder /data,
 # which deploy/compose.yml binds to /srv/anybrew/data on the server.
 
-# Stage 1: build the web app.
-FROM node:26-bookworm-slim AS web
+# The database library (better-sqlite3) is compiled at install, which needs Python and a C++ compiler.
+# They stay in the build stages and do not reach the final image.
+FROM node:26-bookworm-slim AS tools
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends python3 make g++ \
+  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY server/package.json server/
 COPY web/package.json web/
+
+# Stage: build the web app.
+FROM tools AS web
 RUN npm ci
 COPY server server
 COPY web web
 RUN npm run build
 
-# Stage 2: the server with only what it needs to run.
+# Stage: only what the server needs to run.
+FROM tools AS deps
+RUN npm ci --omit=dev --workspace server
+
+# The image itself.
 FROM node:26-bookworm-slim
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3001 \
     DB_FILE=/data/anybrew.db
 WORKDIR /app
-COPY package.json package-lock.json ./
-COPY server/package.json server/
-COPY web/package.json web/
-RUN npm ci --omit=dev --workspace server && npm cache clean --force
+COPY --from=deps /app /app
 COPY server/src server/src
 COPY server/drizzle server/drizzle
 COPY server/tsconfig.json server/
