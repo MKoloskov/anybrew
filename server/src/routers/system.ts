@@ -251,12 +251,23 @@ export const systemRouter = router({
   }),
 
   updateCampaign: authedProcedure
-    .input(z.object({ systemId, campaignId: z.string(), name: groupName.optional(), memberIds: z.array(z.string()).optional() }))
+    .input(
+      z.object({
+        systemId,
+        campaignId: z.string(),
+        name: groupName.optional(),
+        memberIds: z.array(z.string()).optional(),
+        // Formatted text; cleaned like every formatted text. Empty clears it.
+        overview: z.string().max(100_000).optional(),
+      }),
+    )
     .mutation(({ ctx, input }) => {
       requireDm(viewerFor(ctx.db, ctx.user.id, input.systemId));
       ctx.db.transaction((tx) => {
         const campaign = campaignIn(tx, input.systemId, input.campaignId);
         if (input.name) tx.update(campaigns).set({ name: input.name }).where(eq(campaigns.id, campaign.id)).run();
+        if (input.overview !== undefined)
+          tx.update(campaigns).set({ overview: cleanHtmlNoMentions(input.overview) }).where(eq(campaigns.id, campaign.id)).run();
         if (input.memberIds) {
           const systemMembers = new Set(
             tx.select({ userId: members.userId }).from(members).where(eq(members.systemId, input.systemId)).all().map((m) => m.userId),
@@ -380,6 +391,7 @@ function loadCampaigns(db: DB, sysId: string) {
   return rows.map((c) => ({
     id: c.id,
     name: c.name,
+    overview: c.overview,
     memberIds: memberRows.filter((m) => m.campaignId === c.id).map((m) => m.userId),
   }));
 }
@@ -411,7 +423,7 @@ export const exportSchema = z.object({
   // Settings arrived after the first exports were made, so a file without them still imports.
   system: z.object({ id: z.string(), name: z.string(), createdAt: z.number(), settings: z.object({ cardFields: z.array(z.string()).optional(), inventoryColumns: z.array(z.string()).optional() }).default({}) }),
   members: z.array(z.object({ userId: z.string(), username: z.string(), displayName: z.string(), role: z.enum(['dm', 'player']) })),
-  campaigns: z.array(z.object({ id: z.string(), name: z.string(), memberIds: z.array(z.string()) })),
+  campaigns: z.array(z.object({ id: z.string(), name: z.string(), overview: z.string().default(''), memberIds: z.array(z.string()) })),
   parties: z.array(z.object({ id: z.string(), campaignId: z.string(), name: z.string(), memberIds: z.array(z.string()) })),
   entities: z.array(
     z.object({
@@ -823,7 +835,7 @@ function insertImport(
         tx.insert(members).values({ systemId: newSystemId, userId: m.userId, role: m.role }).onConflictDoNothing().run();
 
     for (const c of data.campaigns) {
-      tx.insert(campaigns).values({ id: c.id, systemId: newSystemId, name: c.name, createdAt: Date.now() }).run();
+      tx.insert(campaigns).values({ id: c.id, systemId: newSystemId, name: c.name, overview: cleanHtmlNoMentions(c.overview), createdAt: Date.now() }).run();
       for (const userId of c.memberIds)
         if (knownUsers.has(userId)) tx.insert(campaignMembers).values({ campaignId: c.id, userId }).onConflictDoNothing().run();
     }

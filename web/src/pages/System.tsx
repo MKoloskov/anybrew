@@ -185,7 +185,7 @@ export function SystemPage({ systemId, tab, entityId, page, user }: Props) {
       ) : tab === 'wiki' ? (
         <WikiTab system={c} entityId={entityId} />
       ) : tab === 'story' ? (
-        <StoryTab system={c} entityId={entityId} />
+        <StoryTab system={c} entityId={entityId} page={page} />
       ) : (
         <EntityTab
           key={tab}

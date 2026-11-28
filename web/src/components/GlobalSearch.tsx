@@ -3,7 +3,7 @@ import { Search, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { useBilingual, useLang } from '../lang';
-import { ENTITY_TABS, tabOfType } from '../tabs';
+import { ENTITY_TABS, SESSION_TAB, tabOfType } from '../tabs';
 import { trpc, type Out, type System } from '../trpc';
 
 // The search of the whole System, in the header of every page (task W7, PLAN 4.8).
@@ -100,7 +100,7 @@ export function GlobalSearch({ system }: { system: System }) {
 
   const data = enabled ? result.data : undefined;
   // Grouped by type, in the order of the tabs; inside a group the server's order (name matches first).
-  const groups = ENTITY_TABS.map((t) => ({ tab: t, hits: data?.hits.filter((h) => h.typeKey === t.typeKey) ?? [] })).filter((g) => g.hits.length);
+  const groups = [...ENTITY_TABS, SESSION_TAB].map((t) => ({ tab: t, hits: data?.hits.filter((h) => h.typeKey === t.typeKey) ?? [] })).filter((g) => g.hits.length);
   const total = data ? Object.values(data.byType).reduce((n, c) => n + c, 0) : 0;
   const where = (hit: Hit) => {
     if (hit.where.kind === 'name') return 'name';
@@ -161,7 +161,7 @@ export function GlobalSearch({ system }: { system: System }) {
               >
                 All {total}
               </button>
-              {ENTITY_TABS.filter((t) => data.byType[t.typeKey]).map((t) => (
+              {[...ENTITY_TABS, SESSION_TAB].filter((t) => data.byType[t.typeKey]).map((t) => (
                 <button
                   key={t.typeKey}
                   className={`chip cursor-pointer ${typeKey === t.typeKey ? 'border-accent text-fg' : ''}`}

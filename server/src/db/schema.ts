@@ -58,6 +58,8 @@ export const campaigns = sqliteTable('campaigns', {
   systemId: text('system_id').notNull().references(() => systems.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   createdAt: integer('created_at').notNull(),
+  // The DM's overview of the campaign: cleaned formatted text, shown to the members of the campaign (task W5).
+  overview: text('overview').notNull().default(''),
 });
 
 export const campaignMembers = sqliteTable(
