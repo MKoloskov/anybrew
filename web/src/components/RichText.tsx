@@ -3,6 +3,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useEffect } from 'react';
 import { GlossaryHtml } from './GlossaryText';
+import { useMentionChoice } from './Mentions';
 
 /**
  * Formatted text as stored. The server has already removed everything but plain formatting.
@@ -20,12 +21,15 @@ type Props = {
   onSave: (html: string | null) => void;
   /** Called on every change, for a text that is sent with a button instead of saved on leaving (request messages). */
   onChange?: (html: string) => void;
+  /** A text that takes no @mentions (request messages). */
+  plain?: boolean;
 };
 
 /** An editor for formatted text. It saves when the cursor leaves it, like the other fields. */
-export function RichTextEditor({ value, disabled, label, onSave, onChange }: Props) {
+export function RichTextEditor({ value, disabled, label, onSave, onChange, plain }: Props) {
+  const mentions = useMentionChoice(!plain);
   const editor = useEditor({
-    extensions: [StarterKit, TableKit.configure({ table: { resizable: false } })],
+    extensions: [StarterKit, TableKit.configure({ table: { resizable: false } }), ...(mentions.extension ? [mentions.extension] : [])],
     content: value,
     editable: !disabled,
     editorProps: { attributes: { class: 'rich min-h-24 px-3 py-2 outline-none', 'aria-label': label, role: 'textbox' } },
@@ -82,6 +86,7 @@ export function RichTextEditor({ value, disabled, label, onSave, onChange }: Pro
         )}
       </div>
       <EditorContent editor={editor} />
+      {mentions.list}
     </div>
   );
 }

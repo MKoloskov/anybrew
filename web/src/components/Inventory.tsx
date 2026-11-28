@@ -239,7 +239,7 @@ function ItemRow({ row: l, system, systemId, ctx, columns, fields, containers, o
                 return (
                   <div key={id}>
                     <span className="font-medium">{field?.label ?? id}</span>
-                    {field?.type === 'richtext' ? <RichTextView html={String(value)} /> : `: ${shown(field, value)}`}
+                    {field?.type === 'richtext' ? <RichTextView html={String(value)} glossary /> : `: ${shown(field, value)}`}
                     <span className="italic"> (this copy)</span>
                   </div>
                 );
@@ -304,7 +304,7 @@ function CopyHead({ row: l, fields }: { row: LinkRow | undefined; fields: ItemFi
         return (
           <div key={id} data-panel-copy-value={id}>
             <span className="font-medium">{field?.label ?? id}</span>
-            {field?.type === 'richtext' ? <RichTextView html={String(value)} /> : `: ${shown(field, value)}`}
+            {field?.type === 'richtext' ? <RichTextView html={String(value)} glossary /> : `: ${shown(field, value)}`}
           </div>
         );
       })}

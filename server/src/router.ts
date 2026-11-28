@@ -1,6 +1,7 @@
 import { authRouter } from './routers/auth';
 import { systemRouter } from './routers/system';
 import { entityRouter } from './routers/entity';
+import { mentionRouter } from './routers/mention';
 import { requestRouter } from './routers/request';
 import { searchRouter } from './routers/search';
 import { storyRouter } from './routers/story';
@@ -15,6 +16,7 @@ export const appRouter = router({
   story: storyRouter,
   translation: translationRouter,
   search: searchRouter,
+  mention: mentionRouter,
 });
 
 export type AppRouter = typeof appRouter;

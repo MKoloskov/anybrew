@@ -138,7 +138,7 @@ function Composer({
         add(files);
       }}
     >
-      <RichTextEditor key={round} value={draft} disabled={false} label={label} onSave={() => {}} onChange={setDraft} />
+      <RichTextEditor key={round} value={draft} disabled={false} label={label} onSave={() => {}} onChange={setDraft} plain />
       {pictures.length > 0 && (
         <ul className="flex flex-wrap gap-2" data-chosen-pictures>
           {pictures.map((p, i) => (

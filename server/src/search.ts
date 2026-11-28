@@ -5,6 +5,7 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import type { DB } from './db';
 import { entities, translations } from './db/schema';
+import { hasMention, mentionResolver, type MentionResolver } from './mentions';
 import { htmlToText } from './richtext';
 import { effectiveSchema, listSchemas } from './schemas';
 import type { SchemaField, SchemaGroup, SchemaNode } from './schemas/types';
@@ -53,13 +54,17 @@ function mayMatch(html: string, re: RegExp): boolean {
 }
 
 /** The searchable texts of one stored value: short and long texts, rich text as plain text, list lines, table cells. */
-function textsOf(field: SchemaField, value: unknown, re: RegExp): string[] {
+function textsOf(field: SchemaField, value: unknown, re: RegExp, mentions: MentionResolver): string[] {
   switch (field.type) {
     case 'text':
     case 'longtext':
       return typeof value === 'string' ? [value] : [];
-    case 'richtext':
-      return typeof value === 'string' && mayMatch(value, re) ? [htmlToText(value)] : [];
+    case 'richtext': {
+      // A mention is searched as its reader sees it: the current name of an entry they may see, or the
+      // plain words that stand for any other. The name stored with the mention never matches (W2).
+      const shown = hasMention(value) ? mentions(value) : value;
+      return typeof shown === 'string' && mayMatch(shown, re) ? [htmlToText(shown)] : [];
+    }
     case 'list':
       return Array.isArray(value) ? value.filter((x): x is string => typeof x === 'string') : [];
     case 'table': {
@@ -109,6 +114,7 @@ export function searchSystem(db: DB, systemId: string, viewer: Viewer, query: st
     ru.get(t.entityId)!.set(t.fieldId, t.text);
   }
 
+  const mentions = mentionResolver(db, systemId, viewer);
   const hits: SearchHit[] = [];
   const rows = db.select().from(entities).where(and(eq(entities.systemId, systemId), isNull(entities.deletedAt))).all();
   for (const row of rows) {
@@ -131,8 +137,8 @@ export function searchSystem(db: DB, systemId: string, viewer: Viewer, query: st
       for (const field of visibleFields) {
         const ruText = russian?.get(field.id);
         const texts: [string, boolean][] = [
-          ...textsOf(field, values[field.id], re).map((t): [string, boolean] => [t, false]),
-          ...textsOf(field, ruText, re).map((t): [string, boolean] => [t, true]),
+          ...textsOf(field, values[field.id], re, mentions).map((t): [string, boolean] => [t, false]),
+          ...textsOf(field, ruText, re, mentions).map((t): [string, boolean] => [t, true]),
         ];
         for (const [text, translated] of texts) {
           const m = find(text);

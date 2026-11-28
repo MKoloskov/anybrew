@@ -30,7 +30,8 @@ import { CARD_FIELDS } from '../schemas/character';
 import { assertKnownVersion, migrateSystem } from '../schemas/migrate';
 import { currentSchemaVersion } from '../schemas/versions';
 import { authedProcedure, requireDm, router, viewerFor } from '../trpc';
-import { cleanHtml } from '../richtext';
+import { settleSystem } from '../mentions';
+import { cleanHtmlNoMentions } from '../richtext';
 import { cardFieldsOf } from './entity';
 
 const INVITE_DAYS = 14;
@@ -641,6 +642,8 @@ export function importSystem(
   }
   let text = JSON.stringify(source);
   for (const [oldId, newId] of newIds) text = text.split(JSON.stringify(oldId)).join(JSON.stringify(newId));
+  // A mention holds the id of its entry inside a text, where the pass above does not reach.
+  text = text.replace(/data-mention=\\"([\w-]{1,64})\\"/g, (whole, id: string) => (newIds.has(id) ? `data-mention=\\"${newIds.get(id)}\\"` : whole));
   const data = JSON.parse(text) as SystemExport;
   const newSystemId = data.system.id;
 
@@ -842,12 +845,14 @@ function insertImport(
     for (const f of fileRows) tx.insert(files).values(f).run();
     // The file may be older than the schemas in the code: its data is brought up to date like any System.
     migrateSystem(tx, newSystemId, data.schemaVersion);
+    // Mentions of what the file does not hold become plain text, and the index of mentions is written.
+    settleSystem(tx, newSystemId);
 
     for (const { messages, ...r } of data.requests) {
       if (!coming.has(r.id)) continue;
       tx.insert(requests).values({ ...r, systemId: newSystemId }).run();
       // Cleaned again: an export file can be edited by hand, and message text is shown as it is stored.
-      for (const { files: _pictures, ...m } of messages) tx.insert(requestMessages).values({ ...m, requestId: r.id, body: cleanHtml(m.body) }).run();
+      for (const { files: _pictures, ...m } of messages) tx.insert(requestMessages).values({ ...m, requestId: r.id, body: cleanHtmlNoMentions(m.body) }).run();
     }
     for (const f of requestFileRows) tx.insert(requestFiles).values(f).run();
   });
