@@ -13,4 +13,7 @@ export const ENTITY_TABS: EntityTabDef[] = [
   { key: 'notes', label: 'Notes', typeKey: 'note', noun: 'note', plural: 'notes' },
 ];
 
-export const tabOfType = (typeKey: string) => ENTITY_TABS.find((t) => t.typeKey === typeKey);
+// Session logs (task W5) live in the Story tab, which has no tab of its own for them.
+export const SESSION_TAB: EntityTabDef = { key: 'story', label: 'Sessions', typeKey: 'session', noun: 'session log', plural: 'session logs' };
+
+export const tabOfType = (typeKey: string) => [...ENTITY_TABS, SESSION_TAB].find((t) => t.typeKey === typeKey);

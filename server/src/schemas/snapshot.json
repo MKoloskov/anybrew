@@ -384,6 +384,19 @@
    },
    "retired": []
   },
+  "session": {
+   "outside": false,
+   "modules": [],
+   "nodes": {
+    "date": {"k":"field","p":"log","t":"text"},
+    "dm": {"k":"group","p":null,"a":"dm"},
+    "dm_notes": {"k":"field","p":"dm","t":"longtext"},
+    "log": {"k":"group","p":null},
+    "number": {"k":"field","p":"log","t":"number"},
+    "summary": {"k":"field","p":"log","t":"richtext"}
+   },
+   "retired": []
+  },
   "spell": {
    "outside": false,
    "modules": [],
