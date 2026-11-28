@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Link } from 'wouter';
 import { useBilingual } from '../lang';
 import { trpc, type Out, type SchemaNode, type System } from '../trpc';
 import { AddLink } from './LinksPanel';
 import { RichTextEditor, RichTextView } from './RichText';
+import { PanelLink, SidePanel } from './SidePanel';
 import { entityMark, VisChip } from './Visibility';
 
 type LinkRow = Out['entity']['links'][number];
@@ -98,7 +98,9 @@ export function Inventory({ system, entityId, systemId, canChange, editing }: Pr
   const groups = ['', ...containers]
     .map((c) => ({ container: c, rows: mine.filter((l) => (ownsOf(l).container ?? '') === c).sort((a, b) => a.other.name.localeCompare(b.other.name)) }))
     .filter((g) => g.rows.length);
-  if (!mine.length && !canChange) return null;
+  // An item opens in the side panel beside the sheet; the copy's own name and values head it.
+  const panel = <SidePanel system={system} top={(id) => <CopyHead row={mine.find((l) => l.other.id === id)} fields={fieldsOf.get(id) ?? []} />} />;
+  if (!mine.length && !canChange) return panel;
   const ctx: CellContext = { canChange, editing, change };
 
   return (
@@ -150,6 +152,7 @@ export function Inventory({ system, entityId, systemId, canChange, editing }: Pr
           onAdded={refresh}
         />
       )}
+      {panel}
     </section>
   );
 }
@@ -187,9 +190,9 @@ function ItemRow({ row: l, system, systemId, ctx, fields, containers, onRemove }
     >
       <div className={GRID}>
         <div className="min-w-0">
-          <Link href={`/s/${systemId}/items/${l.other.id}`} className="text-accent underline [overflow-wrap:anywhere]">
+          <PanelLink id={l.other.id} href={`/s/${systemId}/items/${l.other.id}`} className="text-accent underline [overflow-wrap:anywhere]">
             {name}
-          </Link>
+          </PanelLink>
           {changed && (
             <span className="chip ml-1.5" data-own-copy title={own.name ? `Library item: ${l.other.name}` : 'Changed for this copy'}>
               this copy
@@ -247,6 +250,34 @@ function ItemRow({ row: l, system, systemId, ctx, fields, containers, onRemove }
       )}
       {editable && ownOpen && <OwnCopy row={l} onSave={(overrides) => ctx.change(l, { overrides })} onClose={() => setOwnOpen(false)} />}
     </li>
+  );
+}
+
+/** At the top of the side panel: what this copy has of its own, above the library item. */
+function CopyHead({ row: l, fields }: { row: LinkRow | undefined; fields: ItemField[] }) {
+  const bilingual = useBilingual();
+  const own = l ? (ownsOf(l).overrides ?? {}) : {};
+  const ownValues = Object.entries(own.values ?? {});
+  if (!l || (!own.name && !own.nameRu && !ownValues.length)) return null;
+  return (
+    <section className="card m-4 mb-0 border-t-2 border-t-accent p-3 text-sm" data-panel-copy>
+      <p className="label">This copy</p>
+      {(own.name || own.nameRu) && (
+        <h2 className="display text-xl" data-panel-copy-name>
+          {bilingual(own.name ?? l.other.name, own.nameRu ?? (own.name ? null : l.other.nameRu))}
+        </h2>
+      )}
+      {ownValues.map(([id, value]) => {
+        const field = fields.find((f) => f.id === id);
+        return (
+          <div key={id} data-panel-copy-value={id}>
+            <span className="font-medium">{field?.label ?? id}</span>
+            {field?.type === 'richtext' ? <RichTextView html={String(value)} /> : `: ${shown(field, value)}`}
+          </div>
+        );
+      })}
+      <p className="muted mt-1">Below: the library item “{l.other.name}”.</p>
+    </section>
   );
 }
 
