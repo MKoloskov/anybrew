@@ -119,11 +119,11 @@ test('wiki: the DM makes a page and a child page, finds them, sees the trail and
   const trail = dm.locator('[data-wiki-trail]');
   await expect(trail.getByRole('link', { name: REALM, exact: true })).toBeVisible();
 
-  // ---- Elara on a phone: the opened pages are there, the DM-only one is not; ten icons on one line ----
+  // ---- Elara on a phone: the opened pages are there, the DM-only one is not; eleven icons on one line ----
   const elaraContext = await browser.newContext({ viewport: { width: 390, height: 800 } }); // phone width
   const elara = await elaraContext.newPage();
   await login(elara, 'elara', 'elara-password');
-  await expect(elara.locator('header.bar nav a')).toHaveCount(10);
+  await expect(elara.locator('header.bar nav a')).toHaveCount(11);
   const tops = await elara.locator('header.bar nav a').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(1);
   await elara.locator('header.bar nav').getByRole('link', { name: 'Wiki', exact: true }).click();

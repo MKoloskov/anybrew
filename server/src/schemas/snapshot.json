@@ -373,6 +373,21 @@
    },
    "retired": []
   },
+  "storybeat": {
+   "outside": false,
+   "modules": [],
+   "nodes": {
+    "beat": {"k":"group","p":null},
+    "dm": {"k":"group","p":null,"a":"dm"},
+    "dm_notes": {"k":"field","p":"dm","t":"longtext"},
+    "order": {"k":"field","p":"beat","t":"number"},
+    "session": {"k":"field","p":"beat","t":"number"},
+    "status": {"k":"field","p":"beat","t":"select","o":["planned","in_play","done","dropped"]},
+    "summary": {"k":"field","p":"beat","t":"text"},
+    "text": {"k":"field","p":"beat","t":"richtext"}
+   },
+   "retired": []
+  },
   "wiki": {
    "outside": false,
    "modules": [],

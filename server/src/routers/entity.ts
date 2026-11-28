@@ -19,6 +19,7 @@ import { allFields, findField, hasNode, type EntitySchema, type SchemaField, typ
 import { parseTalents, type TalentPicks } from '../talents';
 import { authedProcedure, requireDm, router, viewerFor } from '../trpc';
 import { canEditEntity, canSeeEntity, DM_ONLY, EVERYONE, filterSchema, filterValues, isOutsider, type Viewer } from '../visibility';
+import { beatInfo, checkInvolves, INVOLVES, newBeatValues, STORYBEAT } from '../storybeats';
 import { checkParent, childLinksOf, PARENT, parentsFor, WIKI, wikiInfo } from '../wiki';
 
 type EntityRow = typeof entities.$inferSelect;
@@ -409,6 +410,8 @@ export const entityRouter = router({
           wiki: row.typeKey === WIKI ? wikiInfo(seen) : null,
           // The spell lists a spell is in, only those the viewer may see.
           listIds: row.typeKey === 'spell' ? listsOf(row.id) : [],
+          // The status, session and place of a story beat.
+          beat: row.typeKey === STORYBEAT ? beatInfo(seen) : null,
         }));
     }),
 
@@ -450,7 +453,8 @@ export const entityRouter = router({
         fieldVisibility: {},
         modules: [],
         customSchema: [],
-        values: {},
+        // A story beat starts planned, at the end of the story.
+        values: input.typeKey === STORYBEAT ? newBeatValues(ctx.db, input.systemId) : {},
         createdAt: now,
         updatedAt: now,
       };
@@ -991,6 +995,11 @@ export const entityRouter = router({
         requireDm(from.viewer);
         checkParent(ctx.db, from.row, to.row);
       }
+      // So is the cast of a story beat.
+      if (input.kind === INVOLVES) {
+        requireDm(from.viewer);
+        checkInvolves(ctx.db, from.row, to.row);
+      }
       checkListLink(ctx.db, input.kind, from.row, to.row);
       const data = nextLinkData(input.kind, {}, input.data, to.row, to.viewer);
       const id = nanoid();
@@ -1008,7 +1017,7 @@ export const entityRouter = router({
     if (!link) throw new TRPCError({ code: 'NOT_FOUND' });
     const from = loadVisible(ctx.db, ctx.user.id, link.fromId);
     if (!canEditEntity(from.viewer, from.row)) throw new TRPCError({ code: 'FORBIDDEN' });
-    if (link.kind === PARENT) requireDm(from.viewer);
+    if (link.kind === PARENT || link.kind === INVOLVES) requireDm(from.viewer);
     const item = loadEntityOrNull(ctx.db, link.toId);
     ctx.db.transaction((tx) => {
       // A one-off item has no life outside the inventory: removing it deletes the item. The link stays, so

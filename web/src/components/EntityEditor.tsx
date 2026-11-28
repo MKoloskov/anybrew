@@ -11,6 +11,7 @@ import { Inventory, linkChangeText } from './Inventory';
 import { LinksPanel } from './LinksPanel';
 import { OneOffNote } from './OneOff';
 import { SpellInLists, SpellsOfList } from './SpellLists';
+import { StoryBeatsOf } from './StoryBeats';
 import { Gallery } from './Gallery';
 import { PageMenu, type SheetPage } from './SheetPages';
 import { D20Divider, FramedPortrait, HomeSummary } from './SheetViews';
@@ -417,6 +418,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
     if (node.type === 'talentpicks') return null;
     // PC / NPC / Aux is chosen at the top of the sheet, next to the campaigns.
     if (e.typeKey === 'character' && node.id === 'kind') return null;
+    // The place of a story beat is set by moving it in the Story tab.
+    if (e.typeKey === 'storybeat' && node.id === 'order') return null;
     // The main picture of a gallery is shown and chosen inside the gallery, unless a page shows it on its own.
     if (galleryMains.has(node.id) && !shownHere) return null;
     return (
@@ -704,6 +707,7 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
             </section>
           )}
           {sheet.current.groups.map((g) => renderNode(g, 0))}
+          {sheet.current.key === 'home' && <StoryBeatsOf system={system} entityId={e.id} />}
           {sheet.current.part === 'items' ? (
             <Inventory system={system} entityId={e.id} systemId={e.systemId} canChange={e.canEdit} editing={editing} />
           ) : sheet.current.part && (
@@ -763,6 +767,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
       {(e.schema.groups as Node[]).map((g) => renderNode(g, 0))}
 
       {below?.(editing)}
+
+      {e.typeKey !== 'storybeat' && <StoryBeatsOf system={system} entityId={e.id} />}
 
       {e.typeKey === 'item' && e.values.oneoff === true && <OneOffNote id={e.id} isDm={isDm} onChanged={refresh} />}
 

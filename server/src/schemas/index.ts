@@ -4,6 +4,7 @@ import { glossary } from './glossary';
 import { feature, item, spell } from './library';
 import { rule, ruleModules } from './rule';
 import { spelllist } from './spelllist';
+import { storybeat } from './storybeat';
 import type { EntitySchema, SchemaGroup, SheetModule } from './types';
 import { wiki } from './wiki';
 
@@ -46,6 +47,7 @@ const registry = new Map<string, EntitySchema>([
   [item.key, item],
   [glossary.key, glossary],
   [wiki.key, wiki],
+  [storybeat.key, storybeat],
   [note.key, note],
 ]);
 const modules = new Map<string, SheetModule>([...characterModules, ...ruleModules].map((m) => [m.key, m]));
