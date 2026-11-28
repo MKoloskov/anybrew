@@ -109,6 +109,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
     void utils.entity.links.invalidate();
     // A class, a level or a class feature may have changed what the classes give.
     void utils.entity.classInfo.invalidate();
+    // The mapping of a class table, and what it proposes, may have just been saved or the table edited.
+    void utils.entity.classFillOptions.invalidate();
     // A glossary term may have just been edited; labels everywhere read from the glossary.
     void utils.entity.glossary.invalidate();
   };
