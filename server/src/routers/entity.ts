@@ -7,7 +7,8 @@ import type { DB } from '../db';
 import { campaigns, changes, entities, files, links, members, systems, translations, users, type ChangeTarget } from '../db/schema';
 import { evaluate, type Tables } from '../formula';
 import { linkDataFor, nextLinkData } from '../inventory';
-import { searchInfo } from '../list-info';
+import { searchInfo, spellInfo } from '../list-info';
+import { cleanMultiselect, fitsMultiselect } from '../multiselect';
 import { cleanHtml, htmlToText } from '../richtext';
 import { effectiveSchema, getSchema, listModules, listSchemas } from '../schemas';
 import { CARD_FIELDS, type CardFieldKey } from '../schemas/character';
@@ -159,6 +160,8 @@ export function checkValue(field: SchemaField, value: unknown): unknown {
         return typeof value === 'string' && value.length <= 200_000;
       case 'select':
         return typeof value === 'string' && (field.options ?? []).some((o) => o.value === value);
+      case 'multiselect':
+        return fitsMultiselect(field, value);
       case 'pips':
         return isCount(value, field.max ?? 0);
       case 'pool': {
@@ -207,6 +210,7 @@ export function checkValue(field: SchemaField, value: unknown): unknown {
     return htmlToText(html) === '' ? null : html;
   }
   if (field.type === 'classes') return (value as unknown[]).length ? value : null;
+  if (field.type === 'multiselect') return cleanMultiselect(field, value as string[]);
   return value;
 }
 
@@ -370,7 +374,7 @@ export const entityRouter = router({
           // Who can see the entity, for the DM-only style of list rows. Audiences name other players, so only the DM receives them.
           visibility: viewer.role === 'dm' ? row.visibility : undefined,
           // What lists sort, group, filter and search by. Only values of fields this viewer may see.
-          info: { ...linkInfo(seen), ...searchInfo(seen) },
+          info: { ...linkInfo(seen), ...searchInfo(seen), ...spellInfo(seen) },
           // What the card of a character shows, again only from fields this viewer may see.
           card: row.typeKey === 'character' ? card(seen) : null,
           // The characters that have this feature, spell or item, as far as the viewer may see them.

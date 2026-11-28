@@ -1,9 +1,10 @@
+import { spellPropertyGroups } from './spell-properties';
 import type { EntitySchema, SchemaField } from './types';
 
 // The shared libraries that characters link to: features (class features, feats, origins,
 // attacks), spells and items. These are the first, small versions of the types: they hold what the
-// Chronica library held. The item type grows in phase 2 (inventory) and the spell type in phase 3
-// (the owner's 25 spell properties).
+// Chronica library held. The item type grows in phase 2 (inventory); the spell type has the owner's
+// 25 spell properties (S1).
 
 const f = (id: string, label: string, type: SchemaField['type'], ru?: string): SchemaField => ({ kind: 'field', id, label, type, ru });
 
@@ -49,9 +50,8 @@ export const spell: EntitySchema = {
       id: 'spell',
       label: 'Spell',
       children: [
-        // 0 is a cantrip.
-        f('circle', 'Circle', 'number', 'Круг'),
-        f('action', 'Casting', 'text', 'Сотворение'),
+        // The owner's spell properties, in groups (spell-properties.ts). 0 is a cantrip.
+        ...spellPropertyGroups(f('circle', 'Circle', 'number', 'Круг'), f('action', 'Casting (as imported)', 'text', 'Сотворение (как в импорте)')),
         f('tags', 'Tags', 'list', 'Теги'),
         f('summary', 'Summary', 'longtext', 'Кратко'),
         f('description', 'Description', 'richtext', 'Описание'),
