@@ -256,10 +256,24 @@ Decided by the flow:
 - Adding or removing an item cannot be undone from History, only a change of its data.
 - The container is a typed name on each item; renaming a container means retyping it on its items.
 
+### C2 — the Class text follows the class list (merged 2026-11-28)
+
+As the DM, on a character:
+- [ ] Choose a class and a level in the class list (Basic Info). The Class text beside it becomes "Wizard 5" (the class and its level) and can no longer be typed; a hint says "Comes from the class list".
+- [ ] Add a second class, or a subclass: the text follows ("Wizard 5 (Evoker) / Fighter 2").
+- [ ] The character's card in the character list shows the same text when Class is a card field.
+- [ ] Remove every class from the list: the last text stays and can be typed again.
+- [ ] An imported character without a class list keeps its typed Class as it was.
+
+Decided by the coordinator and the flow:
+- The text field is kept and filled, not removed: the imported characters have only the text.
+- A class the viewer may not see is left out of the text.
+
 ### In the wave so far, nothing to check by hand
 
 - F22 (rules for parallel flows), F19 (test folders) and F15 (migration numbering check) change no screen.
 - F20 (importing a copy only for someone who runs a System) has no screen for a player; two server tests cover it.
+- F23 (two older tests use the test folder helper) changes no screen.
 - F9 (the old "Category" values of features deleted) changes no screen: the value was shown nowhere. When the wave is opened, the copy of the data moves to schema version 1 at the start, after a safety copy in `backups`. Decided by the flow: the schema check accepts a `remove` of an id that is already retired; the versioning tests start from an empty list of changes instead of being renumbered; the change is dated 2026-11-27 (the cloud's date).
 
 ## Checked

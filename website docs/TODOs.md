@@ -37,7 +37,7 @@ Planned 2026-11-28 (owner: many tasks at once, checked together; `CLAUDE.md` Rul
 
 **Round A — done 2026-11-28:** eight flows side by side (F9, I1, S11, C3, S8, S9, W1, V7), all merged into `wave-2`. Their rows are in "Done", their checks in `Test-plan.md`.
 
-**Round B — after round A is merged:**
+**Round B — started 2026-11-28, eleven flows; merged so far: F23, C2. The rows below are running or wait for their merge. Their prompts are in `website docs/flows/round-b`.** W5 moved to round C: it lists the story beats a session touched, which W4 builds in this round.
 
 | Task | What | Model | Builds on |
 |---|---|---|---|
@@ -47,12 +47,9 @@ Planned 2026-11-28 (owner: many tasks at once, checked together; `CLAUDE.md` Rul
 | S1 | Spell schema, 25 properties; Component and Quality | Opus 5.5 | S11; the coordinator puts the text of the three Obsidian `_Schema` notes into the prompt |
 | S3 | Spell lists as entities | Sonnet 5.5 | S11 |
 | C1 | Class table values feed sheet fields | Opus 5.5 | — |
-| C2 | Remove the free-text Class field | Sonnet 5.5 | F9 (the same kind of schema change) |
 | W2 | `@mentions` and "Mentioned in" | Fable 5.2 | W1 |
 | W4 | Story beats | Opus 5.5 | W1 |
-| W5 | Campaign summary page and session logs | Sonnet 5.5 | W1 |
 | W7 | Global search | Opus 5.5 | W1 |
-| F23 | Two older tests use the test folder helper | Haiku 5.5 | — |
 
 **Round C — after round B is merged:**
 
@@ -62,6 +59,7 @@ Planned 2026-11-28 (owner: many tasks at once, checked together; `CLAUDE.md` Rul
 | S4 + U7 | Known and memorized spells, slots, the Spells Known page, one flow | Opus 5.5 | S1, C1 |
 | W3 | Secret blocks | Fable 5.2 | W1, W2 |
 | U8 | Progression History recorded automatically | Fable 5.2 | C1 |
+| W5 | Campaign summary page and session logs (moved from round B) | Sonnet 5.5 | W1, W4 |
 | F12 | ESLint, last and alone: it touches almost every file | Sonnet 5.5 | everything |
 
 **After round C:** the coordinator runs the whole wave on the PC and reads the full CI run; the owner checks the wave by `Test-plan.md`; faults become tasks and are fixed on the wave; the wave goes to `main` on the owner's word.
@@ -108,7 +106,6 @@ Order of the F tasks (owner, 2026-11-27):
 | F2 | Scheduled nightly backup (`npm run backup`) and a copy of the result to storage off the server, an S3-type object storage: the database copies and the shared `backups\uploads` picture folder (copy only new files). Right after F1. Waits for A1. | P2 | 2 | Sonnet 5.5 |
 | F22 | Parallel flows in the cloud, collected in a wave (`CLAUDE.md` Rule 6; owner, 2026-11-27 and 2026-11-28). Working: a session on the PC starts each flow as a cloud routine (the `RemoteTrigger` tool, environment "Default"; the cloud clock runs about 4.5 minutes behind the PC, so a flow starts that much later), the flow builds on its own branch and pushes it, CI checks it, the coordinator reviews it and squash-merges it into the wave branch. First wave: `wave-2`, with F22, F19, F15 and F20 in it. Still to do: start later flows from the wave branch, not from `main` (check whether a routine can name the branch, otherwise the prompt tells the flow to switch); the owner's check of the wave and its merge into `main`; then this task is done. | P2 | 1 | Fable 5.2 |
 | F12 | ESLint for `server` and `web` (TypeScript and React rules), existing findings fixed or switched off with a reason, added to CI (F11). | P3 | 2 | Sonnet 5.5 |
-| F23 | Use the test folder helper `server/test/tmp.ts` (F19) in `restore.test.ts` and `request-pictures.test.ts` too; they build the same `server\data\test-tmp` path by themselves. | P4 | 1 | Haiku 5.5 |
 | F16 | Release workflow: a `release` branch that only moves forward to a checked commit of `main`; the workflow copies the database, runs the migrations as its own step, validates (`schema:audit`, a short smoke test), switches to the new version, and returns to the copy and the previous version on failure. After F1. | P3 | 4 | Fable 5.2 |
 | F10 | Schema migrations for removing or renaming a whole entity type. The schema check refuses such a change until this exists; build it when a type first has to go or change its key. | P4 | 3 | Fable 5.2 |
 | F6 | Security review of the visibility filter before the first real players join the live server: every endpoint, search, links, images, imports, the ZIP export and import routes (`/api/export`, `/api/import`). After F1, before players are invited. | P3 | 4 | Fable 5.2 |
@@ -119,7 +116,6 @@ Order of the F tasks (owner, 2026-11-27):
 | ID | Task | Priority | Complexity | Model |
 |---|---|---|---|---|
 | C1 | Feed class table values into sheet fields (spell slots and other per-level numbers) instead of only showing the table line. | P2 | 3 | Opus 5.5 (medium) |
-| C2 | Remove the free-text Class field on Identity, or fill it from the class list. | P3 | 2 | Sonnet 5.5 |
 | C4 | Rename the items of A2 in the app after approval. | P3 | 1 | Haiku 5.5 |
 | C5 | Convert further class handbooks from PDF to class files and import them (one PDF per session). | P3 | 2 | Opus 5.5 (medium) |
 
@@ -220,6 +216,8 @@ Not tasks until the owner asks:
 
 | ID | Task | Finished |
 |---|---|---|
+| C2 | The free-text Class of a character follows its class list. Decided by the coordinator: the text is kept, not removed, because the 14 imported characters have only the text and no class list. While the class list is not empty the server writes the Class text from it whenever the list changes ("Wizard 5", "Wizard 5 / Fighter 2", a chosen subclass in brackets; `server/src/classText.ts`, `applyClassText` in `entity.ts`), as a logged change, and the field is read-only with the hint "Comes from the class list"; a typed text is refused then. With an empty class list the text stays as typed and editable; clearing the list keeps the last text. Cards and Home read the text as before. No schema change. 3 server tests in `server/test/class-text.test.ts`, browser test `e2e/w2-c2-class-text.spec.ts`. The owner's check is C2 in `Test-plan.md`. Built by a cloud flow (Sonnet 5.5). In `wave-2`. | 2026-11-28 |
+| F23 | `restore.test.ts` and `request-pictures.test.ts` make their folders through the helper `testDir` of `server/test/tmp.ts`, like the other server tests. Nothing else changed. Built by a cloud flow (Haiku 5.5). In `wave-2`. | 2026-11-28 |
 | I1 | Inventory on the character sheet (`PLAN.md` 4.2). The Inventory page shows the character's items in `web/src/components/Inventory.tsx`: rows grouped under their container (items in no container first), each with name, quantity, Equipped and Attuned, notes and the DM-only chip. Quantity, Equipped and Attuned are counters: whoever may edit the character changes them in Read mode too. In Edit: the container (typed, with the character's containers offered), notes, "This copy…" and removing. "This copy…" gives one copy its own name, Russian name and own values of the item's fields; the sheet shows them marked "this copy", and the library item is not changed. On the server a new procedure `entity.updateLink` changes the data of a link with the rights of link and unlink; for `owns` links the shape is checked (`server/src/inventory.ts`: quantity 0 to 9999, the two marks, container up to 80 characters, `note`, overrides checked against the item's fields), other link kinds stay free. Each change is one entry in the change log of the character, shown in History in words with the item's name, and the DM can undo it. An override of an item field the viewer may not see is not sent to them and survives their edits. The data travels in the export and both kinds of import unchanged. No database change. 7 server tests in `server/test/inventory.test.ts`, browser test `e2e/w2-i1-inventory.spec.ts` (DM, the owner on a phone, another player). At the merge its change to `entity.link` was joined with W1's. The owner's check is I1 in `Test-plan.md`. Built by a cloud flow (Opus 5.5). In `wave-2`. | 2026-11-28 |
 | W1 | Wiki pages (`PLAN.md` 4.4). A new entity type `wiki` (`server/src/schemas/wiki.ts`): Summary, Categories, Text (formatted) and a DM-only group "DM notes"; only the DM creates pages, and a new page is DM-only until the DM opens it. A page has at most one parent page, stored as a link of kind `parent` (`server/src/wiki.ts`): the server refuses a second parent, a parent that is not a wiki page of the same System, the page itself and a loop; only the DM sets or clears a parent; deleting a page puts its child pages at the top level. A child whose parent the viewer may not see is at the top level for them, and nothing of the parent is sent; the list rows carry the parent id only when the viewer may see the parent. A "Wiki" tab before Notes (`web/src/components/WikiTree.tsx`, icon Library): the pages as a tree whose branches open and close (remembered per browser), a search over name, Russian name, summary and categories, a category filter, the campaign filter, "New wiki page", the DM-only tint and chip; the page on the right in Read mode with the trail of parent pages above its name and its child pages under the text; in Edit the choice of parent (pages of its own branch are not offered) and "+ Child page". `EntityEditor` got two small openings for it (`above`, `below`). Translation, visibility, history, export and both kinds of import work as for every entry. 9 server tests in `server/test/wiki.test.ts`, browser test `e2e/w2-w1-wiki.spec.ts` (DM, a player on a phone); `e2e/v3-look.spec.ts` knows the tenth tab. The owner's check is W1 in `Test-plan.md`. Built by a cloud flow (Opus 5.5). In `wave-2`. | 2026-11-28 |
 | S11 | One shared library browser, and the Spells section like Features (`PLAN.md` section 12). `FeatureBrowser` became `LibraryBrowser` in `web/src/components/Lists.tsx`, set up per section by data in `web/src/components/libraries.tsx`: the columns after Name, the filters, what the search reads, one or more ways to file folders, and what a folder row shows. Features keep exactly what they had. Spells get the table (Name, Circle with 0 as "Cantrip", Casting, Characters), the filters Circle, Casting and Character, a search over name, Russian name, tags and summary, folders by circle ("Cantrips", "1st circle"…, "No circle" last), their own remembered view (`spells-view`), the wide left column and the DM-only tint and chip. A section with several folder groupings offers a "Folders by" choice, ready for School in S1. List rows carry tags and summary in `info` (`server/src/list-info.ts`), only from values the viewer may see. One server test in `server/test/spell-list.test.ts`, browser test `e2e/w2-s11-spells.spec.ts` (DM, a player on a phone). Items and Rules stay plain lists. The owner's check is S11 in `Test-plan.md`. Built by a cloud flow (Opus 5.5). In `wave-2`. | 2026-11-28 |
