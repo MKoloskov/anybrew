@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Test plan
 
-Last updated: 2026-11-28 (wave 2: the checks of rounds A and B are added as their tasks are merged).
+Last updated: 2026-11-28 (wave 2: the checks of all three rounds are in; the wave waits for the owner's check).
 The owner's checks of what is built: what to do in the app, and what should happen. Automated tests already cover each of these; this list is for the owner's own eyes and hands.
 
 ## How to use it
@@ -565,6 +565,8 @@ Decided by the coordinator and the flow:
 - F22 (rules for parallel flows), F19 (test folders) and F15 (migration numbering check) change no screen.
 - F20 (importing a copy only for someone who runs a System) has no screen for a player; two server tests cover it.
 - F23 (two older tests use the test folder helper) changes no screen.
+- F12 (ESLint) changes no screen: `npm run lint` and a new CI step.
+- F24 (a table field no longer loses cells typed quickly) has no check of its own: typing a few cells of a rules table quickly, one after another, and finding them all after a reload is enough.
 - F9 (the old "Category" values of features deleted) changes no screen: the value was shown nowhere. When the wave is opened, the copy of the data moves to schema version 1 at the start, after a safety copy in `backups`. Decided by the flow: the schema check accepts a `remove` of an id that is already retired; the versioning tests start from an empty list of changes instead of being renumbered; the change is dated 2026-11-27 (the cloud's date).
 
 ## Checked
