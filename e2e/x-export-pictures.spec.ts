@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
-import path from 'node:path';
 
 // Export and import with pictures (task F3).
 // Runs last ("x-" sorts after the other files) in the same database, because it adds an imported System

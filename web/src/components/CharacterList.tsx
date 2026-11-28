@@ -73,7 +73,7 @@ export function CharacterList({ system }: { system: System }) {
     },
   });
 
-  const rows = list.data ?? [];
+  const rows = useMemo(() => list.data ?? [], [list.data]);
   // Tags are offered as chips only when some character the viewer may see has them.
   const tagsInUse = useMemo(
     () => [...new Set(rows.flatMap((e) => e.card?.tags ?? []))].sort((a, b) => a.localeCompare(b)),

@@ -1,7 +1,6 @@
 import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import fs from 'node:fs';
-import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { CLASS_MODULE } from '../src/classes';
