@@ -1,7 +1,7 @@
 # Creates the server of the hosted app at Hetzner Cloud and points anybrew.quest at it (task F1).
 # Run once, from the repository:  powershell -File scripts\create-server.ps1
 #
-# It creates: two SSH key pairs in the secrets folder (one for this PC, one for GitHub Actions),
+# It creates: an SSH key pair in the secrets folder (the only key to the server),
 # a firewall (SSH, HTTP, HTTPS, ping), one server set up by deploy\cloud-init.yml, and the DNS
 # records of the domain. It refuses to run when a server of that name exists, and it deletes nothing.
 # The server costs money from the moment it exists; it is removed in the Hetzner console.
@@ -25,7 +25,7 @@ function Invoke-Hetzner([string]$Method, [string]$Path, $Body) {
 
 if ((Invoke-Hetzner Get "servers?name=$Name").servers.Count -gt 0) { throw "A server named '$Name' already exists. Nothing was changed." }
 
-# 1. The keys. The private halves stay in the secrets folder; only this PC and GitHub hold one each.
+# 1. The key. Its private half stays in the secrets folder on this PC.
 function New-KeyPair([string]$File, [string]$Comment) {
   if (-not (Test-Path $File)) {
     & ssh-keygen -q -t ed25519 -N '""' -C $Comment -f $File
@@ -36,7 +36,6 @@ function New-KeyPair([string]$File, [string]$Comment) {
   (Get-Content "$File.pub" -Raw).Trim()
 }
 $pcKey = New-KeyPair (Join-Path $Secrets 'anybrew-pc') 'anybrew-pc'
-$githubKey = New-KeyPair (Join-Path $Secrets 'anybrew-github') 'anybrew-github-actions'
 
 $sshKey = (Invoke-Hetzner Get 'ssh_keys?name=anybrew-pc').ssh_keys | Select-Object -First 1
 if (-not $sshKey) { $sshKey = (Invoke-Hetzner Post 'ssh_keys' @{ name = 'anybrew-pc'; public_key = $pcKey }).ssh_key }
@@ -57,7 +56,7 @@ if (-not $firewall) {
 
 # 3. The server. cloud-init needs Unix line ends.
 $cloudInit = (Get-Content (Join-Path $PSScriptRoot '..\deploy\cloud-init.yml') -Raw) -replace "`r`n", "`n"
-$cloudInit = $cloudInit.Replace('__PC_KEY__', $pcKey).Replace('__GITHUB_KEY__', $githubKey)
+$cloudInit = $cloudInit.Replace('__PC_KEY__', $pcKey)
 $created = Invoke-Hetzner Post 'servers' @{
   name        = $Name
   server_type = $Type
@@ -78,6 +77,20 @@ do {
 $ipv4 = $server.public_net.ipv4.ip
 $ipv6 = ($server.public_net.ipv6.ip -replace '/64$', '') + '1'
 Set-Content -Path (Join-Path $Secrets 'anybrew-server.txt') -Value $ipv4 -Encoding ascii
+# The SSH settings the other scripts use. A settings file, because the paths hold a space, which
+# ssh does not take in an option on the command line.
+$sshConfig = Join-Path $Secrets 'anybrew-ssh-config'
+[System.IO.File]::WriteAllText($sshConfig, @"
+# SSH settings for the AnyBrew server (written by scripts\create-server.ps1). Use: ssh -F <this file> anybrew
+Host anybrew
+  HostName $ipv4
+  User deploy
+  IdentityFile "$(Join-Path $Secrets 'anybrew-pc')"
+  IdentitiesOnly yes
+  UserKnownHostsFile "$(Join-Path $Secrets 'anybrew-known_hosts')"
+  StrictHostKeyChecking accept-new
+  BatchMode yes
+"@, (New-Object System.Text.UTF8Encoding $false))
 Write-Host "Server is running: $ipv4  $ipv6"
 
 # 4. The domain and www point at the server.
@@ -90,4 +103,4 @@ foreach ($record in @(
 
 Write-Host ''
 Write-Host 'The first boot installs Docker and takes a few minutes. It is done when this prints "ready":'
-Write-Host "  ssh -i `"$Secrets\anybrew-pc`" -o UserKnownHostsFile=`"$Secrets\anybrew-known_hosts`" deploy@$ipv4 `"test -f /srv/anybrew/.server-ready && echo ready`""
+Write-Host "  ssh -F `"$sshConfig`" anybrew `"test -f /srv/anybrew/.server-ready && echo ready`""

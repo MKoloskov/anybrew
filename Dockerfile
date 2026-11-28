@@ -1,5 +1,5 @@
 # The image of the hosted app (task F1): the built web app and the server that serves it.
-# Built by .github/workflows/deploy.yml. The data is not in the image: it is the folder /data,
+# Built on the server by scripts/deploy.ps1. The data is not in the image: it is the folder /data,
 # which deploy/compose.yml binds to /srv/anybrew/data on the server.
 
 # The database library (better-sqlite3) is compiled at install, which needs Python and a C++ compiler.

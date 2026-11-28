@@ -21,8 +21,9 @@ if (-not $Yes) { throw 'This replaces all data on the server with the data of th
 
 $repo = Resolve-Path (Join-Path $PSScriptRoot '..')
 $data = Join-Path $repo 'server\data'
-$server = 'deploy@' + (Get-Content (Join-Path $Secrets 'anybrew-server.txt') -Raw).Trim()
-$ssh = @('-i', (Join-Path $Secrets 'anybrew-pc'), '-o', "UserKnownHostsFile=$(Join-Path $Secrets 'anybrew-known_hosts')", '-o', 'StrictHostKeyChecking=accept-new')
+# The address, the user, the key and the known host key of the server are in this file (create-server.ps1).
+$server = 'anybrew'
+$ssh = @('-F', (Join-Path $Secrets 'anybrew-ssh-config'))
 function Invoke-Native([string]$Exe, [string[]]$Arguments) {
   & $Exe @Arguments
   if ($LASTEXITCODE -ne 0) { throw "$Exe failed ($LASTEXITCODE)" }
@@ -62,11 +63,12 @@ sudo chown -R 1000:1000 data
 rm incoming/data.tar.gz
 if [ "$running" = yes ]; then docker compose start app; fi
 echo "Data in place: $(sudo find data -type f | wc -l) files, database $(sudo stat -c %s data/anybrew.db) bytes. App was running: $running"
-# end (PowerShell adds a Windows line end after the last line; it lands in this comment)
 '@ -replace "`r`n", "`n"
-# Without this, Windows PowerShell puts a byte order mark before the first line and `set -e` is lost.
-$OutputEncoding = New-Object System.Text.UTF8Encoding $false
-$swap | & ssh.exe @ssh $server 'bash -s'
+# The script goes to the server from a file, through cmd: a PowerShell pipe would put a byte order
+# mark before its first line, and `set -e` would be lost.
+$scriptFile = Join-Path $stage 'swap.sh'
+[System.IO.File]::WriteAllText($scriptFile, $swap, (New-Object System.Text.UTF8Encoding $false))
+cmd /c "ssh -F `"$(Join-Path $Secrets 'anybrew-ssh-config')`" $server bash -s < `"$scriptFile`""
 if ($LASTEXITCODE -ne 0) { throw "The swap on the server failed ($LASTEXITCODE). The old data is in /srv/anybrew/data or /srv/anybrew/data-previous." }
 
 Remove-Item $stage -Recurse -Force

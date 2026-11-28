@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Test plan
 
-Last updated: 2026-11-28 (wave 2 is in `main`; its checks wait for the owner).
+Last updated: 2026-11-28 (wave 2 is in `main`; its checks wait for the owner; T4, the hosted site, added).
 The owner's checks of what is built: what to do in the app, and what should happen. Automated tests already cover each of these; this list is for the owner's own eyes and hands.
 
 ## How to use it
@@ -88,6 +88,18 @@ As the DM, on the Data tab:
 
 - [ ] `X:\Campaign Manager\backups\backup-log.txt` has a line for last night (or for the last time the PC was on at night).
 - [ ] The folder holds database copies with recent dates, and an `uploads` folder with pictures.
+
+### T4 — The hosted site (F1, built 2026-11-28)
+
+At https://anybrew.quest, not on the PC's own address. On the day of the deployment the address may not open from the home network for about an hour; a phone on mobile data shows it at once.
+
+- [ ] The address opens with a padlock (HTTPS) and shows the login page, not the setup screen.
+- [ ] `www.anybrew.quest` leads to the same page.
+- [ ] Log in as DM with the name and password of the PC. The Systems, characters and pictures are the ones of the PC.
+- [ ] Reload a page deep in the app (a character sheet): it opens again, not an error page.
+- [ ] People tab: create an invite link. It starts with `https://anybrew.quest`.
+- [ ] Open the link in a private window, or on a phone: a new player account can be made and sees the System.
+- [ ] As that player: upload a picture where a player may (a portrait or a request message). It shows after a reload.
 
 ## Wave 2 (in `main` since 2026-11-28)
 

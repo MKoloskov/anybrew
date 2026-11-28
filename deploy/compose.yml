@@ -1,5 +1,5 @@
 # The hosted app (task F1). Lives on the server as /srv/anybrew/compose.yml, next to Caddyfile and .env;
-# the deploy workflow copies it there. ANYBREW_IMAGE in .env names the image of the deployed commit.
+# scripts/deploy.ps1 copies it there. ANYBREW_IMAGE in .env names the image of the deployed commit.
 name: anybrew
 
 services:

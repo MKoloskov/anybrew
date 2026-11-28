@@ -14,6 +14,23 @@ Campaigns are made on the People tab. A campaign is a group of players and a tag
 To try it as a player on the same PC, create an invite link on the People tab and open it in a
 private (incognito) window, so the two logins do not share a session.
 
+## The hosted site
+
+The app also runs at https://anybrew.quest, on one server at Hetzner Cloud (project "AnyBrew"): the app and Caddy, which provides HTTPS, as two Docker containers. It is a tech demo for now: the data on this PC is the master, and the site holds a copy of it.
+
+Everything is done from this PC. The key to the server and its SSH settings are in `X:\Campaign Manager\misc` and nowhere else.
+
+| Command | What it does |
+|---|---|
+| `powershell -File scripts\deploy.ps1` | Puts the last commit of the current branch on the site: sends the source, builds the image on the server, restarts the app. The data on the server stays. |
+| `powershell -File scripts\push-data.ps1 -Yes` | Makes the site's data an exact copy of this PC's: the database and the folders `uploads` and `login-pictures`. Everything on the site is replaced, also accounts and what was entered there, so it needs the owner's word each time. The replaced data is kept once on the server, in `/srv/anybrew/data-previous`. |
+| `ssh -F "X:\Campaign Manager\misc\anybrew-ssh-config" anybrew` | A shell on the server. The app is in `/srv/anybrew`: `compose.yml`, `Caddyfile`, `.env` (the image in use), `data`. |
+| `powershell -File scripts\create-server.ps1` | Made the server, its firewall, the key and the DNS records. Needed again only for a new server. |
+
+- **Order when both change:** deploy the code first, then push the data. A version of the app refuses data from a newer version.
+- **To go back one version:** on the server, copy `/srv/anybrew/.env.previous` over `.env` and run `docker compose up -d`.
+- **Not there yet:** a backup of the site's data off the server (F2), and deployment from GitHub (F25).
+
 ## Where the data is
 
 Everything is in one file: `server\data\anybrew.db`. Deleting it resets the app to first-run setup.
@@ -58,3 +75,5 @@ When a schema change carries data along, the server copies the database to `serv
 - `server\` — the API, database and visibility filter. `src\visibility.ts` is the one place that decides what a viewer may see.
 - `web\` — the browser app.
 - `e2e\` — browser tests.
+- `Dockerfile`, `deploy\` — the image of the hosted app, its compose file, the Caddy settings and the first-boot setup of the server.
+- `scripts\` — the nightly backup task, and the commands of the hosted site.
