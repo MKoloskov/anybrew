@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — TODOs
 
-Last updated: 2026-11-28 (wave 2: round A done; rounds A and B done; S12, V11, W8 and L5 added; F24 found and fixed; C6 to C10 and M4 planned).
+Last updated: 2026-11-28 (wave 2: round A done; rounds A and B done; S12, V11, W8 and L5 added; F24 found and fixed; C6 to C10 and M4 planned; F1 under way on `f1-deploy`: the site gets an exact copy of the PC's data, and F6 no longer waits before invites).
 The single list of open work for this project. Every new task goes here, not into other files.
 One exception (owner, 2026-11-27): the owner's checks of what is built are in `Test-plan.md`, with their steps. A new owner check goes there, not here; a fault found by a check becomes a task here.
 First filled from `PLAN.md`, the README and the Chronica import documents; the code itself was not audited, so a task marked "check" may turn out to be done.
@@ -69,24 +69,24 @@ Planned 2026-11-28 (owner: many tasks at once, checked together; `CLAUDE.md` Rul
 
 ## F. Foundation (phase 0 leftovers and upkeep)
 
-Order of work (owner, 2026-11-18): structure first, hosting after, players last. Changed by the owner on 2026-11-27: hosting moves ahead. F1 and F2 follow A1 at once; the owner's PC stays the master of the live data and the server holds a restored copy until the structure is built. F16 is needed only when the live data moves to the server. F6 still comes before players are invited.
+Order of work (owner, 2026-11-18): structure first, hosting after, players last. Changed by the owner on 2026-11-27: hosting moves ahead. F1 and F2 follow A1 at once; the owner's PC stays the master of the live data and the server holds a restored copy until the structure is built. F16 is needed only when the live data moves to the server. F6 still comes before players are invited. Changed by the owner on 2026-11-28: the first deployment is a tech demo. The server holds an exact copy of the PC's data files (database and pictures), not a Restore import; its data may be overwritten from the PC, on the owner's word each time. The owner may invite people to the demo before F6, and F2 may wait, since nothing lives only on the site. F6, F2 and F16 come before the site becomes the master of the data.
 
 Order of the F tasks (owner, 2026-11-27):
 1. Wave 1, done: F8, F13, F11, F14.
 2. F17, done 2026-11-27. U4b followed, built 2026-11-27; its pictures go into both kinds of import (copy and restore).
 3. Between feature tasks: nothing left (F12, F9, F15, F19, F20, F18 and F21 done).
 4. Hosting, after A1 (now, owner 2026-11-27): F1, then F2 right after it. F16 when the live data moves to the server.
-5. Before players are invited: F6.
+5. Before the site becomes the master of the data (owner, 2026-11-28; before that: "before players are invited"): F6.
 6. Only when needed: F10, and F7 after U4b.
 
 | ID | Task | Priority | Complexity | Model |
 |---|---|---|---|---|
-| F1 | Deploy to the VPS with Docker and Caddy (HTTPS); a DM and a player log in on the live server. The server and DNS are set up through the provider's API; the token is kept in secrets, never in the repository; deleting a server or data needs the owner's confirmation. The server gets a restored copy of the System (Restore import); the owner's PC stays the master (owner, 2026-11-27). Waits for A1. | P2 | 3 | Opus 5.5 (medium) |
+| F1 | Deploy to the VPS with Docker and Caddy (HTTPS); a DM and a player log in on the live server. The server and DNS are set up through the provider's API; the token is kept in secrets, never in the repository; deleting a server or data needs the owner's confirmation. The server gets an exact copy of the PC's data: the database and the picture folders themselves, sent with `scripts\push-data.ps1` (owner, 2026-11-28; before that: a Restore import); the owner's PC stays the master (owner, 2026-11-27). Under way on the branch `f1-deploy`: `Dockerfile`, `deploy\`, the workflow `deploy.yml`, `scripts\create-server.ps1`. | P2 | 3 | Opus 5.5 (medium) |
 | F2 | Scheduled nightly backup (`npm run backup`) and a copy of the result to storage off the server, an S3-type object storage: the database copies and the shared `backups\uploads` picture folder (copy only new files). Right after F1. Waits for A1. | P2 | 2 | Sonnet 5.5 |
 | F22 | Parallel flows in the cloud, collected in a wave (`CLAUDE.md` Rule 6; owner, 2026-11-27 and 2026-11-28). Working: a session on the PC starts each flow as a cloud routine (the `RemoteTrigger` tool, environment "Default"; the cloud clock runs about 4.5 minutes behind the PC, so a flow starts that much later), the flow builds on its own branch and pushes it, CI checks it, the coordinator reviews it and squash-merges it into the wave branch. First wave: `wave-2`, with F22, F19, F15 and F20 in it. Still to do: start later flows from the wave branch, not from `main` (check whether a routine can name the branch, otherwise the prompt tells the flow to switch); the owner's check of the wave and its merge into `main`; then this task is done. | P2 | 1 | Fable 5.2 |
 | F16 | Release workflow: a `release` branch that only moves forward to a checked commit of `main`; the workflow copies the database, runs the migrations as its own step, validates (`schema:audit`, a short smoke test), switches to the new version, and returns to the copy and the previous version on failure. After F1. | P3 | 4 | Fable 5.2 |
 | F10 | Schema migrations for removing or renaming a whole entity type. The schema check refuses such a change until this exists; build it when a type first has to go or change its key. | P4 | 3 | Fable 5.2 |
-| F6 | Security review of the visibility filter before the first real players join the live server: every endpoint, search, links, images, imports, the ZIP export and import routes (`/api/export`, `/api/import`). After F1, before players are invited. | P3 | 4 | Fable 5.2 |
+| F6 | Security review of the visibility filter before the first real players join the live server: every endpoint, search, links, images, imports, the ZIP export and import routes (`/api/export`, `/api/import`). After F1. No longer before the first invites: the first deployment is a tech demo on a copy of the data, and the owner invites to it at their own choice (owner, 2026-11-28). Before the site becomes the master of the data. | P3 | 4 | Fable 5.2 |
 | F7 | Delete picture files that no field holds any more (replaced or removed pictures stay in `server\data\uploads`; they are no longer served). The same for the pictures of deleted requests (`request_files`, U4b): the rows go with the request, the files stay. Pictures uploaded for a message that was never sent are already removed a day later, with their uploader's next upload; one who never uploads again leaves up to 20 behind, which this task can clear as well. Keep the ones an undo in the change log could bring back, or delete only after a set time. The backup folder `backups\uploads` is never pruned either; decide whether it follows, and the same for the copy in `X:\Campaign Manager\backups\uploads`. Until 2026-11-27 the browser tests also wrote their uploaded pictures into the live `server\data\uploads`; those files belong to no live field and can go too. | P4 | 2 | Sonnet 5.5 |
 
 ## C. Character sheet leftovers (phase 1)
