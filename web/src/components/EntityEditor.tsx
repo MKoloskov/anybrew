@@ -15,6 +15,7 @@ import { Gallery } from './Gallery';
 import { PageMenu, type SheetPage } from './SheetPages';
 import { D20Divider, FramedPortrait, HomeSummary } from './SheetViews';
 import { GlossaryText, OwnTerm } from './GlossaryText';
+import { SeveralInput, severalText } from './SeveralInput';
 import { RichTextEditor, RichTextView } from './RichText';
 import { TalentTree, talentText, type Picks, type TalentData } from './TalentTree';
 
@@ -223,7 +224,7 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
           // A matching row label marks the whole row; a matching section title does not mark everything in it.
           if (labelHit && n.layout !== 'row') found.add(n.id);
           walk(n.children, inherited || (labelHit && n.layout === 'row'));
-        } else if (inherited || labelHit || valueText(e.values[n.id]).toLowerCase().includes(q)) found.add(n.id);
+        } else if (inherited || labelHit || valueText(n.type === 'multiselect' ? severalText(n, e.values[n.id]) : e.values[n.id]).toLowerCase().includes(q)) found.add(n.id);
       }
     };
     walk(e.schema.groups as Node[], false);
@@ -420,7 +421,7 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
     // The main picture of a gallery is shown and chosen inside the gallery, unless a page shows it on its own.
     if (galleryMains.has(node.id) && !shownHere) return null;
     return (
-      <div key={node.id} className={`match-target mb-3 rounded-md px-1 ${secretClass(node) && 'secret py-1'}`} {...mark(node.id)}>
+      <div key={node.id} className={`match-target mb-3 rounded-md px-1 ${secretClass(node) && 'secret py-1'}`} data-field={node.id} {...mark(node.id)}>
         <div className="mb-1 flex items-center justify-between gap-2">
           <span className="label mb-0">
             <Label text={node.label} ru={node.ru} />
@@ -925,6 +926,7 @@ function FieldInput({ field, value, disabled, reading, onSave, suggestions }: Fi
       );
     }
     if (type === 'select') return <span className="block py-1 text-sm">{field.options?.find((o) => o.value === value)?.label ?? (asText || '–')}</span>;
+    if (type === 'multiselect') return <span className="block py-1 text-sm" data-several={field.id}>{severalText(field, value) || '–'}</span>;
     if (type === 'richtext') return asText ? <RichTextView html={asText} glossary /> : <p className="text-sm text-muted">–</p>;
     if (type === 'table') return <TableView value={value as TableValue | null} />;
     if (type === 'list' && Array.isArray(value))
@@ -951,6 +953,8 @@ function FieldInput({ field, value, disabled, reading, onSave, suggestions }: Fi
         ))}
       </select>
     );
+
+  if (type === 'multiselect') return <SeveralInput field={field} value={value} disabled={disabled} onSave={onSave} />;
 
   if (type === 'richtext')
     return <RichTextEditor value={typeof value === 'string' ? value : ''} disabled={disabled} label={field.label} onSave={onSave} />;

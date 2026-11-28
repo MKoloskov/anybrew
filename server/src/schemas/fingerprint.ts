@@ -12,7 +12,7 @@ export type NodePrint = {
   /** Id of the group it lies in; null at the top. */
   p: string | null;
   t?: FieldType;
-  /** Option values of a select. */
+  /** Option values of a select or a multiselect. */
   o?: string[];
   /** Who sees it by default: 'dm', 'all' or an audience as JSON, and 'owner' for owner-only. */
   a?: string;

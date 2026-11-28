@@ -158,7 +158,7 @@ describe('importing a translated file', () => {
     expect(answer.stored).toBe(0);
     expect(answer.skipped).toEqual({
       empty: { count: 2, names: ['Fireball: Summary', 'Blank: Description'] },
-      gone: { count: 4, names: ['Gone: description', 'Nobody: description', 'Fireball: no_such_field', 'Fireball: Casting'] },
+      gone: { count: 4, names: ['Gone: description', 'Nobody: description', 'Fireball: no_such_field', 'Fireball: Casting (as imported)'] },
       otherSystem: { count: 1, names: ['Stranger: body'] },
       unchanged: { count: 1, names: ['Fireball: Description'] },
     });

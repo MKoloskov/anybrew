@@ -1,5 +1,6 @@
 import { DM_ONLY } from '../visibility';
 import { character, characterModules } from './character';
+import { component, quality } from './crafting';
 import { glossary } from './glossary';
 import { feature, item, spell } from './library';
 import { rule, ruleModules } from './rule';
@@ -44,6 +45,8 @@ const registry = new Map<string, EntitySchema>([
   [spell.key, spell],
   [spelllist.key, spelllist],
   [item.key, item],
+  [component.key, component],
+  [quality.key, quality],
   [glossary.key, glossary],
   [wiki.key, wiki],
   [note.key, note],

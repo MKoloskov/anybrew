@@ -10,6 +10,8 @@ export type FieldType =
   | 'boolean'
   /** One of `options`. Stored as the option's value. */
   | 'select'
+  /** Several of `options`. Stored as the chosen options' values, in the order of `options`. */
+  | 'multiselect'
   /** A row of `max` boxes to tick off, such as death saves. Stored as the number ticked. */
   | 'pips'
   /** A resource with its own maximum, such as spell slots or hit dice. Stored as { cur, max }. */

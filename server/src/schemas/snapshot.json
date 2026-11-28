@@ -270,6 +270,25 @@
    },
    "retired": []
   },
+  "component": {
+   "outside": false,
+   "modules": [],
+   "nodes": {
+    "component": {"k":"group","p":null},
+    "description": {"k":"field","p":"component","t":"richtext"},
+    "harvest": {"k":"field","p":"component","t":"text"},
+    "legality": {"k":"field","p":"component","t":"select","o":["Open","Licensed","Restricted","Controlled","Forbidden"]},
+    "measures": {"k":"field","p":"component","t":"text"},
+    "potency": {"k":"field","p":"component","t":"number"},
+    "price": {"k":"field","p":"component","t":"text"},
+    "role": {"k":"field","p":"component","t":"multiselect","o":["Base","Power source","Modifier"]},
+    "scarcity": {"k":"field","p":"component","t":"select","o":["Common","Uncommon","Rare","Very Rare","Fabled"]},
+    "source": {"k":"field","p":"component","t":"text"},
+    "stability": {"k":"field","p":"component","t":"select","o":["Stable","Unstable","Wild"]},
+    "status": {"k":"field","p":"component","t":"select","o":["draft","placed"]}
+   },
+   "retired": []
+  },
   "feature": {
    "outside": false,
    "modules": [],
@@ -328,6 +347,19 @@
    },
    "retired": []
   },
+  "quality": {
+   "outside": false,
+   "modules": [],
+   "nodes": {
+    "forces_random": {"k":"field","p":"quality","t":"boolean"},
+    "kind": {"k":"field","p":"quality","t":"select","o":["Element","Creature trait","Form","Concept"]},
+    "ladder": {"k":"field","p":"quality","t":"table"},
+    "quality": {"k":"group","p":null},
+    "status": {"k":"field","p":"quality","t":"select","o":["draft","placed"]},
+    "summary": {"k":"field","p":"quality","t":"longtext"}
+   },
+   "retired": []
+  },
   "rule": {
    "outside": false,
    "modules": [
@@ -355,10 +387,39 @@
    "outside": false,
    "modules": [],
    "nodes": {
-    "action": {"k":"field","p":"spell","t":"text"},
-    "circle": {"k":"field","p":"spell","t":"number"},
+    "access_tier": {"k":"field","p":"spell_what","t":"select","o":["Common","Class","Specialist / Subclass","Unique"]},
+    "action": {"k":"field","p":"spell_casting","t":"text"},
+    "attack_save": {"k":"field","p":"spell_effect","t":"text"},
+    "available_to": {"k":"field","p":"spell_what","t":"multiselect","o":["Barbarian","Bard","Cleric","Druid","Fighter","Monk","Paladin","Ranger","Rogue","Sorcerer","Warlock","Wizard"]},
+    "caster_check": {"k":"field","p":"spell_effect","t":"text"},
+    "casting_time": {"k":"field","p":"spell_casting","t":"multiselect","o":["Reaction","Bonus","Standard","Full-round","N rounds","1 minute","1 minute or more","Ritual"]},
+    "circle": {"k":"field","p":"spell_what","t":"number"},
+    "components": {"k":"field","p":"spell_casting","t":"text"},
+    "concentration": {"k":"field","p":"spell_casting","t":"select","o":["No","Yes"]},
     "description": {"k":"field","p":"spell","t":"richtext"},
+    "dodge_parry": {"k":"field","p":"spell_effect","t":"select","o":["Dodge","Parry","None"]},
+    "domain": {"k":"field","p":"spell_what","t":"multiselect","o":["Arcane","Primal","Divine"]},
+    "drop_effect": {"k":"field","p":"spell_casting","t":"select","o":["Fizzle","Stay","Detonate"]},
+    "duration": {"k":"field","p":"spell_casting","t":"text"},
+    "imported_from": {"k":"field","p":"spell_source","t":"text","a":"dm"},
+    "incapacitation": {"k":"field","p":"spell_effect","t":"select","o":["Yes","No"]},
+    "l33tness": {"k":"field","p":"spell_world","t":"select","o":["S","A","B","C","D"],"a":"dm"},
+    "legality": {"k":"field","p":"spell_world","t":"select","o":["Open","Licensed","Restricted","Controlled","Forbidden"]},
+    "range": {"k":"field","p":"spell_casting","t":"text"},
+    "result_template": {"k":"field","p":"spell_effect","t":"select","o":["Basic damage","Save negates","Control","Check result","Attack"]},
+    "ritual": {"k":"field","p":"spell_casting","t":"boolean"},
+    "scarcity": {"k":"field","p":"spell_world","t":"select","o":["Common","Uncommon","Rare","Very Rare","Fabled"]},
+    "school": {"k":"field","p":"spell_what","t":"select","o":["Abjuration","Conjuration","Divination","Enchantment","Evocation","Illusion","Necromancy","Transmutation"]},
+    "scroll_cost": {"k":"field","p":"spell_world","t":"text"},
+    "source": {"k":"field","p":"spell_source","t":"text"},
+    "specialization": {"k":"field","p":"spell_effect","t":"text"},
     "spell": {"k":"group","p":null},
+    "spell_casting": {"k":"group","p":"spell"},
+    "spell_effect": {"k":"group","p":"spell"},
+    "spell_source": {"k":"group","p":"spell"},
+    "spell_what": {"k":"group","p":"spell"},
+    "spell_world": {"k":"group","p":"spell"},
+    "status": {"k":"field","p":"spell_source","t":"select","o":["draft","placed"],"a":"dm"},
     "summary": {"k":"field","p":"spell","t":"longtext"},
     "tags": {"k":"field","p":"spell","t":"list"}
    },

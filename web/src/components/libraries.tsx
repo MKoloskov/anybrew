@@ -108,6 +108,31 @@ const listFilter: LibraryFilter = {
   withNone: true,
 };
 
+/** A folder per school, in the order of the names; a spell without a school goes to the last folder (S1). */
+function schoolFolders(shown: ListRow[]): LibraryFolder[] {
+  const none = shown.filter((e) => !e.info.school);
+  return [
+    ...distinct(shown.map((e) => e.info.school)).map((school) => ({
+      id: `spells:school:${school}`,
+      title: school,
+      rows: byName(shown.filter((e) => e.info.school === school)),
+    })),
+    ...(none.length > 0 ? [{ id: 'spells:school:none', title: 'No school', rows: byName(none) }] : []),
+  ];
+}
+
+/** The "Available to" filter: spells a chosen class may learn (S1). */
+const classFilter: LibraryFilter = {
+  key: 'available_to',
+  label: 'Available to',
+  withNone: true,
+  options: (rows) => distinct(rows.flatMap((e) => e.info.availableTo)).map((c) => ({ value: c, label: c })),
+  match: (e, wanted) => (wanted === NONE ? e.info.availableTo.length === 0 : e.info.availableTo.includes(wanted)),
+};
+
+// The left column is narrow below the large screen, so the school and the classes are shown there only.
+const wideOnly = 'hidden text-muted lg:table-cell';
+
 const spells: LibraryConfig = {
   plural: 'spells',
   noun: 'spell',
@@ -115,17 +140,29 @@ const spells: LibraryConfig = {
   columns: [
     { key: 'circle', title: 'Circle', className: 'w-16', value: (e) => e.info.circle, show: (e) => (e.info.circle === 0 ? 'Cantrip' : e.info.circle) },
     { key: 'action', title: 'Casting', className: 'w-24', value: (e) => e.info.action, tooltip: (e) => e.info.action ?? undefined },
+    { key: 'school', title: 'School', className: `w-20 ${wideOnly}`, cellClassName: wideOnly, value: (e) => e.info.school, tooltip: (e) => e.info.school ?? undefined },
+    {
+      key: 'available_to',
+      title: 'Available to',
+      className: `w-24 ${wideOnly}`,
+      cellClassName: wideOnly,
+      value: (e) => e.info.availableTo.join(', '),
+      tooltip: (e) => e.info.availableTo.join(', ') || undefined,
+    },
     holdersColumn,
   ],
   filters: [
     valueFilter('circle', 'Circle', (e) => e.info.circle, { show: (v) => circleName(Number(v)), withNone: true }),
     valueFilter('action', 'Casting', (e) => e.info.action, { withNone: true }),
+    valueFilter('school', 'School', (e) => e.info.school, { withNone: true }),
+    classFilter,
     listFilter,
     characterFilter,
   ],
-  search: (e) => [e.name, e.nameRu, ...e.info.tags, e.info.summary],
+  search: (e) => [e.name, e.nameRu, ...e.info.tags, e.info.summary, e.info.school, ...e.info.availableTo],
   groupings: [
     { key: 'circle', label: 'circle', folders: circleFolders },
+    { key: 'school', label: 'school', folders: schoolFolders },
     { key: 'list', label: 'list', folders: listFolders },
   ],
   folderRow: (e, { bilingual }) => (
