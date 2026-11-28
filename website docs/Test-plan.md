@@ -256,6 +256,27 @@ Decided by the flow:
 - Adding or removing an item cannot be undone from History, only a change of its data.
 - The container is a typed name on each item; renaming a container means retyping it on its items.
 
+### S2 — the spell table: filters, columns, saved views (merged 2026-11-28)
+
+As the DM, on the Spells tab:
+- [ ] The view choice offers "All spells", "By level" and "Drafts to assess"; each shows its own columns, and "Drafts to assess" lists only spells with Status = draft.
+- [ ] "By level" groups the spells by circle.
+- [ ] "More filters" opens the filters on the other properties (Domain, Scarcity, Legality, Concentration and so on); a filter narrows the table.
+- [ ] A click on any column heading sorts by it.
+- [ ] A wide view scrolls sideways and the Name column stays in place.
+- [ ] With filters and a sort set, the table can be saved as a new view; it is still there after a reload, and can be renamed and deleted.
+- [ ] The Features tab looks and works as before.
+
+As a player, also on a phone:
+- [ ] The views have no L33tness and no Status column, and "Drafts to assess" is not offered.
+- [ ] The filters open as one panel behind a button and work.
+- [ ] You can choose a view but not save, rename or delete one.
+
+Decided by the coordinator and the flow:
+- The three built-in views are taken from your `Spell Compendium.base`, column for column.
+- Saved views belong to the whole System, not to one person.
+- A property the DM closed on one spell only leaves an empty cell for that spell; it does not remove the column.
+
 ### W3 — secret blocks (merged 2026-11-28)
 
 As the DM, in a formatted text (for example the Text of a wiki page that players may see), in Edit:
