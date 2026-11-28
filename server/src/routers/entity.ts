@@ -2,6 +2,7 @@ import { TRPCError } from '@trpc/server';
 import { and, desc, eq, isNull, or } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { z } from 'zod';
+import { classText } from '../classText';
 import { CLASS_MODULE, classFile, classPicks, featureKey, parseSaves, picksOf, tableRowFor, type ClassPick } from '../classes';
 import type { DB } from '../db';
 import { campaigns, changes, entities, files, links, members, systems, translations, users, type ChangeTarget } from '../db/schema';
@@ -96,7 +97,9 @@ function toDto(db: DB, row: EntityRow, viewer: Viewer) {
     values,
     canEdit,
     editableFields: canEdit
-      ? visibleFields.filter((f) => f.type !== 'computed' && (viewer.role === 'dm' || !f.dmEditOnly)).map((f) => f.id)
+      ? visibleFields
+          .filter((f) => f.type !== 'computed' && (viewer.role === 'dm' || !f.dmEditOnly) && !(f.id === 'class' && classTextLocked(row)))
+          .map((f) => f.id)
       : [],
     modules: closedTo(viewer, row) ? [] : row.modules,
     // Which modules exist is sheet-building information, so only the DM gets the list.
@@ -210,6 +213,9 @@ export function checkValue(field: SchemaField, value: unknown): unknown {
   return value;
 }
 
+/** The Class text of a sheet is written from its class list while that list is not empty. */
+const classTextLocked = (row: EntityRow) => picksOf(row.values.classes).length > 0 && !!findField(schemaOf(row), 'classes');
+
 const sameText = (a: unknown, b: unknown) => typeof a === 'string' && typeof b === 'string' && a.trim().toLowerCase() === b.trim().toLowerCase();
 const isClass = (row: EntityRow) => row.typeKey === 'rule' && row.modules.includes(CLASS_MODULE);
 
@@ -249,6 +255,16 @@ function applyClasses(tx: Tx, row: EntityRow, viewer: Viewer, before: ClassPick[
     const text = first.values[from];
     if (typeof text === 'string' && text.trim()) set(to, text.trim());
   }
+}
+
+/**
+ * The free-text Class follows a non-empty class list, as a logged change. An empty list leaves the
+ * last text in place (and editable again).
+ */
+function applyClassText(tx: Tx, row: EntityRow, viewer: Viewer, picks: ClassPick[], userId: string) {
+  if (!picks.length || !findField(schemaOf(row), 'class')) return;
+  const text = classText(picks, (id) => classOf(tx, viewer, row.systemId, id)?.name ?? null);
+  if (text) writeField(tx, row.id, 'class', text, userId);
 }
 
 /**
@@ -461,7 +477,10 @@ export const entityRouter = router({
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'Not a class of this system' });
       ctx.db.transaction((tx) => {
         const changed = writeField(tx, row.id, field.id, value, ctx.user.id);
-        if (changed && field.type === 'classes') applyClasses(tx, row, viewer, picksOf(row.values[field.id]), picks, ctx.user.id);
+        if (changed && field.type === 'classes') {
+          applyClasses(tx, row, viewer, picksOf(row.values[field.id]), picks, ctx.user.id);
+          applyClassText(tx, row, viewer, picks, ctx.user.id);
+        }
       });
       return { ok: true };
     }),

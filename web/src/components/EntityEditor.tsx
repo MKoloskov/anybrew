@@ -274,6 +274,9 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
     );
   };
 
+  // The Class text follows a non-empty class list; the server refuses a typed one (see classTextLocked).
+  const fromClassList = e.canEdit && Array.isArray(e.values.classes) && e.values.classes.length > 0 && !e.editableFields.includes('class');
+
   const input = (node: Field) => {
     const value = e.values[node.id] ?? null;
     const editable = e.editableFields.includes(node.id);
@@ -423,6 +426,11 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
           {pickerFor(node)}
         </div>
         {input(node)}
+        {node.id === 'class' && fromClassList && (
+          <p className="mt-1 text-xs text-muted" data-class-text-hint>
+            Comes from the class list.
+          </p>
+        )}
       </div>
     );
   };
