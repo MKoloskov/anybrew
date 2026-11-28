@@ -1,0 +1,83 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-2:refs/remotes/origin/wave-2 &&
+git checkout -b c2-class-text origin/wave-2` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` section 5 (the paragraphs on classes); `server/src/schemas/character.ts` (the fields `classes` and `class` on Identity, `CARD_FIELDS`); `server/src/routers/entity.ts` (`applyClasses`, `cardsOf`); `web/src/components/Classes.tsx`; `web/src/components/SheetViews.tsx` (the Home page shows class and level).
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`). `wave-2` already
+holds the first round of this wave, built yesterday: the inventory (`web/src/components/Inventory.tsx`,
+`server/src/inventory.ts`), the library browser for Features and Spells (`web/src/components/Lists.tsx`,
+`libraries.tsx`), the wiki (`server/src/wiki.ts`, `web/src/components/WikiTree.tsx`), glossary terms in
+long texts (`GlossaryText.tsx`), bulk translation, the login pictures and schema change version 1.
+
+## Task C2: the free-text Class field is filled from the class list
+What exists today: a character has a list of classes (`classes`: class document, subclass, level)
+and next to it an older free-text field Class (`class`), typed by hand ("Monk 5"). The character
+cards, the Home page and the imported characters use the text; the two can disagree.
+
+Decided: the text is not removed, because the 14 imported characters have only the text and no
+class list. Instead it follows the class list.
+
+What to build:
+1. When a character's class list is not empty, the Class text is written by the server from it
+   whenever the list changes ("Wizard 5", "Wizard 5 / Fighter 2", with the subclass in brackets
+   when one is chosen), as a logged change like the Level, and the field is read-only on the
+   sheet with a hint that it comes from the class list.
+2. When the class list is empty, the Class text stays as typed and editable, as today.
+3. Clearing the class list leaves the last text in place and makes it editable again.
+4. The cards and the Home page keep reading the text, so they need no change beyond what
+   follows from this.
+5. Do not change the schema ids; no stored data is removed.
+
+Out of scope: class table values (task C1, built by another flow now in the same code),
+changing the 14 imported characters.
+
+## Tests
+Server tests: choosing classes writes the text and logs it; a second class and a subclass show in
+it; a typed text is refused while the list is not empty and accepted when it is empty; clearing
+the list keeps the text. Browser test: as the DM choose a class and a level on a
+character and see the Class text on the card of the character list.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w2-c2-class-text.spec.ts`: it must sort after `v4-dm-only.spec.ts` and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-i1-inventory.spec.ts` or `e2e/w2-w1-wiki.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches.
+
+## Rules
+- Work only on the branch `c2-class-text`. Never commit or push to `main` or `wave-2`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, multi-plan.md) or CLAUDE.md.
+- Database: no database change is expected. If you find that you need one, follow the top of `server/src/schemas/versions.ts` (schema; the next version is 2, and the coordinator gives it its final number at the merge) or use `npm run db:generate -w server` (tables), and say so in the report.
+- Ten other flows work at the same time on other tasks. You meet them in: `server/src/routers/entity.ts` (`applyClasses`: C1 fills sheet fields from class tables in the same function, so keep your part a separate call), `web/src/components/Classes.tsx` (C1), `web/src/components/EntityEditor.tsx`. Keep your
+  changes in those files small and local (put new code into new files where you can), so the
+  merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`), not by hiding things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm test`,
+  `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `C2:`, then `git push -u origin c2-class-text`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

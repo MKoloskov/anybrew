@@ -1,0 +1,88 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-2:refs/remotes/origin/wave-2 &&
+git checkout -b i2-inventory-columns origin/wave-2` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` section 4.2; `web/src/components/Inventory.tsx` (the `COLUMNS` list was left for you) and `server/src/inventory.ts`; `server/src/schemas/library.ts` (the `item` type); how the card fields of the character list are chosen and stored (`cardFields` in `server/src/routers/system.ts`, `CARD_FIELDS` in `server/src/schemas/character.ts`, the "Card fields..." panel in `web/src/components/CharacterList.tsx`); the formulas of computed fields (`server/src/formula.ts`, the abilities in `character.ts`).
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`). `wave-2` already
+holds the first round of this wave, built yesterday: the inventory (`web/src/components/Inventory.tsx`,
+`server/src/inventory.ts`), the library browser for Features and Spells (`web/src/components/Lists.tsx`,
+`libraries.tsx`), the wiki (`server/src/wiki.ts`, `web/src/components/WikiTree.tsx`), glossary terms in
+long texts (`GlossaryText.tsx`), bulk translation, the login pictures and schema change version 1.
+
+## Task I2-I4: inventory columns for item fields, and the carried weight (tasks I2 and I4 together)
+What exists today: the Inventory page of a character lists its items by container with the columns
+Qty, Equipped and Attuned. An item has Weight, Value, Tags and Description. One copy may have its
+own values of item fields (`overrides.values` on the link).
+
+What to build:
+1. Item fields: add Scarcity (a choice: Common, Uncommon, Rare, Very Rare, Fabled) and Type (a
+   short text, with the types already in use offered while typing) to the `item` type.
+2. Columns (I2): the inventory table can show item fields as columns: Weight, Value, Scarcity,
+   Type. Which ones show is one choice of the DM for the whole System, stored and edited like
+   the card fields of the character list (a small "Columns..." panel on the Inventory page, for
+   the DM only), and part of the export. A value changed for one copy shows instead of the
+   library value. On a phone the extra columns must not break the row: show them as a quiet
+   second line under the name there.
+3. The values come only from item fields the viewer may see; whatever is needed beyond what
+   `entity.links` sends today is added on the server, never fetched around the visibility filter.
+4. Carried weight (I4): under the list, the total weight (weight times quantity, with a copy's
+   own weight where it has one), and a subtotal beside each container heading. An item without
+   a weight counts as 0 and the total says how many items have no weight.
+5. Encumbrance: three thresholds from Strength as computed fields of the character schema
+   (encumbered at 5 x STR, heavily encumbered at 10 x STR, the most that can be carried at
+   15 x STR), shown beside the total, with the state named in words and by colour.
+
+Out of scope: the side panel (I3) and one-off custom items (I5), which other flows build now in
+the same component; rarity colours; changing who may edit what.
+
+## Tests
+Server tests: the DM sets the columns, a player cannot; the setting survives export and import; a
+player receives no column value from an item field hidden from them. Browser test: as
+the DM choose columns and see them, on PC and as the owner on a phone; the total and a container
+subtotal change with the quantity; a copy's own weight counts; the encumbrance state changes when
+the load crosses a threshold.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w2-i2-inventory-columns.spec.ts`: it must sort after `v4-dm-only.spec.ts` and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-i1-inventory.spec.ts` or `e2e/w2-w1-wiki.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches.
+
+## Rules
+- Work only on the branch `i2-inventory-columns`. Never commit or push to `main` or `wave-2`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, multi-plan.md) or CLAUDE.md.
+- Database: you add fields or a type, which needs no `versions.ts` entry: run `npm run schema:accept -w server` and commit `snapshot.json`. If the schema check asks for an entry, write it as version 2 (the coordinator gives it its final number at the merge) and say so in the report. No table migration.
+- Ten other flows work at the same time on other tasks. You meet them in: `web/src/components/Inventory.tsx` (I3 changes how an item's name opens, I5 adds a way to add a one-off item: keep your change to the columns list, the group headings and a footer), `server/src/schemas/library.ts` and `snapshot.json` (S1 changes the spell type, I5 may add an item field), `server/src/schemas/character.ts` (C1 and C2 touch the class fields), `server/src/routers/system.ts`. Keep your
+  changes in those files small and local (put new code into new files where you can), so the
+  merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`), not by hiding things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm test`,
+  `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `I2:`, then `git push -u origin i2-inventory-columns`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

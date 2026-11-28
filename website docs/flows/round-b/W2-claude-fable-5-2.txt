@@ -1,0 +1,98 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-2:refs/remotes/origin/wave-2 &&
+git checkout -b w2-mentions origin/wave-2` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` sections 3 (the hard rule), 4.4 and 4.9; `server/src/richtext.ts` (what stored HTML may hold); `web/src/components/RichText.tsx` (the Tiptap editor) and `GlossaryText.tsx` (how stored HTML is rebuilt as elements when it is read); `server/src/routers/entity.ts` (`setField`, `links`, `list`, `get`, `setTranslation`); `server/src/routers/request.ts` (messages are rich text too); `server/src/wiki.ts`.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`). `wave-2` already
+holds the first round of this wave, built yesterday: the inventory (`web/src/components/Inventory.tsx`,
+`server/src/inventory.ts`), the library browser for Features and Spells (`web/src/components/Lists.tsx`,
+`libraries.tsx`), the wiki (`server/src/wiki.ts`, `web/src/components/WikiTree.tsx`), glossary terms in
+long texts (`GlossaryText.tsx`), bulk translation, the login pictures and schema change version 1.
+
+## Task W2: @mentions of any entity, and the "Mentioned in" list
+What exists today: formatted texts (wiki pages, descriptions, notes) are stored as cleaned HTML and
+read through `GlossaryHtml`. A text cannot point at another entry of the System.
+
+What to build:
+1. In the formatted-text editor, typing `@` opens a choice of the entries the writer may see
+   (search by name and Russian name, the type shown beside each); choosing one puts a mention
+   into the text. Use the Tiptap mention extension if it fits the installed Tiptap version;
+   name the package you add.
+2. A mention is stored in the HTML as a link-like element that carries the id of the entry and
+   the name as it was when written. `cleanHtml` keeps exactly that shape and nothing else
+   new; a mention whose id is not an entry of the same System is turned into plain text when
+   the text is saved.
+3. Reading: the server never sends the stored name of a mention to someone who may not see the
+   mentioned entry. Before a text leaves the server, each mention is resolved for the viewer:
+   a visible entry becomes a link with its current name (so renames follow); a hidden or
+   deleted one becomes plain text that gives nothing away (decide the wording, the same for
+   hidden and deleted). This holds for every way a formatted text leaves the server: the
+   entity page, Russian translations, list rows that carry text, link data with own values,
+   the change history shown to the DM, bulk translation files, exports (a full export for the
+   DM keeps the mentions as stored).
+4. "Mentioned in": every entity page lists the entries whose texts mention it, only those the
+   viewer may see, and only through fields of them the viewer may see. Keep an index of
+   mentions (which entry and field mentions which entry), updated when a text is saved,
+   reverted, imported or deleted, so the list is not a scan of all texts.
+5. A click on a mention opens the entry's page in its tab.
+6. Mentions work in every formatted-text field of every type, and in the translation of such
+   a text. Request messages do not get mentions: their editor offers none and their cleaner
+   strips them.
+
+Out of scope: secret blocks (W3), the Obsidian import with `[[links]]` (W6), mentions in plain
+long texts and names, notifications.
+
+## Tests
+Server tests, as the DM, the owner and another player: a mention of a hidden entry reaches the
+player as plain text without its name or id, in the page, the translation and every other way
+listed above; a renamed entry shows its new name; "Mentioned in" lists only visible entries
+and not through a hidden field; a mention of another System's entry is stripped on save; a
+forged mention element with extra attributes is cleaned; the index follows edits, undo, delete,
+restore, export and import (copy and restore). Browser test: as the DM write a text
+with a mention through the `@` choice, follow it, and see "Mentioned in" on the target; as a
+player on a phone the mention of a DM-only entry is plain text.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w2-w2-mentions.spec.ts`: it must sort after `v4-dm-only.spec.ts` and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-i1-inventory.spec.ts` or `e2e/w2-w1-wiki.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches.
+
+## Rules
+- Work only on the branch `w2-mentions`. Never commit or push to `main` or `wave-2`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, multi-plan.md) or CLAUDE.md.
+- Database: the index of mentions is a new table: a table migration made with `npm run db:generate -w server` (the next number after the ones in `server/drizzle`; the coordinator gives it its final number at the merge), filled for existing texts when the server starts or in the migration. No schema change entry in `versions.ts` is expected.
+- Ten other flows work at the same time on other tasks. You meet them in: `web/src/components/RichText.tsx` and `GlossaryText.tsx` (only you), `server/src/richtext.ts` (only you), `server/src/routers/entity.ts` (many flows add small things: keep the resolving of mentions in a file of its own, called from the places that send texts), `web/src/components/EntityEditor.tsx` (the "Mentioned in" section; S1, S3, C2 and W4 touch this file too), `server/src/routers/system.ts` (export and import), `server/src/db/schema.ts` and `server/drizzle` (you are the only flow with a table migration). Keep your
+  changes in those files small and local (put new code into new files where you can), so the
+  merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`), not by hiding things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm test`,
+  `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `W2:`, then `git push -u origin w2-mentions`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

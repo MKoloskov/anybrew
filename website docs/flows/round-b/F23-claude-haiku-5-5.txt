@@ -1,0 +1,54 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-2:refs/remotes/origin/wave-2 &&
+git checkout -b f23-test-folders origin/wave-2` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `server/test/tmp.ts`, and how `server/test/archive.test.ts` uses it; `server/test/restore.test.ts` and `server/test/request-pictures.test.ts`.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`). `wave-2` already
+holds the first round of this wave, built yesterday: the inventory (`web/src/components/Inventory.tsx`,
+`server/src/inventory.ts`), the library browser for Features and Spells (`web/src/components/Lists.tsx`,
+`libraries.tsx`), the wiki (`server/src/wiki.ts`, `web/src/components/WikiTree.tsx`), glossary terms in
+long texts (`GlossaryText.tsx`), bulk translation, the login pictures and schema change version 1.
+
+## Task F23: two older tests use the test folder helper
+What exists today: server tests make their temporary folders through the helper `testDir` in
+`server/test/tmp.ts`, in `server/data/test-tmp`. Two tests, `restore.test.ts` and
+`request-pictures.test.ts`, still build the same path by themselves.
+
+What to build: both tests use `testDir` like the others, with a folder prefix of their own. Nothing
+else changes: same tests, same checks, same clean-up after the run.
+
+Out of scope: any other test, any change of what the tests check.
+
+## Tests
+No new test. The two files must pass as before, and no folder may be left in `server/data/test-tmp`
+after `npm test`. No browser test.
+
+## Rules
+- Work only on the branch `f23-test-folders`. Never commit or push to `main` or `wave-2`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, multi-plan.md) or CLAUDE.md.
+- Database: no database change.
+- Ten other flows work at the same time on other tasks. You meet them in: nothing: only the two test files. Keep your
+  changes in those files small and local (put new code into new files where you can), so the
+  merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`), not by hiding things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm test`,
+  `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `F23:`, then `git push -u origin f23-test-folders`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

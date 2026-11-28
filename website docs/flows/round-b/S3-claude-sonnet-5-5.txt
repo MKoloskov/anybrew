@@ -1,0 +1,86 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-2:refs/remotes/origin/wave-2 &&
+git checkout -b s3-spell-lists origin/wave-2` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` sections 2 and 4.3; `server/src/schemas/library.ts` and `index.ts`; `server/src/wiki.ts` (a small module that keeps one kind of link in order: a model for yours); `server/src/routers/entity.ts` (`list`, `link`, `unlink`, `links`, `holdersOf`); `web/src/components/libraries.tsx` and `Lists.tsx` (the spells set-up of the library browser); `web/src/components/LinksPanel.tsx`.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`). `wave-2` already
+holds the first round of this wave, built yesterday: the inventory (`web/src/components/Inventory.tsx`,
+`server/src/inventory.ts`), the library browser for Features and Spells (`web/src/components/Lists.tsx`,
+`libraries.tsx`), the wiki (`server/src/wiki.ts`, `web/src/components/WikiTree.tsx`), glossary terms in
+long texts (`GlossaryText.tsx`), bulk translation, the login pictures and schema change version 1.
+
+## Task S3: spell lists as entities
+What exists today: spells are entities, browsed on the Spells tab with filters and folders. There
+are no spell lists.
+
+What to build:
+1. A new entity type `spelllist` ("Spell list": a class list, a homebrew list such as
+   "Spellplague-touched"), with a short description. Only the DM creates lists; a new list is
+   open to players like spells are. It gets no tab of its own.
+2. A spell is in a list through a link from the list to the spell (pick the kind, for example
+   `lists`); the server refuses anything but list to spell, and the same spell twice.
+3. Visibility: a player learns of a list only when they may see it, and of its spells only the
+   ones they may see; the list rows of spells carry the ids of the lists the viewer may see.
+4. On the Spells tab: a "List" filter, "by list" as a way to file folders (a spell in two lists
+   is in both folders; spells in no list go to a last folder), and for the DM a small "Spell
+   lists..." panel to make, rename and delete lists.
+5. On a spell's page a section "In lists" shows its lists; in Edit the DM adds the spell to a
+   list or takes it out. A list's own page (reached from the panel and from "In lists") shows
+   its description and its spells by circle.
+6. Lists and their links travel in the export and both kinds of import (check; they are plain
+   entities and links).
+
+Out of scope: lists as a source of a character's spells (task S4), the 25 spell properties
+(S1, built by another flow now), a tab for lists.
+
+## Tests
+Server tests: the DM makes a list and adds spells; a wrong pair of types and a double are
+refused; a player cannot change a list; a player does not receive a DM-only list, nor a hidden
+spell inside a visible list; deleting a list leaves the spells. Browser test: as the
+DM make a list, add two spells from their pages, filter the Spells tab by it and file folders by
+list; as a player see the list and only its visible spells.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w2-s3-spell-lists.spec.ts`: it must sort after `v4-dm-only.spec.ts` and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-i1-inventory.spec.ts` or `e2e/w2-w1-wiki.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches.
+
+## Rules
+- Work only on the branch `s3-spell-lists`. Never commit or push to `main` or `wave-2`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, multi-plan.md) or CLAUDE.md.
+- Database: you add fields or a type, which needs no `versions.ts` entry: run `npm run schema:accept -w server` and commit `snapshot.json`. If the schema check asks for an entry, write it as version 2 (the coordinator gives it its final number at the merge) and say so in the report. No table migration.
+- Ten other flows work at the same time on other tasks. You meet them in: `web/src/components/libraries.tsx` (S1 adds School and classes to the spells set-up: keep your additions as separate entries), `server/src/routers/entity.ts` (`list`, `link`: several flows add small things), `server/src/schemas/index.ts` and `snapshot.json` (S1, W4 and W2 may add types), `web/src/components/EntityEditor.tsx`. Keep your
+  changes in those files small and local (put new code into new files where you can), so the
+  merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`), not by hiding things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm test`,
+  `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `S3:`, then `git push -u origin s3-spell-lists`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

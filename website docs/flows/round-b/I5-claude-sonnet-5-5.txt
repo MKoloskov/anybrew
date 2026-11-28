@@ -1,0 +1,88 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-2:refs/remotes/origin/wave-2 &&
+git checkout -b i5-custom-items origin/wave-2` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` section 4.2 (the last line) and section 3; `web/src/components/Inventory.tsx` and `server/src/inventory.ts`; `server/src/routers/entity.ts` (`create`, `link`, `list`, `delete`, `types`); `server/src/schemas/library.ts` (the `item` type); `web/src/components/LinksPanel.tsx` (`AddLink`).
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`). `wave-2` already
+holds the first round of this wave, built yesterday: the inventory (`web/src/components/Inventory.tsx`,
+`server/src/inventory.ts`), the library browser for Features and Spells (`web/src/components/Lists.tsx`,
+`libraries.tsx`), the wiki (`server/src/wiki.ts`, `web/src/components/WikiTree.tsx`), glossary terms in
+long texts (`GlossaryText.tsx`), bulk translation, the login pictures and schema change version 1.
+
+## Task I5: one-off custom items on a character
+What exists today: a character's inventory holds items of the shared item library, which only the
+DM fills. Something a character owns that is in no library (a letter, a trophy) cannot be entered.
+
+What to build:
+1. A one-off item is an ordinary Item entity made from the Inventory page of a character and
+   linked to it at once (kind `owns`): "+ One-off item" with a name and a quantity, for whoever
+   may edit the character, a player on their own character included.
+2. It is marked as one-off (a yes / no field of the item type that only the server sets), is
+   owned by the character's owner and is visible to the character's owner and the DM only. The
+   server lets a player create an item only this way: one-off, linked to a character they may
+   edit, in one step; the Items tab stays the DM's to fill.
+3. One-off items are left out of the "+ Add item" choice of every character and are shown in
+   the Items tab in their own group "One-off items", to the people who may see them, so the
+   library list is not cluttered.
+4. On the Inventory page a one-off item behaves like any other row (quantity, marks, container,
+   notes) and carries a quiet "one-off" mark. Its owner can rename it and edit its fields on its
+   page. Removing it from the inventory also deletes the item (it can be brought back from
+   "Deleted items" by the DM), after a confirmation that says so.
+5. The DM can turn a one-off item into a library item (clear the mark and open it to
+   everyone) on the item's page.
+
+Out of scope: columns and weight (I2, I4) and the side panel (I3), built by other flows now in
+the same component.
+
+## Tests
+Server tests: a player makes a one-off item on their own character and cannot on another's, and
+cannot create a library item; another player of the campaign does not receive it, in the list
+or through the character; it is not offered for other characters; removing it deletes it; the
+DM turns it into a library item; it survives export and import. Browser test: as the
+owner on a phone add a one-off item and change its quantity; as the DM see it under "One-off
+items"; as another player see nothing of it.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w2-i5-custom-items.spec.ts`: it must sort after `v4-dm-only.spec.ts` and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-i1-inventory.spec.ts` or `e2e/w2-w1-wiki.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches.
+
+## Rules
+- Work only on the branch `i5-custom-items`. Never commit or push to `main` or `wave-2`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, multi-plan.md) or CLAUDE.md.
+- Database: you add fields or a type, which needs no `versions.ts` entry: run `npm run schema:accept -w server` and commit `snapshot.json`. If the schema check asks for an entry, write it as version 2 (the coordinator gives it its final number at the merge) and say so in the report. No table migration.
+- Ten other flows work at the same time on other tasks. You meet them in: `web/src/components/Inventory.tsx` (I2 adds columns and a footer, I3 changes how a name opens: keep your change to the add form and the mark on a row), `server/src/schemas/library.ts` and `snapshot.json` (I2 adds item fields, S1 changes the spell type), `server/src/routers/entity.ts`, `web/src/pages/System.tsx` (the Items list; W4 and W7 also touch this file). Keep your
+  changes in those files small and local (put new code into new files where you can), so the
+  merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`), not by hiding things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm test`,
+  `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `I5:`, then `git push -u origin i5-custom-items`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

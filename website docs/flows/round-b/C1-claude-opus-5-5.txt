@@ -1,0 +1,91 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-2:refs/remotes/origin/wave-2 &&
+git checkout -b c1-class-table-values origin/wave-2` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` section 5 (the paragraphs on classes: "Classes from the Rules section" to "Not built from this order"); `server/src/classes.ts` (`tableRowFor`); `server/src/schemas/rule.ts` (the Class module of a rules document); `server/src/routers/entity.ts` (`applyClasses`, `classInfo`, `setField`); `server/src/schemas/character.ts` (the modules Spellcasting, Sorcery, Class stats: the fields `slots_1` to `slots_9`, `sorcery_points`, `ki`, `class_dc`); `web/src/components/Classes.tsx`; `server/test/phase1.test.ts` and `e2e/phase3-classes.spec.ts`.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`). `wave-2` already
+holds the first round of this wave, built yesterday: the inventory (`web/src/components/Inventory.tsx`,
+`server/src/inventory.ts`), the library browser for Features and Spells (`web/src/components/Lists.tsx`,
+`libraries.tsx`), the wiki (`server/src/wiki.ts`, `web/src/components/WikiTree.tsx`), glossary terms in
+long texts (`GlossaryText.tsx`), bulk translation, the login pictures and schema change version 1.
+
+## Task C1: class table values feed sheet fields
+What exists today: a class is a rules document with the Class section; its Table is the class table
+(first column: level). A character has a list of classes with levels. Choosing them sets Level and
+Hit Dice every time and the first class's proficiencies once, each as a logged change. The sheet
+only SHOWS the line of the class table for the character's level; the numbers in it (spell slots,
+sorcery points and so on) are typed into the sheet fields by hand.
+
+What to build:
+1. On a class document the DM says which column of the class table fills which sheet field:
+   a list of pairs (column heading, sheet field), stored on the class document. Offered fields
+   are the number and pool fields of the character sheet and its modules. Columns headed like
+   spell slot columns ("1st" to "9th") are proposed for the spell slot fields when the list is
+   empty, and the DM confirms.
+2. When a character's classes or class levels change, each mapped field is set from the line
+   of the class table for the new level: a number field gets the number, a pool gets it as its
+   maximum (the current value is kept, lowered when it is above the new maximum). A cell
+   that is not a number changes nothing. Each is a logged change that can be undone and edited
+   afterwards, like the Level and Hit Dice today.
+3. With several classes that fill the same field, the values are added. Say so beside the
+   mapping, since the multiclass slot rules of the owner's system may differ.
+4. A field a class fills is set only if the character has it (the module is attached); nothing
+   is attached automatically. The sheet marks such a field as "from class" where it is edited.
+5. A button on the character's class list, "Fill from class tables", does the same on demand,
+   for characters whose classes were chosen before this existed.
+6. Visibility and edit rights are unchanged: whoever may change the classes triggers the fill.
+
+Out of scope: the free-text Class field (task C2, built by another flow now in the same code),
+spell slot rules and recovery (S4, U7), recording level-ups in the Progression History (U8).
+
+## Tests
+Server tests: mapping set by the DM only; a level-up fills a number and a pool maximum and keeps or
+lowers the current value; two classes add up; a missing module, a text cell and an unmapped
+column change nothing; each fill is in the change log and can be undone; "Fill from class
+tables" on demand. Browser test: as the DM map a column on a class, raise a
+character's level and see the spell slots change on the Spells Known page.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w2-c1-class-table.spec.ts`: it must sort after `v4-dm-only.spec.ts` and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-i1-inventory.spec.ts` or `e2e/w2-w1-wiki.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches.
+
+## Rules
+- Work only on the branch `c1-class-table-values`. Never commit or push to `main` or `wave-2`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, multi-plan.md) or CLAUDE.md.
+- Database: the mapping is stored on the class document. If that is a new field of the Class module, run `npm run schema:accept -w server` and commit `snapshot.json`; an entry in `versions.ts` should not be needed (if the check asks for one, write it as version 2 and say so). No table migration.
+- Ten other flows work at the same time on other tasks. You meet them in: `server/src/routers/entity.ts` (`applyClasses`: C2 fills the Class text from the class list in the same function, so keep your part a separate call), `server/src/schemas/character.ts` (I2 adds carry fields), `web/src/components/Classes.tsx` (C2), `snapshot.json`. Keep your
+  changes in those files small and local (put new code into new files where you can), so the
+  merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`), not by hiding things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm test`,
+  `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `C1:`, then `git push -u origin c1-class-table-values`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

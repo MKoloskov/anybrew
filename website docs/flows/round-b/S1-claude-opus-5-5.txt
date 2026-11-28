@@ -1,0 +1,161 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-2:refs/remotes/origin/wave-2 &&
+git checkout -b s1-spell-schema origin/wave-2` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` sections 4.3, 6 and 12; `server/src/schemas/library.ts` (the `spell` type), `types.ts` (the field types), `fingerprint.ts` and the top of `versions.ts`; `server/src/routers/entity.ts` (`checkValue`); `web/src/components/EntityEditor.tsx` (`FieldInput`: how each field type is edited and read); `web/src/components/libraries.tsx` and `Lists.tsx` (the spells set-up of the library browser).
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`). `wave-2` already
+holds the first round of this wave, built yesterday: the inventory (`web/src/components/Inventory.tsx`,
+`server/src/inventory.ts`), the library browser for Features and Spells (`web/src/components/Lists.tsx`,
+`libraries.tsx`), the wiki (`server/src/wiki.ts`, `web/src/components/WikiTree.tsx`), glossary terms in
+long texts (`GlossaryText.tsx`), bulk translation, the login pictures and schema change version 1.
+
+## Task S1: the Spell schema with the owner's 25 properties; Component and Quality
+What exists today: a spell has Circle (`circle`, a number, 0 is a cantrip), Casting (`action`, free
+text as imported), Tags, Summary and Description. 32 spells are in the owner's live data with
+these fields. The Spells tab is the library browser with the columns Name, Circle, Casting and
+Characters and folders by circle.
+
+The owner's notes, as they stand in the Obsidian vault (the vault is the master copy for spells):
+
+--- _Schema/Spell.md: every spell follows this note ---
+| Property | Type | Possible values |
+|---|---|---|
+| `level` | Number | 0-9 |
+| `school` | Dropdown (one value) | Abjuration · Conjuration · Divination · Enchantment · Evocation · Illusion · Necromancy · Transmutation |
+| `domain` | List (several values) | Arcane · Primal · Divine |
+| `available_to` | List (several values) | Barbarian · Bard · Cleric · Druid · Fighter · Monk · Paladin · Ranger · Rogue · Sorcerer · Warlock · Wizard |
+| `l33tness` | Dropdown (one value) | S · A · B · C · D |
+| `scarcity` | Dropdown (one value) | Common · Uncommon · Rare · Very Rare · Fabled |
+| `legality` | Dropdown (one value) | Open · Licensed · Restricted · Controlled · Forbidden |
+| `access_tier` | Dropdown (one value) | Common · Class · Specialist / Subclass · Unique |
+| `casting_time` | List (several values) | Reaction · Bonus · Standard · Full-round · N rounds · 1 minute · 1 minute or more · Ritual |
+| `ritual` | Yes / No | Yes · No |
+| `components` | Text | free text |
+| `duration` | Text | free text |
+| `concentration` | Dropdown (one value) | No · Yes |
+| `drop_effect` | Dropdown (one value) | Fizzle · Stay · Detonate |
+| `range` | Text | free text |
+| `attack_save` | Text | free text |
+| `result_template` | Dropdown (one value) | Basic damage · Save negates · Control · Check result · Attack |
+| `incapacitation` | Dropdown (one value) | Yes · No |
+| `caster_check` | Text | free text |
+| `dodge_parry` | Dropdown (one value) | Dodge · Parry · None |
+| `specialization` | Text | free text |
+| `scroll_cost` | Text | free text |
+| `source` | Text | free text |
+| `imported_from` | Text | free text |
+| `status` | Dropdown (one value) | draft · placed |
+
+Notes of the owner on them: `l33tness` is the owner's ranking, S (best) to D (very bad).
+`scarcity` is how hard it is to find one for sale, not how strong it is. `legality` is the
+regulatory status (Open: freely sold; Licensed: needs a permit; Restricted: sale limited to
+authorized bodies; Controlled: possession is logged; Forbidden: banned). `scroll_cost` is a
+price decided by level first and legality second.
+
+--- _Schema/Component.md: every crafting component follows this note ---
+| Property | Type | Possible values | Meaning |
+|---|---|---|---|
+| `role` | List | Base · Power source · Modifier | What the component does in a craft (a component can have several roles) |
+| `qualities` | Links to notes | notes in `Crafting/Qualities/` | What the component is about; decides which effects it can produce |
+| `potency` | Number | 0-9 | The strongest effect it can power, as a spell level |
+| `stability` | Dropdown | Stable · Unstable · Wild | How well it behaves; Unstable and Wild raise the DC |
+| `measures` | Text | free text | How many measures one harvest gives |
+| `harvest` | Text | free text | Check and DC to harvest it properly |
+| `scarcity` | Dropdown | Common · Uncommon · Rare · Very Rare · Fabled | How hard it is to find for sale (same scale as spells) |
+| `legality` | Dropdown | Open · Licensed · Restricted · Controlled · Forbidden | Same scale as spells |
+| `price` | Text | free text | Market price per measure, in $ |
+| `source` | Text | free text | Creature (with CR), plant, mineral, place |
+| `status` | Dropdown | draft · placed | |
+
+--- _Schema/Quality.md: every crafting quality follows this note ---
+| Property | Type | Possible values | Meaning |
+|---|---|---|---|
+| `kind` | Dropdown | Element · Creature trait · Form · Concept | Where the quality comes from |
+| `forces_random` | Yes / No | | Yes: an item with this quality uses a random effect table even when a specialist makes it |
+| `opposed_to` | Links to notes | other qualities | Combining opposed qualities raises the DC |
+| `status` | Dropdown | draft · placed | |
+The body of a quality note: one or two lines on what the quality is about, and an effect ladder
+(a d6 table from weak to strong).
+
+What to build:
+1. A new field type for "List (several values)": several of a fixed list of options, stored as
+   the chosen option values, edited as tick boxes or chips and read as a line of text. Add it
+   everywhere a field type is handled (types, value check, schema fingerprint, editor, read
+   view, sheet search).
+2. The spell type gets the 25 properties. `level` is the existing `circle` (keep the id and the
+   label "Circle"; no data moves). Keep `action` (label "Casting (as imported)") next to the new
+   `casting_time`, so no imported text is lost. The other properties are new fields with the ids
+   of the note; dropdowns are choices with exactly the options of the note, `ritual` is yes / no.
+   Give every field a Russian label like the existing ones. Group the fields on the spell page
+   so it reads well: what it is (circle, school, domain, available to, access tier), casting
+   (casting time, ritual, components, range, duration, concentration, drop effect), effect
+   (attack / save, result template, incapacitation, caster check, dodge / parry,
+   specialization), world (l33tness, scarcity, legality, scroll cost), and source (source,
+   imported from, status). `l33tness`, `imported_from` and `status` are the DM's working notes:
+   DM-only by default.
+3. The Spells browser: School and "Available to" join as columns and filters, and "by school"
+   as a second way to file folders (the browser already offers a choice when a section has
+   several). The search also reads school and the classes.
+4. Two new entity types for the crafting data, Component and Quality, with the properties of
+   their notes. `qualities` and `opposed_to` are links between entities (pick the link kinds),
+   not fields. Register the types and test them on the server; they get NO tab and no screen
+   in this task, since the tab bar is full: say so in the report as a new task.
+5. Everything stays visible as before: new spell fields follow the spell's audience, except
+   the three DM-only ones.
+
+Out of scope: more filters, saved views and school colour dots (task S2); spell lists (S3, built
+by another flow now); the Obsidian import (S6); filling values in.
+
+## Tests
+Server tests: every new field takes its valid values and refuses others; the several-values type
+refuses an unknown option and a value that is not a list; a player does not receive the three
+DM-only fields; the list rows carry school and the classes only when visible; Component and
+Quality can be created by the DM, linked, exported and imported. The schema guard test passes.
+Browser test: as the DM set school, several classes and a casting time on a spell,
+see them in Read mode, filter by school, file folders by school; as a player the DM-only
+fields are absent.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w2-s1-spell-properties.spec.ts`: it must sort after `v4-dm-only.spec.ts` and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-i1-inventory.spec.ts` or `e2e/w2-w1-wiki.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches.
+
+## Rules
+- Work only on the branch `s1-spell-schema`. Never commit or push to `main` or `wave-2`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, multi-plan.md) or CLAUDE.md.
+- Database: you add fields, a field type and two types. Follow the top of `versions.ts`: run `npm run schema:check -w server`; if it only needs a new snapshot, run `npm run schema:accept -w server`. If it asks for an entry (the label change needs none), write it as version 2; the coordinator gives it its final number at the merge. No table migration.
+- Ten other flows work at the same time on other tasks. You meet them in: `server/src/schemas/library.ts` and `snapshot.json` (I2 and I5 add item fields), `web/src/components/libraries.tsx` (S3 adds spell lists to the spells set-up: keep your additions as separate entries), `web/src/components/EntityEditor.tsx` (`FieldInput`; C2 and W2 also touch this file), `server/src/routers/entity.ts` (`checkValue`, `linkInfo`). Keep your
+  changes in those files small and local (put new code into new files where you can), so the
+  merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`), not by hiding things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm test`,
+  `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `S1:`, then `git push -u origin s1-spell-schema`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.
