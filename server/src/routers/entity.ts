@@ -2,6 +2,7 @@ import { TRPCError } from '@trpc/server';
 import { and, desc, eq, isNull, or } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { z } from 'zod';
+import { classFills, fillableFields, filledBy, fillsOf, proposeFills } from '../class-fills';
 import { CLASS_MODULE, classFile, classPicks, featureKey, parseSaves, picksOf, tableRowFor, type ClassPick } from '../classes';
 import type { DB } from '../db';
 import { campaigns, changes, entities, files, links, members, systems, translations, users, type ChangeTarget } from '../db/schema';
@@ -252,6 +253,19 @@ function applyClasses(tx: Tx, row: EntityRow, viewer: Viewer, before: ClassPick[
 }
 
 /**
+ * Sets the sheet fields that the class tables fill, from the line of each class table for the
+ * character's level in that class. Each field is its own logged change. Returns how many changed.
+ */
+function fillFromClassTables(tx: Tx, row: EntityRow, viewer: Viewer, picks: ClassPick[], userId: string): number {
+  const current = loadEntity(tx, row.id);
+  const classes = picks.flatMap((p) => {
+    const doc = classOf(tx, viewer, row.systemId, p.classId);
+    return doc ? [{ values: doc.values, level: p.level }] : [];
+  });
+  return classFills(schemaOf(current), current.values, classes).filter((f) => writeField(tx, row.id, f.fieldId, f.value, userId)).length;
+}
+
+/**
  * The rules tables of a system that formulas can read, found by their formula name.
  * They are loaded on first use only, and read whatever the viewer may see: a table that feeds
  * sheets is game rules, not a secret.
@@ -462,6 +476,7 @@ export const entityRouter = router({
       ctx.db.transaction((tx) => {
         const changed = writeField(tx, row.id, field.id, value, ctx.user.id);
         if (changed && field.type === 'classes') applyClasses(tx, row, viewer, picksOf(row.values[field.id]), picks, ctx.user.id);
+        if (changed && field.type === 'classes') fillFromClassTables(tx, row, viewer, picks, ctx.user.id);
       });
       return { ok: true };
     }),
@@ -817,6 +832,8 @@ export const entityRouter = router({
         subclassTitle: text(values.subclass_title),
         subclasses: Array.isArray(values.subclasses) ? (values.subclasses as string[]) : [],
         tableRow: tableRowFor(values.table, pick.level),
+        // The sheet fields this class fills from its table.
+        fills: filledBy(values),
         features: features
           .filter(
             (f) =>
@@ -827,6 +844,28 @@ export const entityRouter = router({
           .sort((a, b) => (a.info.tier ?? 1) - (b.info.tier ?? 1) || a.name.localeCompare(b.name)),
       };
     });
+  }),
+
+  /**
+   * "Fill from class tables": sets the fields the class tables fill, for the classes and levels the
+   * character has now. Whoever may change the classes may do this.
+   */
+  fillFromClasses: authedProcedure.input(z.object({ id: z.string() })).mutation(({ ctx, input }) => {
+    const { row, viewer } = loadVisible(ctx.db, ctx.user.id, input.id);
+    if (!toDto(ctx.db, row, viewer).editableFields.includes('classes')) throw new TRPCError({ code: 'FORBIDDEN' });
+    const picks = picksOf(row.values.classes);
+    return { changed: ctx.db.transaction((tx) => fillFromClassTables(tx, row, viewer, picks, ctx.user.id)) };
+  }),
+
+  /**
+   * For the mapping on a class document: the sheet fields a column may fill, the mapping as it is
+   * stored, and, while it is empty, the spell slot columns proposed for the spell slot fields.
+   */
+  classFillOptions: authedProcedure.input(z.object({ id: z.string() })).query(({ ctx, input }) => {
+    const { row, viewer } = loadVisible(ctx.db, ctx.user.id, input.id);
+    const values = toDto(ctx.db, row, viewer).values;
+    const fills = fillsOf(values);
+    return { fields: fillableFields(), fills, proposal: fills.length ? [] : proposeFills(values.table) };
   }),
 
   /**

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useBilingual } from '../lang';
 import { trpc, type Out } from '../trpc';
+import { FillFromTables } from './ClassFills';
 
 export type ClassPick = { classId: string; subclass: string | null; level: number };
 type Review = Out['entity']['importClass'];
@@ -129,6 +130,7 @@ export function ClassesInput({ entityId, systemId, value, disabled, onSave: save
           each level are listed under Features.
         </p>
       )}
+      {!disabled && picks.length > 0 && <FillFromTables entityId={entityId} />}
     </div>
   );
 }

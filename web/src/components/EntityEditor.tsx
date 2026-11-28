@@ -6,6 +6,7 @@ import { Label, useBilingual, useLang } from '../lang';
 import { AudiencePicker, describeAudience } from './AudiencePicker';
 import { entityMark, nodeMark, VisChip } from './Visibility';
 import { ClassesInput } from './Classes';
+import { ClassFillsInput, FromClass, useClassFilled } from './ClassFills';
 import { CustomFields, type CustomGroup } from './CustomFields';
 import { Inventory, linkChangeText } from './Inventory';
 import { LinksPanel } from './LinksPanel';
@@ -97,6 +98,8 @@ function isEmpty(value: unknown): boolean {
 export function EntityEditor({ entityId, system, noun, onClose, back, page, pageHref, above, below }: Props) {
   const utils = trpc.useUtils();
   const entity = trpc.entity.get.useQuery({ id: entityId }, { refetchInterval: 10_000 });
+  // The fields of a character that its class tables fill, marked "from class".
+  const classFilled = useClassFilled(entityId, entity.data?.typeKey === 'character');
   const isDm = system.role === 'dm';
   const refresh = () => {
     void utils.entity.get.invalidate({ id: entityId });
@@ -292,6 +295,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
           loadMessage={talentMessage}
         />
       );
+    if (e.typeKey === 'rule' && node.id === 'class_fills')
+      return <ClassFillsInput entityId={e.id} table={e.values.table ?? null} disabled={disabled} onSave={onSave} />;
     if (node.type === 'classes') return <ClassesInput entityId={e.id} systemId={e.systemId} value={value} disabled={disabled} onSave={onSave} />;
     if (node.type === 'gallery')
       return (
@@ -379,6 +384,7 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
               <label key={c.id} className="match-target rounded-md px-1" {...mark(c.id)}>
                 <span className="block text-xs text-muted">
                   <Label text={c.label} ru={c.ru} />
+                  {classFilled.has(c.id) && <FromClass fieldId={c.id} />}
                 </span>
                 {input(c)}
               </label>
@@ -418,6 +424,7 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
         <div className="mb-1 flex items-center justify-between gap-2">
           <span className="label mb-0">
             <Label text={node.label} ru={node.ru} />
+            {classFilled.has(node.id) && <FromClass fieldId={node.id} />}
             {editing && node.dmEditOnly && <span className="ml-1 text-muted">(set by the DM)</span>}
           </span>
           {pickerFor(node)}
