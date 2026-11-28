@@ -3,6 +3,7 @@ import { character, characterModules } from './character';
 import { glossary } from './glossary';
 import { feature, item, spell } from './library';
 import { rule, ruleModules } from './rule';
+import { spelllist } from './spelllist';
 import type { EntitySchema, SchemaGroup, SheetModule } from './types';
 import { wiki } from './wiki';
 
@@ -41,6 +42,7 @@ const registry = new Map<string, EntitySchema>([
   [rule.key, rule],
   [feature.key, feature],
   [spell.key, spell],
+  [spelllist.key, spelllist],
   [item.key, item],
   [glossary.key, glossary],
   [wiki.key, wiki],

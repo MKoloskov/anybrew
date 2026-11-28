@@ -9,6 +9,7 @@ import { campaigns, changes, entities, files, links, members, systems, translati
 import { evaluate, type Tables } from '../formula';
 import { linkDataFor, nextLinkData } from '../inventory';
 import { searchInfo } from '../list-info';
+import { checkListLink, listsFor } from '../spell-lists';
 import { cleanHtml, htmlToText } from '../richtext';
 import { effectiveSchema, getSchema, listModules, listSchemas } from '../schemas';
 import { CARD_FIELDS, type CardFieldKey } from '../schemas/character';
@@ -362,6 +363,7 @@ export const entityRouter = router({
       const holders = holdersOf(ctx.db, input.systemId, viewer);
       const card = cardsOf(ctx.db, input.systemId, viewer);
       const parentOf = parentsFor(ctx.db, input.systemId, viewer);
+      const listsOf = listsFor(ctx.db, input.systemId, viewer);
       return ctx.db
         .select()
         .from(entities)
@@ -396,6 +398,8 @@ export const entityRouter = router({
           // The parent of a wiki page, only when the viewer may see the parent.
           parentId: row.typeKey === WIKI ? parentOf(row.id) : null,
           wiki: row.typeKey === WIKI ? wikiInfo(seen) : null,
+          // The spell lists a spell is in, only those the viewer may see.
+          listIds: row.typeKey === 'spell' ? listsOf(row.id) : [],
         }));
     }),
 
@@ -978,6 +982,7 @@ export const entityRouter = router({
         requireDm(from.viewer);
         checkParent(ctx.db, from.row, to.row);
       }
+      checkListLink(ctx.db, input.kind, from.row, to.row);
       const data = nextLinkData(input.kind, {}, input.data, to.row, to.viewer);
       const id = nanoid();
       ctx.db.transaction((tx) => {

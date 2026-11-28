@@ -1,5 +1,5 @@
 import { isClassFeature, plural } from '../features';
-import { characterFilter, distinct, holdersColumn, NONE, valueFilter, type LibraryConfig, type LibraryFolder, type ListRow } from './Lists';
+import { characterFilter, distinct, holdersColumn, NONE, valueFilter, type LibraryConfig, type LibraryContext, type LibraryFilter, type LibraryFolder, type ListRow } from './Lists';
 
 // How each section of the library is browsed: its columns, filters, search and folders.
 // A section listed here gets the library browser; the others stay plain lists.
@@ -85,6 +85,29 @@ function circleFolders(shown: ListRow[]): LibraryFolder[] {
   ];
 }
 
+/** A folder per spell list, the lists by name; a spell in two lists is in both folders. Spells in no list go to the last folder. */
+function listFolders(shown: ListRow[], ctx: LibraryContext): LibraryFolder[] {
+  const known = new Set(ctx.spellLists.map((l) => l.id));
+  return [
+    ...[...ctx.spellLists]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((l) => ({ id: `spells:list:${l.id}`, title: l.name, rows: byName(shown.filter((e) => e.listIds.includes(l.id))) }))
+      .filter((f) => f.rows.length > 0),
+    ...(shown.some((e) => !e.listIds.some((id) => known.has(id)))
+      ? [{ id: 'spells:list:none', title: 'In no list', rows: byName(shown.filter((e) => !e.listIds.some((id) => known.has(id)))) }]
+      : []),
+  ];
+}
+
+/** The "List" filter of the Spells tab: spells in a chosen spell list. */
+const listFilter: LibraryFilter = {
+  key: 'list',
+  label: 'List',
+  options: (_rows, ctx) => ctx.spellLists.map((l) => ({ value: l.id, label: l.name })),
+  match: (e, wanted) => (wanted === NONE ? e.listIds.length === 0 : e.listIds.includes(wanted)),
+  withNone: true,
+};
+
 const spells: LibraryConfig = {
   plural: 'spells',
   noun: 'spell',
@@ -97,10 +120,14 @@ const spells: LibraryConfig = {
   filters: [
     valueFilter('circle', 'Circle', (e) => e.info.circle, { show: (v) => circleName(Number(v)), withNone: true }),
     valueFilter('action', 'Casting', (e) => e.info.action, { withNone: true }),
+    listFilter,
     characterFilter,
   ],
   search: (e) => [e.name, e.nameRu, ...e.info.tags, e.info.summary],
-  groupings: [{ key: 'circle', label: 'circle', folders: circleFolders }],
+  groupings: [
+    { key: 'circle', label: 'circle', folders: circleFolders },
+    { key: 'list', label: 'list', folders: listFolders },
+  ],
   folderRow: (e, { bilingual }) => (
     <>
       {bilingual(e.name, e.nameRu)}

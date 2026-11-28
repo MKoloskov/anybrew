@@ -41,6 +41,8 @@ export type LibraryContext = {
   holders: (e: ListRow) => string[];
   /** The characters the viewer may see. */
   characters: { id: string; name: string }[];
+  /** The spell lists the viewer may see. */
+  spellLists: { id: string; name: string }[];
   bilingual: (name: string, nameRu: string | null) => React.ReactNode;
 };
 
@@ -75,7 +77,7 @@ export type LibraryFilter = {
 export type LibraryFolder = { id: string; title: string; rows?: ListRow[]; children?: LibraryFolder[] };
 
 /** One way to file the rows into folders. A section with several offers a choice. */
-export type LibraryGrouping = { key: string; label: string; folders: (shown: ListRow[]) => LibraryFolder[] };
+export type LibraryGrouping = { key: string; label: string; folders: (shown: ListRow[], ctx: LibraryContext) => LibraryFolder[] };
 
 /** How one section of the library is browsed. */
 export type LibraryConfig = {
@@ -161,6 +163,7 @@ export function LibraryBrowser({ system, library, rows, selectedId, href }: Libr
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [sort, setSort] = useState<{ key: string; down: boolean }>({ key: 'name', down: false });
 
+  const spellLists = trpc.entity.list.useQuery({ systemId: system.id, typeKey: 'spelllist' }, { enabled: library.noun === 'spell', refetchInterval: 10_000 });
   const characterName = useMemo(() => new Map((characters.data ?? []).map((c) => [c.id, c.name])), [characters.data]);
   const ctx: LibraryContext = {
     holders: (e) =>
@@ -169,6 +172,7 @@ export function LibraryBrowser({ system, library, rows, selectedId, href }: Libr
         .filter((n): n is string => !!n)
         .sort(),
     characters: (characters.data ?? []).map((c) => ({ id: c.id, name: c.name })),
+    spellLists: (spellLists.data ?? []).map((l) => ({ id: l.id, name: l.name })),
     bilingual,
   };
 
@@ -345,7 +349,7 @@ export function LibraryBrowser({ system, library, rows, selectedId, href }: Libr
           </tbody>
         </table>
       ) : (
-        <div className="space-y-1">{chosenGrouping?.folders(shown).map((f) => folder(f))}</div>
+        <div className="space-y-1">{chosenGrouping?.folders(shown, ctx).map((f) => folder(f))}</div>
       )}
       {rows.length > 0 && shown.length === 0 && <p className="muted mt-2">Nothing matches.</p>}
     </div>
