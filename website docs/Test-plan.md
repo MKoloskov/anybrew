@@ -256,6 +256,27 @@ Decided by the flow:
 - Adding or removing an item cannot be undone from History, only a change of its data.
 - The container is a typed name on each item; renaming a container means retyping it on its items.
 
+### W5 — session logs and the campaign summary (merged 2026-11-28)
+
+As the DM, on the Story tab:
+- [ ] The switch Beats / Sessions / Summary is above the list; Back and a reload keep the view.
+- [ ] Under Sessions, "New session log…" adds a log; it opens in Edit and carries "DM only".
+- [ ] After a session number and a date are typed, the list shows "Session N · date" and sorts the logs newest first.
+- [ ] In Edit, "Story beats touched" lets you choose a beat and add it; × removes it. The beat's page lists the log under "Sessions".
+- [ ] Under Summary, with a campaign chosen, you can write the overview; the beats are listed by status with counts, and the last five logs with their first lines.
+
+As a player, also on a phone:
+- [ ] Sessions shows only the logs opened to you, without the Secrets and without hidden beats.
+- [ ] Summary shows the overview of your campaign only, and its counts include only beats you may see.
+- [ ] Nothing gets wider than the screen.
+
+Decided by the coordinator and the flow:
+- No new tab: the logs and the summary are views of the Story tab.
+- A new log is DM-only until the DM opens it, like a story beat.
+- The Date is a short text, so any way of writing a date fits; the logs are sorted by session number.
+- The campaign overview takes no @mentions.
+- With no campaign chosen, the Summary shows the overviews of all campaigns the reader belongs to, read-only.
+
 ### W2 — @mentions and "Mentioned in" (merged 2026-11-28)
 
 As the DM, in a formatted text (for example the Text of a wiki page), in Edit:
