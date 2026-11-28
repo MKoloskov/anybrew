@@ -9,16 +9,14 @@ import { registerArchiveRoutes } from '../src/archive';
 import { entities, files, members as membersTable, systems, users } from '../src/db/schema';
 import { registerFileRoutes } from '../src/files';
 import { client, code, world, type Client } from './helpers';
+import { testDir } from './tmp';
 
 // Import of a System that keeps its ids, "restore" (task F17): from one server to another that does not hold it.
 
-// Inside the repository's ignored data folder, not the system temp folder (CLAUDE.md Rule 5).
-const tmpRoot = path.resolve(import.meta.dirname, '../data/test-tmp');
 const dirs: string[] = [];
 afterAll(() => dirs.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
 const tempDir = () => {
-  fs.mkdirSync(tmpRoot, { recursive: true });
-  const dir = fs.mkdtempSync(path.join(tmpRoot, 'restore-'));
+  const dir = testDir('restore-');
   dirs.push(dir);
   return dir;
 };
