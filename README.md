@@ -38,11 +38,12 @@ It copies the live database and pictures once into `server\data\branches\<branch
 
 ## Checks
 
-GitHub Actions runs the type check, the server tests, the schema check, the migration numbering check and the browser tests on every push and pull request (`.github\workflows\ci.yml`). A failed run shows as a red mark on the commit and the branch, and its browser test report can be downloaded from the run.
+GitHub Actions runs the type check, the lint, the server tests, the schema check, the migration numbering check and the browser tests on every push and pull request (`.github\workflows\ci.yml`). A failed run shows as a red mark on the commit and the branch, and its browser test report can be downloaded from the run.
 
 | Command | What it proves |
 |---|---|
 | `npm run typecheck` | The TypeScript of the server and of the web app compiles. |
+| `npm run lint` | ESLint (`eslint.config.js`) finds no error in `server`, `web` and `e2e`: unused code, unsafe `any`, the rules of React hooks. |
 | `npm test` | Server tests: accounts, invites, the change log, export/import, that a player cannot receive hidden data through any endpoint, and that campaigns and Systems stay closed to outsiders. |
 | `npm run test:browser` | A real browser plays a DM and two players of different campaigns through setup, invites, a note with secret parts, the campaign wall, history and undo. Screenshots land in `e2e\screenshots`. Each run has its own database and pictures in `server\data\e2e`. |
 | `npm run schema:check -w server` | The schemas in the code match the accepted snapshot. After a schema change it lists what the change needs (see the top of `server\src\schemas\versions.ts`). |

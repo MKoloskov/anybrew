@@ -1,4 +1,4 @@
-# Checks every push and pull request (task F11): type check, server tests, schema check, migration numbering, browser tests.
+# Checks every push and pull request (task F11): type check, lint, server tests, schema check, migration numbering, browser tests.
 # A failed run shows as a red mark on the commit, the branch and the pull request.
 name: CI
 
@@ -28,6 +28,9 @@ jobs:
 
       - name: Type check (server and web)
         run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
 
       - name: Server tests
         run: npm test

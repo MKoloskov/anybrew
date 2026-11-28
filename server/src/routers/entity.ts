@@ -1014,7 +1014,7 @@ export const entityRouter = router({
         subclass_title: data.subclassTitle,
         subclasses: data.subclasses,
       });
-      let ruleId = oldRule?.id ?? nanoid();
+      const ruleId = oldRule?.id ?? nanoid();
       ctx.db.transaction((tx) => {
         const upsert = (old: EntityRow | undefined, id: string, typeKey: string, name: string, nameRu: string | null, modules: string[], values: Record<string, unknown>) => {
           if (old) {
