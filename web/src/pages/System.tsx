@@ -10,6 +10,7 @@ import { LIBRARIES } from '../components/libraries';
 import { SpellListsPanel } from '../components/SpellLists';
 import { LibraryBrowser, type ListRow } from '../components/Lists';
 import { entityMark, VisChip } from '../components/Visibility';
+import { StoryTab } from '../components/StoryTab';
 import { WikiTab } from '../components/WikiTree';
 import { LangProvider, useBilingual, type Lang } from '../lang';
 import { ENTITY_TABS, type EntityTabDef } from '../tabs';
@@ -96,14 +97,14 @@ export function SystemPage({ systemId, tab, entityId, page, user }: Props) {
             </Link>
           </nav>
         ) : (
-        <nav className="flex flex-wrap md:gap-x-1">
+        <nav className="flex max-w-full overflow-x-auto md:flex-wrap md:gap-x-1 md:overflow-visible">
           {tabs.map((t) => (
             <Link
               key={t.key}
               href={`/s/${c.id}/${t.key}`}
               aria-current={tab === t.key ? 'page' : undefined}
               title={t.label}
-              className={`relative flex items-center gap-1.5 border-b-2 px-1.5 pt-1.5 pb-2.5 text-sm font-medium md:px-3 ${
+              className={`relative flex shrink-0 items-center gap-1.5 border-b-2 px-1 pt-1.5 pb-2.5 text-sm font-medium md:px-3 ${
                 tab === t.key ? 'border-accent text-bar-fg' : 'border-transparent text-bar-fg/70 hover:text-bar-fg'
               }`}
             >
@@ -115,7 +116,7 @@ export function SystemPage({ systemId, tab, entityId, page, user }: Props) {
                 <span
                   data-requests-count
                   title={`${waiting.data.count} waiting for you`}
-                  className="absolute -top-0.5 right-0 rounded-full bg-accent px-1 text-[10px] leading-4 font-semibold text-accent-ink md:static md:px-1.5 md:text-xs md:leading-5"
+                  className="absolute top-0 right-0 rounded-full bg-accent px-1 text-[10px] leading-4 font-semibold text-accent-ink md:static md:px-1.5 md:text-xs md:leading-5"
                 >
                   {waiting.data.count}
                 </span>
@@ -183,6 +184,8 @@ export function SystemPage({ systemId, tab, entityId, page, user }: Props) {
         )
       ) : tab === 'wiki' ? (
         <WikiTab system={c} entityId={entityId} />
+      ) : tab === 'story' ? (
+        <StoryTab system={c} entityId={entityId} />
       ) : (
         <EntityTab
           key={tab}

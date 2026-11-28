@@ -9,6 +9,7 @@ export const ENTITY_TABS: EntityTabDef[] = [
   { key: 'rules', label: 'Rules', typeKey: 'rule', noun: 'rule', plural: 'rules' },
   { key: 'glossary', label: 'Glossary', typeKey: 'glossary', noun: 'term', plural: 'terms' },
   { key: 'wiki', label: 'Wiki', typeKey: 'wiki', noun: 'wiki page', plural: 'wiki pages' },
+  { key: 'story', label: 'Story', typeKey: 'storybeat', noun: 'story beat', plural: 'story beats' },
   { key: 'notes', label: 'Notes', typeKey: 'note', noun: 'note', plural: 'notes' },
 ];
 
