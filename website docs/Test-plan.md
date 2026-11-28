@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Test plan
 
-Last updated: 2026-11-28 (wave 2: the checks of round A are added as its tasks are merged).
+Last updated: 2026-11-28 (wave 2: the checks of rounds A and B are added as their tasks are merged).
 The owner's checks of what is built: what to do in the app, and what should happen. Automated tests already cover each of these; this list is for the owner's own eyes and hands.
 
 ## How to use it
@@ -255,6 +255,28 @@ Decided by the flow:
 - An own value can be given to text, number, yes / no, choice and list fields of an item, not to pictures.
 - Adding or removing an item cannot be undone from History, only a change of its data.
 - The container is a typed name on each item; renaming a container means retyping it on its items.
+
+### W4 — story beats (merged 2026-11-28)
+
+As the DM, on the new Story tab:
+- [ ] "New story beat…" adds a beat; it opens in Edit, is last in the list and carries "DM only".
+- [ ] The arrows move a beat up and down; dragging a beat onto another one moves it too. The first beat cannot go up.
+- [ ] The status choice in the list changes the status without opening the beat; the coloured dot and the word follow.
+- [ ] The search, the status filter and the campaign filter narrow the list.
+- [ ] In Edit, "Involved" lets you choose a character, a wiki page or another entry and add it; × removes it.
+- [ ] The page of an involved character or wiki page lists the beat under "Story beats", with its status and session number.
+
+As a player, also on a phone:
+- [ ] The Story tab shows only the beats opened to you, in the DM's order, each with its status as a word.
+- [ ] There are no arrows, no status choice and no Edit; the Secrets are not shown.
+- [ ] An opened beat lists only the involved entries you may see.
+- [ ] All the tab icons stay on one line; the bar can be pushed sideways when they do not fit.
+
+Decided by the coordinator and the flow:
+- "Story" is a tab of its own, between Wiki and Notes; the tab bar scrolls sideways on a phone and does not wrap.
+- A beat cannot involve another beat.
+- Moving a beat is a line in its History ("order"); the order itself cannot be typed.
+- A beat filed under a campaign is seen only by that campaign's players, like other entries.
 
 ### C1 — class table values fill sheet fields (merged 2026-11-28)
 
