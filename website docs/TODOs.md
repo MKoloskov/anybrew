@@ -37,15 +37,13 @@ Planned 2026-11-28 (owner: many tasks at once, checked together; `CLAUDE.md` Rul
 
 **Round A — done 2026-11-28:** eight flows side by side (F9, I1, S11, C3, S8, S9, W1, V7), all merged into `wave-2`. Their rows are in "Done", their checks in `Test-plan.md`.
 
-**Round B — started 2026-11-28, eleven flows; merged so far: F23, C2. The rows below are running or wait for their merge. Their prompts are in `website docs/flows/round-b`.** W5 moved to round C: it lists the story beats a session touched, which W4 builds in this round.
+**Round B — started 2026-11-28, eleven flows; merged so far: F23, C2, S3, I5. The rows below are running or wait for their merge. Their prompts are in `website docs/flows/round-b`.** W5 moved to round C: it lists the story beats a session touched, which W4 builds in this round.
 
 | Task | What | Model | Builds on |
 |---|---|---|---|
 | I2 + I4 | Inventory table columns and carried weight, one flow | Opus 5.5 | I1 |
 | I3 | Side panel for an item | Opus 5.5 | I1 |
-| I5 | One-off custom items | Sonnet 5.5 | I1 |
 | S1 | Spell schema, 25 properties; Component and Quality | Opus 5.5 | S11; the coordinator puts the text of the three Obsidian `_Schema` notes into the prompt |
-| S3 | Spell lists as entities | Sonnet 5.5 | S11 |
 | C1 | Class table values feed sheet fields | Opus 5.5 | — |
 | W2 | `@mentions` and "Mentioned in" | Fable 5.2 | W1 |
 | W4 | Story beats | Opus 5.5 | W1 |
@@ -149,7 +147,6 @@ Also in other tasks: portrait frames (cards in U2, sheet header in U3b), d20 div
 | I2 | Inventory table with chosen item columns (weight, scarcity, price, type). | P2 | 2 | Opus 5.5 (medium) |
 | I3 | Side panel: an item opens beside the character without leaving the sheet. Reused later for spells. | P2 | 3 | Opus 5.5 (medium) |
 | I4 | Carried weight total with encumbrance thresholds. | P2 | 2 | Sonnet 5.5 |
-| I5 | One-off custom items on a character. | P3 | 2 | Sonnet 5.5 |
 | I6 | Enter the bag names that the Chronica export lost, once containers exist (I1). | P4 | 1 | Owner |
 
 ## S. Spellbook, glossary, translation (phase 3)
@@ -158,7 +155,6 @@ Also in other tasks: portrait frames (cards in U2, sheet header in U3b), d20 div
 |---|---|---|---|---|
 | S1 | Generate the Spell schema (25 properties) from the Obsidian `_Schema\Spell.md` note; do the same for Component and Quality. | P2 | 3 | Opus 5.5 (medium) |
 | S2 | Spell table: filters on every structured field of S1, School and class lists as columns and folders, saved views taken from `Spell Compendium.base`. Builds on S11. | P2 | 3 | Opus 5.5 (medium) |
-| S3 | Spell lists as entities (class lists, homebrew lists). | P3 | 2 | Sonnet 5.5 |
 | S4 | Known and memorized marks with the source on the character's spells; slot tracking on the sheet. | P2 | 3 | Opus 5.5 (medium) |
 | S5 | Fill the 12 spell pages that were imported by name only (Command, Hex, Misty Step…). | P3 | 1 | Haiku 5.5 |
 | S6 | Obsidian re-import on demand: update what changed, imported rules read-only in the app. | P2 | 4 | Fable 5.2 |
@@ -216,6 +212,8 @@ Not tasks until the owner asks:
 
 | ID | Task | Finished |
 |---|---|---|
+| I5 | One-off custom items on a character (`PLAN.md` 4.2). "+ One-off item" on the Inventory page, in Edit, for whoever may edit the character, a player on their own character included: a name and a quantity. The server makes an ordinary Item and links it in one step (`entity.createOneOff`), marks it one-off (a field `oneoff` that only the server sets; new marker `serverOnly` on schema fields), gives it to the character's owner and shows it to the owner and the DM only. A player can create an item in no other way. A one-off item is left out of "+ Add item" for every character, carries a "one-off" mark on its row, and is listed on the Items tab apart, under "One-off items", for those who may see it. Removing it from the inventory deletes the item after a confirmation (the DM can restore it from "Deleted items", and it is then back in the inventory). On its page the DM can "Make a library item": the mark is cleared, the item is open to everyone and belongs to no one. 6 server tests in `server/test/oneoff.test.ts`, browser test `e2e/w2-i5-custom-items.spec.ts`. At the merge its change to who may edit a field was joined with C2's. The owner's check is I5 in `Test-plan.md`. Built by a cloud flow (Sonnet 5.5). In `wave-2`. | 2026-11-28 |
+| S3 | Spell lists as entities (`PLAN.md` 4.3). A new entity type `spelllist` with a description; only the DM makes lists, and a new list is open to players like spells. A spell is in a list through a link of kind `lists` from the list to the spell (`server/src/spell-lists.ts`); the server refuses any other pair and the same spell twice. The list rows of spells carry the ids of the lists the viewer may see. On the Spells tab: a "List" filter, "Folders by list" (a spell in two lists is in both folders, "In no list" last), and for the DM a "Spell lists..." panel to make, rename and delete lists (`web/src/components/SpellLists.tsx`). A spell's page has "In lists", where the DM adds or removes it in Edit; a list's page shows its spells by circle. Lists have no tab of their own. 7 server tests in `server/test/spell-lists.test.ts`, browser test `e2e/w2-s3-spell-lists.spec.ts`. The owner's check is S3 in `Test-plan.md`. Built by a cloud flow (Sonnet 5.5). In `wave-2`. | 2026-11-28 |
 | C2 | The free-text Class of a character follows its class list. Decided by the coordinator: the text is kept, not removed, because the 14 imported characters have only the text and no class list. While the class list is not empty the server writes the Class text from it whenever the list changes ("Wizard 5", "Wizard 5 / Fighter 2", a chosen subclass in brackets; `server/src/classText.ts`, `applyClassText` in `entity.ts`), as a logged change, and the field is read-only with the hint "Comes from the class list"; a typed text is refused then. With an empty class list the text stays as typed and editable; clearing the list keeps the last text. Cards and Home read the text as before. No schema change. 3 server tests in `server/test/class-text.test.ts`, browser test `e2e/w2-c2-class-text.spec.ts`. The owner's check is C2 in `Test-plan.md`. Built by a cloud flow (Sonnet 5.5). In `wave-2`. | 2026-11-28 |
 | F23 | `restore.test.ts` and `request-pictures.test.ts` make their folders through the helper `testDir` of `server/test/tmp.ts`, like the other server tests. Nothing else changed. Built by a cloud flow (Haiku 5.5). In `wave-2`. | 2026-11-28 |
 | I1 | Inventory on the character sheet (`PLAN.md` 4.2). The Inventory page shows the character's items in `web/src/components/Inventory.tsx`: rows grouped under their container (items in no container first), each with name, quantity, Equipped and Attuned, notes and the DM-only chip. Quantity, Equipped and Attuned are counters: whoever may edit the character changes them in Read mode too. In Edit: the container (typed, with the character's containers offered), notes, "This copy…" and removing. "This copy…" gives one copy its own name, Russian name and own values of the item's fields; the sheet shows them marked "this copy", and the library item is not changed. On the server a new procedure `entity.updateLink` changes the data of a link with the rights of link and unlink; for `owns` links the shape is checked (`server/src/inventory.ts`: quantity 0 to 9999, the two marks, container up to 80 characters, `note`, overrides checked against the item's fields), other link kinds stay free. Each change is one entry in the change log of the character, shown in History in words with the item's name, and the DM can undo it. An override of an item field the viewer may not see is not sent to them and survives their edits. The data travels in the export and both kinds of import unchanged. No database change. 7 server tests in `server/test/inventory.test.ts`, browser test `e2e/w2-i1-inventory.spec.ts` (DM, the owner on a phone, another player). At the merge its change to `entity.link` was joined with W1's. The owner's check is I1 in `Test-plan.md`. Built by a cloud flow (Opus 5.5). In `wave-2`. | 2026-11-28 |

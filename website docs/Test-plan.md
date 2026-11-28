@@ -256,6 +256,43 @@ Decided by the flow:
 - Adding or removing an item cannot be undone from History, only a change of its data.
 - The container is a typed name on each item; renaming a container means retyping it on its items.
 
+### S3 — spell lists (merged 2026-11-28)
+
+As the DM, on the Spells tab:
+- [ ] "Spell lists..." opens a panel: make a list ("Wizard"), rename it, make a second one and delete it.
+- [ ] On a spell's page, in Edit, "In lists" adds the spell to a list and takes it out again. Add two spells to the list.
+- [ ] The "List" filter shows only the spells of a list; "List: none" shows the spells in no list.
+- [ ] "Folders", then "Folders by list": a folder per list, and "In no list" last.
+- [ ] A click on a list's name opens its page with its description and its spells by circle.
+
+As a player:
+- [ ] The list and its spells are there, without any DM-only spell; there is no "Spell lists..." button.
+
+Decided by the flow:
+- Deleting a list leaves its spells untouched.
+- A list's page opens inside the Spells tab; lists have no tab of their own.
+
+### I5 — one-off items (merged 2026-11-28)
+
+As a player on your own character, on the Inventory page, on a phone:
+- [ ] In Edit, "+ One-off item": a name ("A sealed letter") and a quantity. It is in the inventory with a "one-off" mark.
+- [ ] Quantity, marks, container and notes work on it as on any item.
+- [ ] Its name opens its page, where you can rename it and write a description.
+- [ ] The cross removes it after a question that says it will be deleted.
+
+As the DM:
+- [ ] The Items tab lists it under "One-off items", apart from the library.
+- [ ] "+ Add item" on another character does not offer it.
+- [ ] On its page, "Make a library item" moves it into the library list, open to everyone.
+- [ ] A removed one-off item is under "Deleted items" on the Data tab; "Restore" puts it back into the character's inventory.
+
+As another player of the campaign:
+- [ ] Nothing of the one-off item is shown.
+
+Decided by the flow:
+- A one-off item of a character without an owner is seen by the DM only.
+- In Edit, an item's page shows a "One-off item" tick box that nobody can change by hand.
+
 ### C2 — the Class text follows the class list (merged 2026-11-28)
 
 As the DM, on a character:
