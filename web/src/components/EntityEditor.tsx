@@ -9,6 +9,7 @@ import { ClassesInput } from './Classes';
 import { CustomFields, type CustomGroup } from './CustomFields';
 import { Inventory, linkChangeText } from './Inventory';
 import { LinksPanel } from './LinksPanel';
+import { OneOffNote } from './OneOff';
 import { Gallery } from './Gallery';
 import { PageMenu, type SheetPage } from './SheetPages';
 import { D20Divider, FramedPortrait, HomeSummary } from './SheetViews';
@@ -752,6 +753,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
       {(e.schema.groups as Node[]).map((g) => renderNode(g, 0))}
 
       {below?.(editing)}
+
+      {e.typeKey === 'item' && e.values.oneoff === true && <OneOffNote id={e.id} isDm={isDm} onChanged={refresh} />}
 
       {['character', 'feature', 'spell', 'item'].includes(e.typeKey) && (
         <LinksPanel system={system} entityId={e.id} systemId={e.systemId} typeKey={e.typeKey} canEdit={e.canEdit && editing} canAddHolders={isDm && editing} />

@@ -37,6 +37,10 @@ function loadVisible(db: DB, userId: string, id: string): { row: EntityRow; view
   return { row, viewer };
 }
 
+function loadEntityOrNull(db: DB | Tx, id: string): EntityRow | undefined {
+  return db.select().from(entities).where(and(eq(entities.id, id), isNull(entities.deletedAt))).get();
+}
+
 function schemaOf(row: EntityRow) {
   const schema = effectiveSchema(row.typeKey, row.modules, row.customSchema);
   if (!schema) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: `Unknown entity type ${row.typeKey}` });
@@ -96,7 +100,7 @@ function toDto(db: DB, row: EntityRow, viewer: Viewer) {
     values,
     canEdit,
     editableFields: canEdit
-      ? visibleFields.filter((f) => f.type !== 'computed' && (viewer.role === 'dm' || !f.dmEditOnly)).map((f) => f.id)
+      ? visibleFields.filter((f) => f.type !== 'computed' && !f.serverOnly && (viewer.role === 'dm' || !f.dmEditOnly)).map((f) => f.id)
       : [],
     modules: closedTo(viewer, row) ? [] : row.modules,
     // Which modules exist is sheet-building information, so only the DM gets the list.
@@ -373,6 +377,8 @@ export const entityRouter = router({
           info: { ...linkInfo(seen), ...searchInfo(seen) },
           // What the card of a character shows, again only from fields this viewer may see.
           card: row.typeKey === 'character' ? card(seen) : null,
+          // An item a character's owner made for themselves: left out of the library choice, listed apart.
+          oneOff: row.typeKey === 'item' && seen.oneoff === true,
           // The characters that have this feature, spell or item, as far as the viewer may see them.
           holderIds: row.typeKey in LINK_KIND ? holders(row.id) : [],
           // A rules document that characters can take as a class.
@@ -976,9 +982,70 @@ export const entityRouter = router({
     const from = loadVisible(ctx.db, ctx.user.id, link.fromId);
     if (!canEditEntity(from.viewer, from.row)) throw new TRPCError({ code: 'FORBIDDEN' });
     if (link.kind === PARENT) requireDm(from.viewer);
+    const item = loadEntityOrNull(ctx.db, link.toId);
     ctx.db.transaction((tx) => {
+      // A one-off item has no life outside the inventory: removing it deletes the item. The link stays, so
+      // that when the DM restores the item it is back in the inventory.
+      if (link.kind === 'owns' && item?.typeKey === 'item' && item.values.oneoff === true) {
+        tx.update(entities).set({ deletedAt: Date.now() }).where(eq(entities.id, item.id)).run();
+        logChange(tx, item, ctx.user.id, 'delete', null, null, null);
+        return;
+      }
       tx.delete(links).where(eq(links.id, link.id)).run();
       logChange(tx, from.row, ctx.user.id, 'link', link.id, { kind: link.kind, toId: link.toId, data: link.data }, null);
+    });
+    return { ok: true };
+  }),
+
+  /**
+   * A one-off item of a character (PLAN 4.2): made and linked in one step by whoever may edit the
+   * character, a player on their own included. It belongs to the character's owner and is visible
+   * to the owner and the DM only.
+   */
+  createOneOff: authedProcedure
+    .input(z.object({ characterId: z.string(), name: z.string().trim().min(1).max(200), quantity: z.number().int().min(0).max(9999).default(1) }))
+    .mutation(({ ctx, input }) => {
+      const from = loadVisible(ctx.db, ctx.user.id, input.characterId);
+      if (from.row.typeKey !== 'character') throw new TRPCError({ code: 'BAD_REQUEST', message: 'Only a character has items' });
+      if (!canEditEntity(from.viewer, from.row)) throw new TRPCError({ code: 'FORBIDDEN' });
+      const now = Date.now();
+      const item = {
+        id: nanoid(),
+        systemId: from.row.systemId,
+        typeKey: 'item',
+        name: input.name,
+        nameRu: null,
+        ownerId: from.row.ownerId,
+        campaignIds: [],
+        visibility: DM_ONLY,
+        fieldVisibility: {},
+        modules: [],
+        customSchema: [],
+        values: { oneoff: true },
+        createdAt: now,
+        updatedAt: now,
+      };
+      const linkId = nanoid();
+      const data = { quantity: input.quantity };
+      ctx.db.transaction((tx) => {
+        tx.insert(entities).values(item).run();
+        logChange(tx, item, ctx.user.id, 'create', null, null, { name: item.name, typeKey: item.typeKey });
+        tx.insert(links).values({ id: linkId, systemId: item.systemId, fromId: from.row.id, kind: 'owns', toId: item.id, data, createdAt: now }).run();
+        logChange(tx, from.row, ctx.user.id, 'link', linkId, null, { kind: 'owns', toId: item.id, data });
+      });
+      return { id: item.id, linkId };
+    }),
+
+  /** The DM turns a one-off item into a library item: the mark is cleared, the item is open to everyone and belongs to no one. */
+  makeLibraryItem: authedProcedure.input(z.object({ id: z.string() })).mutation(({ ctx, input }) => {
+    const { row, viewer } = loadVisible(ctx.db, ctx.user.id, input.id);
+    requireDm(viewer);
+    if (row.typeKey !== 'item' || row.values.oneoff !== true) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Not a one-off item' });
+    ctx.db.transaction((tx) => {
+      writeField(tx, row.id, 'oneoff', null, ctx.user.id);
+      tx.update(entities).set({ visibility: EVERYONE, ownerId: null, updatedAt: Date.now() }).where(eq(entities.id, row.id)).run();
+      logChange(tx, row, ctx.user.id, 'visibility', null, row.visibility, EVERYONE);
+      logChange(tx, row, ctx.user.id, 'owner', null, row.ownerId, null);
     });
     return { ok: true };
   }),
@@ -1016,6 +1083,7 @@ export const entityRouter = router({
       const otherId = l.fromId === row.id ? l.toId : l.fromId;
       const other = ctx.db.select().from(entities).where(and(eq(entities.id, otherId), isNull(entities.deletedAt))).get();
       if (!other || !canSeeEntity(viewer, other) || closedTo(viewer, other)) continue;
+      const otherDto = toDto(ctx.db, other, viewer);
       out.push({
         id: l.id,
         kind: l.kind,
@@ -1027,7 +1095,9 @@ export const entityRouter = router({
           name: other.name,
           nameRu: other.nameRu,
           typeKey: other.typeKey,
-          info: linkInfo(toDto(ctx.db, other, viewer).values),
+          info: linkInfo(otherDto.values),
+          // A one-off item of a character (PLAN 4.2).
+          oneOff: other.typeKey === 'item' && otherDto.values.oneoff === true,
           // Who can see the other end, for the DM-only style of the row. Only the DM receives it.
           seenBy: viewer.role === 'dm' ? { ownerId: other.ownerId, visibility: other.visibility } : undefined,
         },

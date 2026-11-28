@@ -64,7 +64,7 @@ export function nextLinkData(kind: string, stored: Data, patch: Data, item: Enti
   if ('overrides' in patch) {
     const parsed = overrides.safeParse(patch.overrides ?? {});
     if (!parsed.success) throw bad('Overrides must hold a name, a Russian name and field values only');
-    const visible = new Map(visibleItemFields(item, viewer).map((f) => [f.id, f]));
+    const visible = new Map(visibleItemFields(item, viewer).filter((f) => !f.serverOnly).map((f) => [f.id, f]));
     const values: Data = {};
     for (const [id, raw] of Object.entries(parsed.data.values ?? {})) {
       const field = visible.get(id);
