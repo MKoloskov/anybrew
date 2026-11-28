@@ -287,7 +287,16 @@ function EntityTab({ system, entityId, def }: EntityTabProps) {
         {library ? (
           <LibraryBrowser system={system} library={library} rows={shown ?? []} selectedId={entityId} href={href} />
         ) : (
-          <ul className="space-y-1">{shown?.map(row)}</ul>
+          <>
+            <ul className="space-y-1">{shown?.filter((e) => !e.oneOff).map(row)}</ul>
+            {/* One-off items of characters, for the people who may see them: kept out of the library list. */}
+            {shown?.some((e) => e.oneOff) && (
+              <div className="mt-4" data-one-off-items>
+                <h3 className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">One-off items</h3>
+                <ul className="space-y-1">{shown.filter((e) => e.oneOff).map(row)}</ul>
+              </div>
+            )}
+          </>
         )}
       </aside>
       <main className={`min-w-0 ${entityId ? '' : 'hidden md:block'}`}>

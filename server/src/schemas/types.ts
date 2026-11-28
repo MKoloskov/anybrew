@@ -55,6 +55,8 @@ export type SchemaField = {
   ownerOnly?: boolean;
   /** Only the DM may edit, even on a player's own entity. */
   dmEditOnly?: boolean;
+  /** Set only by the server's own actions; nobody edits it through the sheet, the DM included. */
+  serverOnly?: boolean;
 };
 
 export type SchemaGroup = {

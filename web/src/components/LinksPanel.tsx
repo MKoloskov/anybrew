@@ -57,7 +57,7 @@ export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, canAd
   const fromClasses: LinkRow[] = (classInfo.data ?? [])
     .flatMap((c) => (c.found ? c.features : []))
     .filter((f, i, all) => all.findIndex((x) => x.id === f.id) === i && !linked.some((l) => l.direction === 'out' && l.other.id === f.id))
-    .map((f) => ({ id: `class:${f.id}`, kind: 'has', direction: 'out' as const, data: { fromClass: true }, other: { ...f, typeKey: 'feature' } }));
+    .map((f) => ({ id: `class:${f.id}`, kind: 'has', direction: 'out' as const, data: { fromClass: true }, other: { ...f, typeKey: 'feature', oneOff: false } }));
   const rows = [...linked, ...fromClasses];
 
   const row = (l: LinkRow, removable: boolean) => {
@@ -211,7 +211,7 @@ export function AddLink(props: AddLinkProps) {
         + Add {noun}
       </button>
     );
-  const free = (list.data ?? []).filter((x) => !props.taken.has(x.id) && (!props.accept || props.accept(x.info)));
+  const free = (list.data ?? []).filter((x) => !props.taken.has(x.id) && !x.oneOff && (!props.accept || props.accept(x.info)));
   return (
     <form
       className="mt-2 flex flex-wrap items-center gap-2"

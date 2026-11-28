@@ -72,6 +72,8 @@ export const item: EntitySchema = {
       id: 'item',
       label: 'Item',
       children: [
+        // Yes on an item a character's owner made for themselves (PLAN 4.2); set and cleared by the server only.
+        { ...f('oneoff', 'One-off item', 'boolean', 'Единичный предмет'), serverOnly: true },
         f('weight', 'Weight (lb)', 'number', 'Вес (фунты)'),
         f('value', 'Value ($)', 'number', 'Цена ($)'),
         f('tags', 'Tags', 'list', 'Теги'),

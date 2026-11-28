@@ -3,6 +3,7 @@ import { Link } from 'wouter';
 import { useBilingual } from '../lang';
 import { trpc, type Out, type SchemaNode, type System } from '../trpc';
 import { AddLink } from './LinksPanel';
+import { AddOneOff } from './OneOff';
 import { RichTextEditor, RichTextView } from './RichText';
 import { entityMark, VisChip } from './Visibility';
 
@@ -21,7 +22,7 @@ function itemFields(nodes: readonly SchemaNode[]): ItemField[] {
   return nodes.flatMap((n) => {
     const node = n as unknown as { kind: string; children?: SchemaNode[] } & ItemField;
     if (node.kind === 'group') return itemFields(node.children ?? []);
-    return OVERRIDABLE.has(node.type) ? [node] : [];
+    return OVERRIDABLE.has(node.type) && !(node as { serverOnly?: boolean }).serverOnly ? [node] : [];
   });
 }
 
@@ -133,7 +134,11 @@ export function Inventory({ system, entityId, systemId, canChange, editing }: Pr
                 fields={fieldsOf.get(l.other.id) ?? []}
                 containers={containers}
                 onRemove={() =>
-                  confirm(`Remove “${l.other.name}” from this character? The item itself stays in the library.`) && unlink.mutate({ linkId: l.id })
+                  confirm(
+                    l.other.oneOff
+                      ? `Remove “${l.other.name}”? It is a one-off item, so it is deleted too; the DM can restore it from Deleted items.`
+                      : `Remove “${l.other.name}” from this character? The item itself stays in the library.`,
+                  ) && unlink.mutate({ linkId: l.id })
                 }
               />
             ))}
@@ -150,6 +155,7 @@ export function Inventory({ system, entityId, systemId, canChange, editing }: Pr
           onAdded={refresh}
         />
       )}
+      {canChange && editing && <AddOneOff characterId={entityId} onAdded={refresh} />}
     </section>
   );
 }
@@ -183,6 +189,7 @@ function ItemRow({ row: l, system, systemId, ctx, fields, containers, onRemove }
       data-equipped={data.equipped ? 'yes' : 'no'}
       data-attuned={data.attuned ? 'yes' : 'no'}
       data-container={data.container ?? ''}
+      {...(l.other.oneOff ? { 'data-one-off': 'yes' } : {})}
       {...(own.name ? { 'data-own-name': own.name } : {})}
     >
       <div className={GRID}>
@@ -193,6 +200,11 @@ function ItemRow({ row: l, system, systemId, ctx, fields, containers, onRemove }
           {changed && (
             <span className="chip ml-1.5" data-own-copy title={own.name ? `Library item: ${l.other.name}` : 'Changed for this copy'}>
               this copy
+            </span>
+          )}
+          {l.other.oneOff && (
+            <span className="chip ml-1.5" data-one-off-mark>
+              one-off
             </span>
           )}
           {secret && <VisChip mark={secret} className="ml-1.5" />}

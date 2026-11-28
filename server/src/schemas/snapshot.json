@@ -303,6 +303,7 @@
    "nodes": {
     "description": {"k":"field","p":"item","t":"richtext"},
     "item": {"k":"group","p":null},
+    "oneoff": {"k":"field","p":"item","t":"boolean"},
     "tags": {"k":"field","p":"item","t":"list"},
     "value": {"k":"field","p":"item","t":"number"},
     "weight": {"k":"field","p":"item","t":"number"}
