@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'wouter';
 import { useBilingual } from '../lang';
 import { trpc, type Out, type SchemaNode, type System } from '../trpc';
+import { CarriedWeight, ColumnChooser, fieldColumns, PhoneColumns, Subtotal } from './InventoryColumns';
 import { AddLink } from './LinksPanel';
 import { RichTextEditor, RichTextView } from './RichText';
 import { entityMark, VisChip } from './Visibility';
@@ -26,10 +27,10 @@ function itemFields(nodes: readonly SchemaNode[]): ItemField[] {
 }
 
 /**
- * The columns between the name and the end of a row. Counters come first; columns for item
- * fields (weight, price…) are added to this list.
+ * The columns between the name and the end of a row. Counters come first; the item fields the DM
+ * chose (weight, value…) follow them, on a wide screen only (`wide`): a phone shows them under the name.
  */
-type Column = { key: string; label: string; width: string; cell: (l: LinkRow, ctx: CellContext) => React.ReactNode };
+type Column = { key: string; label: string; width: string; wide?: boolean; cell: (l: LinkRow, ctx: CellContext) => React.ReactNode };
 type CellContext = { canChange: boolean; editing: boolean; change: (l: LinkRow, data: Partial<Record<keyof OwnsData, unknown>>) => void };
 
 const COLUMNS: Column[] = [
@@ -86,6 +87,8 @@ export function Inventory({ system, entityId, systemId, canChange, editing }: Pr
     onSettled: refresh,
   });
   const unlink = trpc.entity.unlink.useMutation({ onSuccess: refresh });
+  const [choosing, setChoosing] = useState(false);
+  const columns: Column[] = [...COLUMNS, ...fieldColumns(system).map((c) => ({ ...c, wide: true }))];
   const change: CellContext['change'] = (l, data) => update.mutate({ linkId: l.id, data });
 
   const mine = (links.data ?? []).filter((l) => l.direction === 'out' && l.kind === 'owns' && l.other.typeKey === 'item');
@@ -103,16 +106,24 @@ export function Inventory({ system, entityId, systemId, canChange, editing }: Pr
 
   return (
     <section className="card mb-3 p-3 text-sm" data-links="Items" data-inventory>
-      <h3 className="mb-2 font-semibold">
-        Items <span className="font-normal text-muted">· {mine.length}</span>
+      <h3 className="mb-2 flex items-center gap-2 font-semibold">
+        <span className="mr-auto">
+          Items <span className="font-normal text-muted">· {mine.length}</span>
+        </span>
+        {system.role === 'dm' && (
+          <button type="button" className="btn px-2 py-0.5 text-xs font-normal" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
+            Columns…
+          </button>
+        )}
       </h3>
+      {system.role === 'dm' && choosing && <ColumnChooser system={system} />}
       {!mine.length && <p className="muted mb-2">None yet.</p>}
       {mine.length > 0 && (
         <div className={`${GRID} border-b border-line pb-1 text-xs font-semibold tracking-wide text-muted uppercase`} aria-hidden>
           <span>Item</span>
           <span className="flex gap-x-2">
-            {COLUMNS.map((c) => (
-              <span key={c.key} className={`${c.width} text-center`}>
+            {columns.map((c) => (
+              <span key={c.key} className={`${c.width} text-center ${c.wide ? 'hidden sm:block' : ''}`} data-column={c.key}>
                 {c.label}
               </span>
             ))}
@@ -121,7 +132,12 @@ export function Inventory({ system, entityId, systemId, canChange, editing }: Pr
       )}
       {groups.map((g) => (
         <div key={g.container} data-container={g.container}>
-          {g.container && <div className="mt-3 mb-1 text-xs font-semibold tracking-wide text-muted uppercase">{g.container}</div>}
+          {g.container && (
+            <div className="mt-3 mb-1 text-xs font-semibold tracking-wide text-muted uppercase" data-container-heading>
+              {g.container}
+              <Subtotal rows={g.rows} />
+            </div>
+          )}
           <ul className="divide-y divide-line">
             {g.rows.map((l) => (
               <ItemRow
@@ -130,6 +146,7 @@ export function Inventory({ system, entityId, systemId, canChange, editing }: Pr
                 system={system}
                 systemId={systemId}
                 ctx={ctx}
+                columns={columns}
                 fields={fieldsOf.get(l.other.id) ?? []}
                 containers={containers}
                 onRemove={() =>
@@ -140,6 +157,7 @@ export function Inventory({ system, entityId, systemId, canChange, editing }: Pr
           </ul>
         </div>
       ))}
+      {mine.length > 0 && <CarriedWeight entityId={entityId} rows={mine} />}
       {canChange && editing && (
         <AddLink
           entityId={entityId}
@@ -159,12 +177,13 @@ type RowProps = {
   system: System;
   systemId: string;
   ctx: CellContext;
+  columns: Column[];
   fields: ItemField[];
   containers: string[];
   onRemove: () => void;
 };
 
-function ItemRow({ row: l, system, systemId, ctx, fields, containers, onRemove }: RowProps) {
+function ItemRow({ row: l, system, systemId, ctx, columns, fields, containers, onRemove }: RowProps) {
   const bilingual = useBilingual();
   const [ownOpen, setOwnOpen] = useState(false);
   const data = ownsOf(l);
@@ -196,6 +215,7 @@ function ItemRow({ row: l, system, systemId, ctx, fields, containers, onRemove }
             </span>
           )}
           {secret && <VisChip mark={secret} className="ml-1.5" />}
+          <PhoneColumns system={system} row={l} />
           {data.note && !editable && <div className="text-xs whitespace-pre-line text-muted" data-note>{data.note}</div>}
           {ownValues.length > 0 && (
             <div className="text-xs text-muted" data-own-values>
@@ -213,8 +233,8 @@ function ItemRow({ row: l, system, systemId, ctx, fields, containers, onRemove }
           )}
         </div>
         <div className="flex items-center gap-x-2">
-          {COLUMNS.map((c) => (
-            <div key={c.key} className={`${c.width} flex justify-center`}>
+          {columns.map((c) => (
+            <div key={c.key} className={`${c.width} ${c.wide ? 'hidden sm:flex' : 'flex'} justify-center`}>
               {c.cell(l, ctx)}
             </div>
           ))}

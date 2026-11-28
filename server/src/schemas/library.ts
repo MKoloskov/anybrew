@@ -60,6 +60,9 @@ export const spell: EntitySchema = {
   ],
 };
 
+/** How hard an item is to find. */
+export const SCARCITY = ['Common', 'Uncommon', 'Rare', 'Very Rare', 'Fabled'] as const;
+
 export const item: EntitySchema = {
   key: 'item',
   name: 'Item',
@@ -74,6 +77,9 @@ export const item: EntitySchema = {
       children: [
         f('weight', 'Weight (lb)', 'number', 'Вес (фунты)'),
         f('value', 'Value ($)', 'number', 'Цена ($)'),
+        { ...f('scarcity', 'Scarcity', 'select', 'Редкость'), options: SCARCITY.map((s) => ({ value: s.toLowerCase().replace(' ', '_'), label: s })) },
+        // What kind of item it is: "Weapon", "Armor", "Potion"… Free text; the screen offers the types already in use.
+        f('itype', 'Type', 'text', 'Тип'),
         f('tags', 'Tags', 'list', 'Теги'),
         f('description', 'Description', 'richtext', 'Описание'),
       ],

@@ -7,6 +7,7 @@ import type { DB } from '../db';
 import { campaigns, changes, entities, files, links, members, systems, translations, users, type ChangeTarget } from '../db/schema';
 import { evaluate, type Tables } from '../formula';
 import { linkDataFor, nextLinkData } from '../inventory';
+import { itemColumnValues } from '../inventory-columns';
 import { searchInfo } from '../list-info';
 import { cleanHtml, htmlToText } from '../richtext';
 import { effectiveSchema, getSchema, listModules, listSchemas } from '../schemas';
@@ -1016,6 +1017,7 @@ export const entityRouter = router({
       const otherId = l.fromId === row.id ? l.toId : l.fromId;
       const other = ctx.db.select().from(entities).where(and(eq(entities.id, otherId), isNull(entities.deletedAt))).get();
       if (!other || !canSeeEntity(viewer, other) || closedTo(viewer, other)) continue;
+      const seen = toDto(ctx.db, other, viewer).values;
       out.push({
         id: l.id,
         kind: l.kind,
@@ -1027,7 +1029,9 @@ export const entityRouter = router({
           name: other.name,
           nameRu: other.nameRu,
           typeKey: other.typeKey,
-          info: linkInfo(toDto(ctx.db, other, viewer).values),
+          info: linkInfo(seen),
+          // The values of an item for the columns of the inventory and the carried weight: only fields this viewer may see.
+          item: other.typeKey === 'item' ? itemColumnValues(seen) : undefined,
           // Who can see the other end, for the DM-only style of the row. Only the DM receives it.
           seenBy: viewer.role === 'dm' ? { ownerId: other.ownerId, visibility: other.visibility } : undefined,
         },
@@ -1057,6 +1061,7 @@ function linkInfo(values: Record<string, unknown>) {
   return {
     kind: text(values.kind),
     ftype: text(values.ftype),
+    itype: text(values.itype),
     class: text(values.class),
     subclass: text(values.subclass),
     tier: number(values.tier),

@@ -26,6 +26,8 @@ export const sessions = sqliteTable('sessions', {
 export type SystemSettings = {
   /** Keys of the fields shown on the cards of the character list, beyond portrait, name and allegiance. */
   cardFields?: string[];
+  /** Keys of the item fields shown as columns of the inventory table (inventory-columns.ts). */
+  inventoryColumns?: string[];
 };
 
 export const systems = sqliteTable('systems', {
