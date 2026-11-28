@@ -1,4 +1,5 @@
 import sanitizeHtml from 'sanitize-html';
+import { dropSecretWrappers, SECRET_ATTR, settleSecrets, settleSecretValue } from './secret-html';
 
 // Rich text is stored as HTML. Everything that comes in, from the editor or from an import,
 // passes through here, so stored text can be shown in the browser as it is.
@@ -6,6 +7,8 @@ import sanitizeHtml from 'sanitize-html';
 // Dropped: scripts, styles, classes, ids, images and every other attribute.
 // A mention of an entry (task W2) is the one more shape that is kept: <a data-mention="ID">Name</a>,
 // with that attribute alone and plain text inside.
+// A secret block (task W3) is the other: <div data-secret="AUDIENCE">blocks</div> at the top level of
+// the text (secret-html.ts). Every other div becomes a paragraph, as before.
 
 /** The ids of entries are made by nanoid; a restore keeps the ids of its file, which are checked the same way. */
 const MENTION_ID = /^[\w-]{1,64}$/;
@@ -14,13 +17,15 @@ const outsideLink = sanitizeHtml.simpleTransform('a', { rel: 'noopener noreferre
 const OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: [
     'p', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'strong', 'b', 'em', 'i', 'u', 's', 'blockquote', 'code', 'pre',
-    'ul', 'ol', 'li', 'a', 'table', 'thead', 'tbody', 'tr', 'th', 'td',
+    'ul', 'ol', 'li', 'a', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'div',
   ],
-  allowedAttributes: { a: ['href', 'data-mention'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan'] },
+  allowedAttributes: { a: ['href', 'data-mention'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan'], div: [SECRET_ATTR] },
   allowedSchemes: ['http', 'https', 'mailto'],
   // Text pasted from Google Docs arrives as spans and divs; their content is kept, the wrappers go.
   transformTags: {
-    div: 'p',
+    // A div is a secret block only when it says so; its audience is read, and settled, in secret-html.ts.
+    div: (_tagName, attribs) =>
+      SECRET_ATTR in attribs ? { tagName: 'div', attribs: { [SECRET_ATTR]: settleSecretValue(attribs[SECRET_ATTR]) } } : { tagName: 'p', attribs },
     b: 'strong',
     i: 'em',
     // A mention keeps its id and nothing else; every other link opens outside and carries no mention.
@@ -78,12 +83,15 @@ export function cleanHtml(html: string): string {
     .replace(/<p>(\s|&nbsp;|<br\s*\/?>)*<\/p>/g, '')
     .trim();
   // A mention holds plain text only; one without text is nothing.
-  return mapMentions(cleaned, (id, text) => (text.trim() ? mentionHtml(id, text) : ''));
+  return settleSecrets(mapMentions(cleaned, (id, text) => (text.trim() ? mentionHtml(id, text) : '')));
 }
 
-/** The cleaner of texts that take no mentions (request messages): a mention keeps its text only. */
+/**
+ * The cleaner of texts that take no mentions and no secret blocks (request messages): a mention
+ * keeps its text only, and a secret block is the ordinary text it holds.
+ */
 export function cleanHtmlNoMentions(html: string): string {
-  return mapMentions(cleanHtml(html), (_id, text) => text);
+  return dropSecretWrappers(mapMentions(cleanHtml(html), (_id, text) => text));
 }
 
 /** Plain text of rich text, for search and for telling whether anything is written at all. */

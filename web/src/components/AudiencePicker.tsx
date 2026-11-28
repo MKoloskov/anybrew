@@ -24,10 +24,16 @@ type Props = {
    * chip the DM sees while reading. Without it the button shows the plain setting.
    */
   mark?: Mark | null;
+  /** Without "Everyone": for an audience that only narrows (a secret block of a text). */
+  noAll?: boolean;
+  /** The chooser is this player, who is always in the audience: "DM only" becomes "Only me", and they are not listed. */
+  own?: string;
+  /** The side of the button the list lines up with. */
+  align?: 'left' | 'right';
 };
 
 /** A small dropdown for choosing who can see something. */
-export function AudiencePicker({ system, value, defaultLabel, onChange, compact, mark }: Props) {
+export function AudiencePicker({ system, value, defaultLabel, onChange, compact, mark, noAll, own, align }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -39,9 +45,9 @@ export function AudiencePicker({ system, value, defaultLabel, onChange, compact,
     return () => document.removeEventListener('mousedown', close);
   }, [open]);
 
-  const players = system.members.filter((m) => m.role === 'player');
+  const players = system.members.filter((m) => m.role === 'player' && m.userId !== own);
   const current: Audience = value ?? { all: false, players: [], parties: [] };
-  const mode = value === null ? 'default' : value.all ? 'all' : value.players.length || value.parties.length ? 'chosen' : 'dm';
+  const mode = value === null ? 'default' : value.all ? 'all' : value.players.some((id) => id !== own) || value.parties.length ? 'chosen' : 'dm';
   const [choosing, setChoosing] = useState(false);
   const showChosen = mode === 'chosen' || choosing;
   const text = value === null ? (defaultLabel ?? 'Default') : describeAudience(value, system);
@@ -84,12 +90,12 @@ export function AudiencePicker({ system, value, defaultLabel, onChange, compact,
         </button>
       )}
       {open && (
-        <div className="card absolute right-0 z-20 mt-1 w-60 p-3 text-left text-sm font-normal text-fg shadow-lg">
+        <div className={`card absolute ${align === 'left' ? 'left-0' : 'right-0'} z-20 mt-1 w-60 p-3 text-left text-sm font-normal text-fg shadow-lg`}>
           {defaultLabel !== undefined && (
             <Radio checked={mode === 'default' && !choosing} onChange={() => pick(null)} label={`Default (${defaultLabel})`} />
           )}
-          <Radio checked={mode === 'dm' && !choosing} onChange={() => pick({ all: false, players: [], parties: [] })} label="DM only" />
-          <Radio checked={mode === 'all' && !choosing} onChange={() => pick({ all: true, players: [], parties: [] })} label="Everyone" />
+          <Radio checked={mode === 'dm' && !choosing} onChange={() => pick({ all: false, players: own ? [own] : [], parties: [] })} label={own ? 'Only me and the DM' : 'DM only'} />
+          {!noAll && <Radio checked={mode === 'all' && !choosing} onChange={() => pick({ all: true, players: [], parties: [] })} label="Everyone" />}
           <Radio checked={showChosen} onChange={() => setChoosing(true)} label="Chosen parties and players" />
           {showChosen && (
             <div className="mt-2 ml-5 space-y-1">

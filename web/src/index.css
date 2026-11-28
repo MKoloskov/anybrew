@@ -244,6 +244,38 @@
 .rich a[data-mention][href]:hover {
   text-decoration: underline;
 }
+/* A secret block of a text (task W3): the DM-only style of section 11.9 around its paragraphs, when
+   read (.secret-block, with a real chip) and in the editor (the wrapper itself, its chip drawn here). */
+.rich .secret-block,
+.rich div[data-secret] {
+  background-image: linear-gradient(var(--c-secret), var(--c-secret));
+  outline: 1px dashed color-mix(in srgb, var(--c-accent) 65%, transparent);
+  outline-offset: -1px;
+  border-radius: 4px;
+  padding: 0.4em 0.6em;
+}
+.rich .secret-block > * + *,
+.rich div[data-secret] > * + * {
+  margin-top: 0.5em;
+}
+.rich .secret-block > .secret-block-chip {
+  float: right;
+  margin-left: 0.5em;
+}
+.rich .secret-block > .secret-block-chip + * {
+  margin-top: 0;
+}
+.rich div[data-secret]::before {
+  content: attr(data-secret-label);
+  float: right;
+  margin-left: 0.5em;
+  border: 1px dashed color-mix(in srgb, var(--c-accent) 70%, transparent);
+  border-radius: 9999px;
+  padding: 0 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  color: var(--c-accent);
+}
 .rich table {
   border-collapse: collapse;
 }
