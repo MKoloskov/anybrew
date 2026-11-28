@@ -14,6 +14,7 @@ import type { DB } from './db';
 import { entities, links, mentions, translations } from './db/schema';
 import { mapMentions, mentionHtml } from './richtext';
 import { effectiveSchema } from './schemas';
+import { secretReader, stillMentions } from './secrets';
 import { allFields } from './schemas/types';
 import { canSeeEntity, filterSchema, type Viewer } from './visibility';
 
@@ -245,7 +246,8 @@ export function rebuildMentionIndex(db: DB): void {
 
 /**
  * The entries whose texts mention this one, for one viewer: only entries the viewer may see, and only
- * when the mention stands in a field of theirs the viewer may see.
+ * when the mention stands in a field of theirs the viewer may see, outside any secret block the
+ * viewer may not read (secrets.ts).
  */
 export function mentionedIn(db: Reader, target: EntityRow, viewer: Viewer) {
   const fieldsOf = new Map<string, string[]>();
@@ -256,13 +258,14 @@ export function mentionedIn(db: Reader, target: EntityRow, viewer: Viewer) {
     .all())
     if (m.sourceId !== target.id) fieldsOf.set(m.sourceId, [...(fieldsOf.get(m.sourceId) ?? []), m.fieldId]);
   const out: { id: string; name: string; nameRu: string | null; typeKey: string }[] = [];
+  const read = secretReader(viewer, false);
   for (const [sourceId, fieldIds] of fieldsOf) {
     const row = db.select().from(entities).where(and(eq(entities.id, sourceId), isNull(entities.deletedAt))).get();
     if (!row || !canSeeEntity(viewer, row)) continue;
     const schema = effectiveSchema(row.typeKey, row.modules, row.customSchema);
     if (!schema) continue;
     const visible = new Set(filterSchema(schema, row, viewer).visibleFields.map((f) => f.id));
-    if (fieldIds.some((f) => visible.has(f))) out.push({ id: row.id, name: row.name, nameRu: row.nameRu, typeKey: row.typeKey });
+    if (fieldIds.some((f) => visible.has(f) && stillMentions(db, row, f, target.id, read))) out.push({ id: row.id, name: row.name, nameRu: row.nameRu, typeKey: row.typeKey });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }

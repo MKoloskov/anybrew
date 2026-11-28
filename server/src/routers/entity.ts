@@ -14,6 +14,7 @@ import { searchInfo, spellInfo } from '../list-info';
 import { cleanMultiselect, fitsMultiselect } from '../multiselect';
 import { hasMention, indexMentions, keepHiddenMentions, mapLinkTexts, mentionResolver, ownMentions, resolveChange, settleField, type MentionResolver } from '../mentions';
 import { recordField, recordLink, recordUndo } from '../progression';
+import { hasSecret, keepHiddenBlocks, keepLinkSecrets, mapLinkSecrets, readChange, secretReader } from '../secrets';
 import { checkListLink, listsFor } from '../spell-lists';
 import { KNOWS, knownSpellInfo, spellsPageOpen } from '../spells-known';
 import { cleanHtml, htmlToText } from '../richtext';
@@ -79,7 +80,9 @@ export function toDto(db: DB, row: EntityRow, viewer: Viewer) {
   const full = schemaOf(row);
   const { schema, visibleFields } = filterSchema(full, row, viewer);
   const canEdit = canEditEntity(viewer, row);
-  const values = filterValues(row.values, visibleFields);
+  // Secret blocks this viewer may not read are taken out of every formatted text first (secrets.ts).
+  const secrets = secretReader(viewer, canEdit);
+  const values = filterValues(row.values, visibleFields, secrets);
   const computed = computeAll(full, row.values, ruleTables(db, row.systemId));
   // Mentions are resolved for this viewer before a formatted text leaves (mentions.ts).
   const mentions = mentionResolver(db, row.systemId, viewer);
@@ -95,9 +98,17 @@ export function toDto(db: DB, row: EntityRow, viewer: Viewer) {
   // Russian texts of the long fields this viewer may see. A translation is never wider than its source.
   const translated: Record<string, { text: string; outdated: boolean }> = {};
   const visibleTypes = new Map(visibleFields.map((f) => [f.id, f.type]));
-  for (const t of db.select().from(translations).where(eq(translations.entityId, row.id)).all())
-    if (t.lang === 'ru' && visibleTypes.has(t.fieldId))
-      translated[t.fieldId] = { text: visibleTypes.get(t.fieldId) === 'richtext' ? mentions(t.text) : t.text, outdated: t.sourceSnapshot !== String(row.values[t.fieldId] ?? '') };
+  for (const t of db.select().from(translations).where(eq(translations.entityId, row.id)).all()) {
+    if (t.lang !== 'ru' || !visibleTypes.has(t.fieldId)) continue;
+    const rich = visibleTypes.get(t.fieldId) === 'richtext';
+    // A Russian text has secret blocks of its own. One of which nothing is left for this viewer is not sent.
+    const text = rich ? mentions(secrets(t.text)) : t.text;
+    if (rich && text === '') continue;
+    const english = String(row.values[t.fieldId] ?? '');
+    // Outdated is told by the English this viewer may read, so a change inside a hidden block does not show.
+    const outdated = rich && (hasSecret(english) || hasSecret(t.sourceSnapshot)) ? secrets(t.sourceSnapshot) !== secrets(english) : t.sourceSnapshot !== english;
+    translated[t.fieldId] = { text, outdated };
+  }
   return {
     id: row.id,
     systemId: row.systemId,
@@ -351,6 +362,16 @@ function computeAll(schema: EntitySchema, stored: Record<string, unknown>, table
   return get;
 }
 
+/**
+ * A formatted text as it is stored after `viewer` saved `next` over `old`: the mentions the viewer
+ * could not see and the secret blocks they could not read stay. `old` is laid beside `next` as the
+ * viewer received it, without those blocks.
+ */
+function keepHidden(db: DB, systemId: string, viewer: Viewer, old: unknown, next: string | null): string | null {
+  const seen = typeof old === 'string' ? secretReader(viewer, true)(old) : old;
+  return keepHiddenBlocks(old, viewer, keepHiddenMentions(db, systemId, viewer, seen, next) as string | null);
+}
+
 /** Writes one field and its change-log entry. Returns false when the value did not change. */
 export function writeField(tx: Tx, entityId: string, fieldId: string, value: unknown, userId: string): boolean {
   const row = loadEntity(tx, entityId);
@@ -418,7 +439,7 @@ export const entityRouter = router({
         .orderBy(entities.name)
         .all()
         .filter((row) => canSeeEntity(viewer, row))
-        .map((row) => ({ row, seen: filterValues(row.values, filterSchema(schemaOf(row), row, viewer).visibleFields) }))
+        .map((row) => ({ row, seen: filterValues(row.values, filterSchema(schemaOf(row), row, viewer).visibleFields, secretReader(viewer, false)) }))
         .map(({ row, seen }) => ({
           id: row.id,
           typeKey: row.typeKey,
@@ -523,8 +544,9 @@ export const entityRouter = router({
       if (!dto.editableFields.includes(input.fieldId)) throw new TRPCError({ code: 'FORBIDDEN' });
       const field = findField(schemaOf(row), input.fieldId)!;
       const checked = checkValue(field, input.value ?? null);
-      // A mention the caller could not see came back as plain words: it stays the mention it was.
-      const value = field.type === 'richtext' ? keepHiddenMentions(ctx.db, row.systemId, viewer, row.values[field.id], checked) : checked;
+      // A mention the caller could not see came back as plain words: it stays the mention it was. A secret
+      // block the caller could not read did not come back at all: it stays where it stood (secrets.ts).
+      const value = field.type === 'richtext' ? keepHidden(ctx.db, row.systemId, viewer, row.values[field.id], checked as string | null) : checked;
       const picks = field.type === 'classes' ? picksOf(value) : [];
       // A class that does not exist, or that the caller may not see, cannot be taken.
       if (picks.some((p) => !classOf(ctx.db, viewer, row.systemId, p.classId)))
@@ -713,7 +735,7 @@ export const entityRouter = router({
       .all()
       .filter((row) => canSeeEntity(viewer, row))
       // Only values of fields this viewer may see: a closed definition stays on the server.
-      .map((row) => ({ row, seen: filterValues(row.values, filterSchema(schemaOf(row), row, viewer).visibleFields) }))
+      .map((row) => ({ row, seen: filterValues(row.values, filterSchema(schemaOf(row), row, viewer).visibleFields, secretReader(viewer, false)) }))
       .map(({ row, seen }) => ({
         id: row.id,
         term: row.name,
@@ -814,7 +836,7 @@ export const entityRouter = router({
       .orderBy(desc(changes.id))
       .limit(500)
       .all()
-      .map((c) => resolveChange(ctx.db, row, mentions, c))
+      .map((c) => resolveChange(ctx.db, row, mentions, readChange(secretReader(viewer, true), c)))
       .map((c) => ({
         ...c,
         label: c.target === 'field' && c.key ? (findField(schema, c.key)?.label ?? c.key) : c.target === 'link' ? linkedName(ctx.db, c) : null,
@@ -1074,7 +1096,9 @@ export const entityRouter = router({
         checkTouches(ctx.db, from.row, to.row);
       }
       checkListLink(ctx.db, input.kind, from.row, to.row);
-      const data = mapLinkTexts(nextLinkData(input.kind, {}, input.data, to.row, to.viewer), to.row, (html) => ownMentions(ctx.db, to.row.systemId, html));
+      // A player cannot give a copy a secret block they could not read (secrets.ts).
+      const checked = keepLinkSecrets(to.viewer, to.row, {}, nextLinkData(input.kind, {}, input.data, to.row, to.viewer));
+      const data = mapLinkTexts(checked, to.row, (html) => ownMentions(ctx.db, to.row.systemId, html));
       const id = nanoid();
       ctx.db.transaction((tx) => {
         tx.insert(links)
@@ -1174,10 +1198,11 @@ export const entityRouter = router({
       const from = loadVisible(ctx.db, ctx.user.id, link.fromId);
       if (!canEditEntity(from.viewer, from.row)) throw new TRPCError({ code: 'FORBIDDEN' });
       const to = loadVisible(ctx.db, ctx.user.id, link.toId);
-      const before = (link.data.overrides as { values?: Record<string, unknown> } | undefined)?.values ?? {};
-      const data = mapLinkTexts(nextLinkData(link.kind, link.data, input.data, to.row, to.viewer), to.row, (html, fieldId) =>
-        ownMentions(ctx.db, to.row.systemId, keepHiddenMentions(ctx.db, to.row.systemId, to.viewer, before[fieldId], html) as string),
+      // In the own texts of the copy, the mentions and the secret blocks hidden from the caller stay.
+      const kept = keepLinkSecrets(to.viewer, to.row, link.data, nextLinkData(link.kind, link.data, input.data, to.row, to.viewer), (seen, html) =>
+        keepHiddenMentions(ctx.db, to.row.systemId, to.viewer, seen, html) as string,
       );
+      const data = mapLinkTexts(kept, to.row, (html) => ownMentions(ctx.db, to.row.systemId, html));
       if (JSON.stringify(data) === JSON.stringify(link.data)) return { ok: true };
       ctx.db.transaction((tx) => writeLinkData(tx, from.row, link, data, ctx.user.id));
       return { ok: true };
@@ -1202,12 +1227,15 @@ export const entityRouter = router({
       if (!other || !canSeeEntity(viewer, other) || closedTo(viewer, other)) continue;
       if (closed && (l.kind !== KNOWS || l.fromId !== row.id)) continue;
       const seen = toDto(ctx.db, other, viewer).values;
+      const [from, item] = l.fromId === row.id ? [row, other] : [other, row];
+      // The own texts of a copy: secret blocks are read as whoever may edit the holder of the copy writes them.
+      const texts = secretReader(viewer, canEditEntity(viewer, from));
       out.push({
         id: l.id,
         kind: l.kind,
         direction: l.fromId === row.id ? ('out' as const) : ('in' as const),
         // The item is the end the link points to; an override of a field hidden on it stays on the server.
-        data: mapLinkTexts(linkDataFor(l.kind, l.data, l.toId === row.id ? row : other, viewer), l.toId === row.id ? row : other, mentions),
+        data: mapLinkSecrets(linkDataFor(l.kind, l.data, item, viewer), item, (html) => mentions(texts(html))),
         other: {
           id: other.id,
           name: other.name,

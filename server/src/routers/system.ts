@@ -655,6 +655,14 @@ export function importSystem(
   for (const [oldId, newId] of newIds) text = text.split(JSON.stringify(oldId)).join(JSON.stringify(newId));
   // A mention holds the id of its entry inside a text, where the pass above does not reach.
   text = text.replace(/data-mention=\\"([\w-]{1,64})\\"/g, (whole, id: string) => (newIds.has(id) ? `data-mention=\\"${newIds.get(id)}\\"` : whole));
+  // So does a secret block: the players and parties of its audience (secret-html.ts).
+  text = text.replace(/data-secret=\\"([\w:\- ]*)\\"/g, (_whole, value: string) => {
+    const tokens = value.split(' ').map((token) => {
+      const at = token.indexOf(':') + 1;
+      return newIds.has(token.slice(at)) ? token.slice(0, at) + newIds.get(token.slice(at)) : token;
+    });
+    return `data-secret=\\"${tokens.join(' ')}\\"`;
+  });
   const data = JSON.parse(text) as SystemExport;
   const newSystemId = data.system.id;
 

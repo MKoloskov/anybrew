@@ -100,9 +100,22 @@ function stripAudience<T extends SchemaNode>(node: T): T {
   return rest as T;
 }
 
-/** Keeps only the values of fields the viewer may see. Unknown keys are dropped. */
-export function filterValues(values: Record<string, unknown>, visibleFields: SchemaField[]): Record<string, unknown> {
+/**
+ * Keeps only the values of fields the viewer may see. Unknown keys are dropped.
+ * A formatted text passes through `text`, the reader of the viewer (secrets.ts), which takes out the
+ * secret blocks the viewer may not read; a text of which nothing is left is absent, like an empty field.
+ * The reader is asked for on purpose: no values are handed on without it.
+ */
+export function filterValues(values: Record<string, unknown>, visibleFields: SchemaField[], text: (html: string) => string): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const f of visibleFields) if (f.id in values) out[f.id] = values[f.id];
+  for (const f of visibleFields) {
+    if (!(f.id in values)) continue;
+    const value = values[f.id];
+    if (f.type !== 'richtext' || typeof value !== 'string') out[f.id] = value;
+    else {
+      const shown = text(value);
+      if (shown !== '') out[f.id] = shown;
+    }
+  }
   return out;
 }

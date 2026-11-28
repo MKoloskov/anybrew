@@ -134,7 +134,8 @@ export function buildTranslationFile(db: DB, systemId: string) {
     systemName: system.name,
     exportedAt: new Date().toISOString(),
     instructions:
-      'Write the Russian of each "source" into its "ru". Keep the HTML tags of entries with format "html". ' +
+      'Write the Russian of each "source" into its "ru". Keep the HTML tags of entries with format "html", ' +
+      'and every <div data-secret="..."> around the same paragraphs with its attribute unchanged: it marks a part that only some readers may see. ' +
       'Use the Russian forms of the glossary terms. Do not change "source", "entityId" or "fieldId". Leave "ru" empty to skip an entry.',
     glossary,
     texts,

@@ -5,8 +5,9 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import type { DB } from './db';
 import { entities, translations } from './db/schema';
-import { hasMention, mentionResolver, type MentionResolver } from './mentions';
+import { mentionResolver, type MentionResolver } from './mentions';
 import { htmlToText } from './richtext';
+import { secretReader } from './secrets';
 import { effectiveSchema, listSchemas } from './schemas';
 import type { SchemaField, SchemaGroup, SchemaNode } from './schemas/types';
 import { canSeeEntity, filterSchema, filterValues, type Viewer } from './visibility';
@@ -62,7 +63,8 @@ function textsOf(field: SchemaField, value: unknown, re: RegExp, mentions: Menti
     case 'richtext': {
       // A mention is searched as its reader sees it: the current name of an entry they may see, or the
       // plain words that stand for any other. The name stored with the mention never matches (W2).
-      const shown = hasMention(value) ? mentions(value) : value;
+      // A secret block the reader may not read is not in the text that is searched (W3).
+      const shown = typeof value === 'string' ? mentions(value) : value;
       return typeof shown === 'string' && mayMatch(shown, re) ? [htmlToText(shown)] : [];
     }
     case 'list':
@@ -114,7 +116,9 @@ export function searchSystem(db: DB, systemId: string, viewer: Viewer, query: st
     ru.get(t.entityId)!.set(t.fieldId, t.text);
   }
 
-  const mentions = mentionResolver(db, systemId, viewer);
+  const resolve = mentionResolver(db, systemId, viewer);
+  const secrets = secretReader(viewer, false);
+  const mentions: MentionResolver = (html) => resolve(secrets(html));
   const hits: SearchHit[] = [];
   const rows = db.select().from(entities).where(and(eq(entities.systemId, systemId), isNull(entities.deletedAt))).all();
   for (const row of rows) {
@@ -131,7 +135,7 @@ export function searchSystem(db: DB, systemId: string, viewer: Viewer, query: st
     const full = effectiveSchema(row.typeKey, row.modules, row.customSchema);
     if (!full) continue;
     const { schema, visibleFields } = filterSchema(full, row, viewer);
-    const values = filterValues(row.values, visibleFields);
+    const values = filterValues(row.values, visibleFields, secrets);
     const russian = ru.get(row.id);
     const hit = (() => {
       for (const field of visibleFields) {

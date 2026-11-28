@@ -4,6 +4,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { useEffect } from 'react';
 import { GlossaryHtml } from './GlossaryText';
 import { useMentionChoice } from './Mentions';
+import { SecretBlockTools, useSecretBlocks } from './SecretBlocks';
 
 /**
  * Formatted text as stored. The server has already removed everything but plain formatting.
@@ -21,15 +22,22 @@ type Props = {
   onSave: (html: string | null) => void;
   /** Called on every change, for a text that is sent with a button instead of saved on leaving (request messages). */
   onChange?: (html: string) => void;
-  /** A text that takes no @mentions (request messages). */
+  /** A text that takes no @mentions and no secret blocks (request messages). */
   plain?: boolean;
 };
 
 /** An editor for formatted text. It saves when the cursor leaves it, like the other fields. */
 export function RichTextEditor({ value, disabled, label, onSave, onChange, plain }: Props) {
   const mentions = useMentionChoice(!plain);
+  const secrets = useSecretBlocks(!plain);
   const editor = useEditor({
-    extensions: [StarterKit, TableKit.configure({ table: { resizable: false } }), ...(mentions.extension ? [mentions.extension] : [])],
+    extensions: [
+      // With secret blocks the document is theirs: it lets them stand at the top level (SecretBlocks.tsx).
+      plain ? StarterKit : StarterKit.configure({ document: false }),
+      TableKit.configure({ table: { resizable: false } }),
+      ...(mentions.extension ? [mentions.extension] : []),
+      ...secrets,
+    ],
     content: value,
     editable: !disabled,
     editorProps: { attributes: { class: 'rich min-h-24 px-3 py-2 outline-none', 'aria-label': label, role: 'textbox' } },
@@ -84,6 +92,7 @@ export function RichTextEditor({ value, disabled, label, onSave, onChange, plain
             {button('− Column', 'Remove this column', false, () => chain().deleteColumn().run())}
           </>
         )}
+        {!plain && <SecretBlockTools editor={editor} />}
       </div>
       <EditorContent editor={editor} />
       {mentions.list}
