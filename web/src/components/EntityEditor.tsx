@@ -1172,7 +1172,24 @@ function ImageInput({ entityId, fieldId, value, disabled, onChanged, onSave }: I
 type TableValue = { columns: string[]; rows: string[][] };
 
 /** A free table. A cell is saved when it loses focus; rows and columns are added and removed with the buttons. */
-function TableInput({ value, columns: start, disabled, onSave }: { value: TableValue | null; columns?: string[]; disabled: boolean; onSave: (value: unknown) => void }) {
+function TableInput({ value: stored, columns: start, disabled, onSave: send }: { value: TableValue | null; columns?: string[]; disabled: boolean; onSave: (value: unknown) => void }) {
+  // Every change saves the whole table. A change builds on the table as it is here, not as the server last
+  // sent it: otherwise a second cell typed before the first save has come back would undo the first (F24).
+  // While a save is awaited, an older table from the server is not taken; after five seconds it is, so a
+  // refused save does not hold the table back for good.
+  const [value, setValue] = useState(stored);
+  const awaited = useRef<{ json: string; at: number } | null>(null);
+  useEffect(() => {
+    const a = awaited.current;
+    if (a && JSON.stringify(stored) !== a.json && Date.now() - a.at < 5000) return;
+    awaited.current = null;
+    setValue(stored);
+  }, [stored]);
+  const onSave = (next: TableValue | null) => {
+    awaited.current = { json: JSON.stringify(next), at: Date.now() };
+    setValue(next);
+    send(next);
+  };
   if (!value && disabled) return <span className="text-sm text-muted">no table</span>;
   if (!value)
     return (
