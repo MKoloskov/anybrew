@@ -1,6 +1,7 @@
 import { createContext, createElement, Fragment, useContext, useMemo } from 'react';
 import type { Matcher } from '../glossary-match';
 import { useGlossary, type Lang } from '../lang';
+import { MentionLink } from './Mentions';
 import { TermPopover } from './TermPopover';
 
 // Glossary terms in long texts as they are read (PLAN.md 4.9). The text is never turned into HTML here:
@@ -63,6 +64,14 @@ function rebuild(node: Node, key: number, matcher: Matcher, lang: Lang, skipId: 
     .filter((c) => !(NO_TEXT.has(tag) && c.nodeType === Node.TEXT_NODE))
     .map((c, i) => rebuild(c, i, matcher, lang, skipId, inner));
   if (!TAGS.has(tag)) return <Fragment key={key}>{children}</Fragment>;
+  // A mention of an entry (Mentions.tsx): its id, its type and its name as text.
+  const mention = tag === 'a' ? el.getAttribute('data-mention') : null;
+  if (mention)
+    return (
+      <MentionLink key={key} id={mention} type={el.getAttribute('data-type') ?? ''}>
+        {el.textContent}
+      </MentionLink>
+    );
   const props: Record<string, unknown> = { key };
   if (tag === 'a') {
     const href = el.getAttribute('href');

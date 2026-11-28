@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { DB } from '../db';
 import { members, requestFiles, requestMessages, requests, users } from '../db/schema';
 import { MAX_MESSAGE_PICTURES } from '../images';
-import { cleanHtml, htmlToText } from '../richtext';
+import { cleanHtmlNoMentions, htmlToText } from '../richtext';
 import { authedProcedure, requireDm, router, viewerFor } from '../trpc';
 import type { Viewer } from '../visibility';
 
@@ -24,7 +24,7 @@ type RequestRow = typeof requests.$inferSelect;
 
 /** The cleaned message text. A message with nothing written in it and no picture is refused. */
 function cleanBody(html: string, pictures: number): string {
-  const cleaned = cleanHtml(html);
+  const cleaned = cleanHtmlNoMentions(html);
   if (htmlToText(cleaned)) return cleaned;
   if (!pictures) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Write a message or add a picture first' });
   return '';

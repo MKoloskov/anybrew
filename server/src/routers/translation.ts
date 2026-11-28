@@ -3,6 +3,7 @@ import { and, asc, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import type { DB } from '../db';
 import { changes, entities, members, systems, translations } from '../db/schema';
+import { AS_DM, mentionResolver } from '../mentions';
 import { htmlToText } from '../richtext';
 import { effectiveSchema, getSchema } from '../schemas';
 import { allFields, findField } from '../schemas/types';
@@ -95,6 +96,10 @@ export function buildTranslationFile(db: DB, systemId: string) {
   const sorted = [...rows].sort(
     (a, b) => (getSchema(a.typeKey)?.plural ?? a.typeKey).localeCompare(getSchema(b.typeKey)?.plural ?? b.typeKey) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
   );
+  // The file is the DM's, and its texts are resolved like any text that leaves: a mention carries the
+  // current name of its entry, and one of a deleted entry is plain words.
+  const mentions = mentionResolver(db, systemId, AS_DM);
+  const shown = (format: 'html' | 'text', text: string) => (format === 'html' ? mentions(text) : text);
   const texts: TranslationText[] = [];
   for (const row of sorted) {
     const schema = effectiveSchema(row.typeKey, row.modules, row.customSchema);
@@ -116,8 +121,8 @@ export function buildTranslationFile(db: DB, systemId: string) {
         fieldLabel: field.label,
         format,
         status: old ? 'outdated' : 'missing',
-        source,
-        ...(old ? { oldRu: old.text } : {}),
+        source: shown(format, source),
+        ...(old ? { oldRu: shown(format, old.text) } : {}),
         ru: '',
       });
     }
@@ -178,6 +183,7 @@ export const translationRouter = router({
 
     let stored = 0;
     const skipped = Object.fromEntries(SKIP_REASONS.map((r) => [r, { count: 0, names: [] as string[] }])) as Record<SkipReason, { count: number; names: string[] }>;
+    const mentions = mentionResolver(ctx.db, input.systemId, AS_DM);
     ctx.db.transaction((tx) => {
       const skip = (reason: SkipReason, name: string) => {
         const s = skipped[reason];
@@ -203,7 +209,10 @@ export const translationRouter = router({
           if (text === null) skip('empty', name);
           else if (old?.text === text) skip('unchanged', name);
           else {
-            writeTranslation(tx, row, field.id, text, entry.source, ctx.user.id);
+            // The file holds the English with its mentions resolved; brought back unchanged, it is the stored English.
+            const english = row.values[field.id];
+            const source = field.type === 'richtext' && typeof english === 'string' && mentions(english) === entry.source ? english : entry.source;
+            writeTranslation(tx, row, field.id, text, source, ctx.user.id);
             stored++;
           }
         }

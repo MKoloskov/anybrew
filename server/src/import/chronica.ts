@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { openDb } from '../db';
 import { changes, entities, links, members, systems, translations } from '../db/schema';
-import { cleanHtml, htmlToText } from '../richtext';
+import { cleanHtmlNoMentions, htmlToText } from '../richtext';
 import { checkValue } from '../routers/entity';
 import { effectiveSchema } from '../schemas';
 import { LINK_KIND, typeAndClassOf } from '../schemas/library';
@@ -88,7 +88,7 @@ function splitName(raw: string, stripPrefixes: boolean): Name {
 /** Chronica's own tag badges and other leftovers, then the app's normal clean-up. */
 function html(raw: unknown): string | null {
   if (typeof raw !== 'string' || !raw.trim()) return null;
-  const cleaned = cleanHtml(raw.replace(/<a\b[^>]*chronica\.ventures[^>]*>[\s\S]*?<\/a>/g, ''))
+  const cleaned = cleanHtmlNoMentions(raw.replace(/<a\b[^>]*chronica\.ventures[^>]*>[\s\S]*?<\/a>/g, ''))
     // A link with nothing in it.
     .replace(/<a\b[^>]*>\s*<\/a>/g, '')
     .trim();

@@ -139,6 +139,23 @@ export const links = sqliteTable(
   (t) => [index('links_from').on(t.fromId), index('links_to').on(t.toId)],
 );
 
+/**
+ * The index of @mentions (task W2): which entry mentions which entry, and in which formatted-text field
+ * (its English or its Russian). It is only a way to find them: who may see a row is decided when it is
+ * read, from the entry and the field. Written whenever such a text is saved (server/src/mentions.ts),
+ * and built again from the texts each time the database is opened.
+ */
+export const mentions = sqliteTable(
+  'mentions',
+  {
+    systemId: text('system_id').notNull().references(() => systems.id, { onDelete: 'cascade' }),
+    sourceId: text('source_id').notNull().references(() => entities.id, { onDelete: 'cascade' }),
+    fieldId: text('field_id').notNull(),
+    targetId: text('target_id').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.sourceId, t.fieldId, t.targetId] }), index('mentions_target').on(t.targetId)],
+);
+
 export type ChangeTarget =
   | 'create'
   | 'delete'

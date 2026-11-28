@@ -10,6 +10,7 @@ import { evaluate, type Tables } from '../formula';
 import { linkDataFor, nextLinkData } from '../inventory';
 import { itemColumnValues } from '../inventory-columns';
 import { searchInfo } from '../list-info';
+import { hasMention, indexMentions, keepHiddenMentions, mapLinkTexts, mentionResolver, ownMentions, resolveChange, settleField } from '../mentions';
 import { checkListLink, listsFor } from '../spell-lists';
 import { cleanHtml, htmlToText } from '../richtext';
 import { effectiveSchema, getSchema, listModules, listSchemas } from '../schemas';
@@ -74,10 +75,12 @@ function toDto(db: DB, row: EntityRow, viewer: Viewer) {
   const canEdit = canEditEntity(viewer, row);
   const values = filterValues(row.values, visibleFields);
   const computed = computeAll(full, row.values, ruleTables(db, row.systemId));
+  // Mentions are resolved for this viewer before a formatted text leaves (mentions.ts).
+  const mentions = mentionResolver(db, row.systemId, viewer);
   for (const field of visibleFields) {
     if (field.type === 'computed') values[field.id] = computed(field.id);
     // Rich text is cleaned again on the way out, so nothing stored by an older version or an import can carry a script.
-    else if (field.type === 'richtext' && typeof values[field.id] === 'string') values[field.id] = cleanHtml(values[field.id] as string);
+    else if (field.type === 'richtext' && typeof values[field.id] === 'string') values[field.id] = mentions(cleanHtml(values[field.id] as string));
     else if (field.type === 'gallery') {
       const pictures = galleryOf(field, row.values);
       if (pictures.length) values[field.id] = pictures;
@@ -85,10 +88,10 @@ function toDto(db: DB, row: EntityRow, viewer: Viewer) {
   }
   // Russian texts of the long fields this viewer may see. A translation is never wider than its source.
   const translated: Record<string, { text: string; outdated: boolean }> = {};
-  const visibleIds = new Set(visibleFields.map((f) => f.id));
+  const visibleTypes = new Map(visibleFields.map((f) => [f.id, f.type]));
   for (const t of db.select().from(translations).where(eq(translations.entityId, row.id)).all())
-    if (t.lang === 'ru' && visibleIds.has(t.fieldId))
-      translated[t.fieldId] = { text: t.text, outdated: t.sourceSnapshot !== String(row.values[t.fieldId] ?? '') };
+    if (t.lang === 'ru' && visibleTypes.has(t.fieldId))
+      translated[t.fieldId] = { text: visibleTypes.get(t.fieldId) === 'richtext' ? mentions(t.text) : t.text, outdated: t.sourceSnapshot !== String(row.values[t.fieldId] ?? '') };
   return {
     id: row.id,
     systemId: row.systemId,
@@ -145,6 +148,7 @@ export function cleanTranslation(field: SchemaField, text: string): string | nul
  * `source` is the English it was made from: when the stored English differs, it shows as outdated.
  */
 export function writeTranslation(tx: Tx, row: EntityRow, fieldId: string, text: string | null, source: string, userId: string) {
+  text = settleField(tx, row, fieldId, text) as string | null;
   const key = and(eq(translations.entityId, row.id), eq(translations.fieldId, fieldId), eq(translations.lang, 'ru'));
   const old = tx.select().from(translations).where(key).get();
   tx.delete(translations).where(key).run();
@@ -153,6 +157,7 @@ export function writeTranslation(tx: Tx, row: EntityRow, fieldId: string, text: 
       .values({ entityId: row.id, fieldId, lang: 'ru', text, sourceSnapshot: source, updatedBy: userId, updatedAt: Date.now() })
       .run();
   logChange(tx, row, userId, 'translation', fieldId, old?.text ?? null, text);
+  if (hasMention(old?.text) || hasMention(text)) indexMentions(tx, row.id);
 }
 
 export function checkValue(field: SchemaField, value: unknown): unknown {
@@ -326,12 +331,14 @@ function computeAll(schema: EntitySchema, stored: Record<string, unknown>, table
 function writeField(tx: Tx, entityId: string, fieldId: string, value: unknown, userId: string): boolean {
   const row = loadEntity(tx, entityId);
   const oldValue = row.values[fieldId] ?? null;
+  value = settleField(tx, row, fieldId, value);
   if (JSON.stringify(oldValue) === JSON.stringify(value)) return false;
   const values = { ...row.values };
   if (value === null) delete values[fieldId];
   else values[fieldId] = value;
   tx.update(entities).set({ values, updatedAt: Date.now() }).where(eq(entities.id, entityId)).run();
   logChange(tx, row, userId, 'field', fieldId, oldValue, value);
+  if (hasMention(oldValue) || hasMention(value)) indexMentions(tx, entityId);
   return true;
 }
 
@@ -483,7 +490,9 @@ export const entityRouter = router({
       // A field the caller cannot see answers exactly like a field that does not exist.
       if (!dto.editableFields.includes(input.fieldId)) throw new TRPCError({ code: 'FORBIDDEN' });
       const field = findField(schemaOf(row), input.fieldId)!;
-      const value = checkValue(field, input.value ?? null);
+      const checked = checkValue(field, input.value ?? null);
+      // A mention the caller could not see came back as plain words: it stays the mention it was.
+      const value = field.type === 'richtext' ? keepHiddenMentions(ctx.db, row.systemId, viewer, row.values[field.id], checked) : checked;
       const picks = field.type === 'classes' ? picksOf(value) : [];
       // A class that does not exist, or that the caller may not see, cannot be taken.
       if (picks.some((p) => !classOf(ctx.db, viewer, row.systemId, p.classId)))
@@ -716,6 +725,7 @@ export const entityRouter = router({
     ctx.db.transaction((tx) => {
       tx.update(entities).set({ deletedAt: Date.now() }).where(eq(entities.id, row.id)).run();
       logChange(tx, row, ctx.user.id, 'delete', null, null, null);
+      indexMentions(tx, row.id);
       // The child pages of a deleted wiki page go to the top level.
       for (const l of childLinksOf(tx, row.id)) {
         tx.delete(links).where(eq(links.id, l.id)).run();
@@ -742,6 +752,7 @@ export const entityRouter = router({
     ctx.db.transaction((tx) => {
       tx.update(entities).set({ deletedAt: null }).where(eq(entities.id, row.id)).run();
       logChange(tx, row, ctx.user.id, 'restore', null, null, null);
+      indexMentions(tx, row.id);
     });
     return { ok: true };
   }),
@@ -753,6 +764,7 @@ export const entityRouter = router({
     const { row, viewer } = loadVisible(ctx.db, ctx.user.id, input.id);
     requireDm(viewer);
     const schema = schemaOf(row);
+    const mentions = mentionResolver(ctx.db, row.systemId, viewer);
     return ctx.db
       .select({
         id: changes.id,
@@ -769,6 +781,7 @@ export const entityRouter = router({
       .orderBy(desc(changes.id))
       .limit(500)
       .all()
+      .map((c) => resolveChange(ctx.db, row, mentions, c))
       .map((c) => ({
         ...c,
         label: c.target === 'field' && c.key ? (findField(schema, c.key)?.label ?? c.key) : c.target === 'link' ? linkedName(ctx.db, c) : null,
@@ -899,12 +912,13 @@ export const entityRouter = router({
       const now = Date.now();
       const skip = new Set(input.skip);
       /** Values checked against the schema of the type, exactly as if typed into the sheet. */
+      const shape = { systemId: input.systemId, customSchema: [] };
       const clean = (typeKey: string, modules: string[], values: Record<string, unknown>) => {
         const schema = effectiveSchema(typeKey, modules)!;
         const out: Record<string, unknown> = {};
         for (const [key, raw] of Object.entries(values)) {
           const empty = raw === null || raw === '' || (Array.isArray(raw) && !raw.length);
-          const value = empty ? null : checkValue(findField(schema, key)!, raw);
+          const value = empty ? null : settleField(ctx.db, { ...shape, typeKey, modules }, key, checkValue(findField(schema, key)!, raw));
           if (value !== null) out[key] = value;
         }
         return out;
@@ -951,6 +965,7 @@ export const entityRouter = router({
           };
           tx.insert(entities).values(row).run();
           logChange(tx, row, ctx.user.id, 'create', null, null, { name, typeKey, source: 'Class file' });
+          if (Object.values(values).some(hasMention)) indexMentions(tx, id);
         };
         upsert(oldRule, ruleId, 'rule', data.name, data.nameRu, [CLASS_MODULE], ruleValues);
         for (const f of data.features) {
@@ -992,7 +1007,7 @@ export const entityRouter = router({
         checkParent(ctx.db, from.row, to.row);
       }
       checkListLink(ctx.db, input.kind, from.row, to.row);
-      const data = nextLinkData(input.kind, {}, input.data, to.row, to.viewer);
+      const data = mapLinkTexts(nextLinkData(input.kind, {}, input.data, to.row, to.viewer), to.row, (html) => ownMentions(ctx.db, to.row.systemId, html));
       const id = nanoid();
       ctx.db.transaction((tx) => {
         tx.insert(links)
@@ -1016,6 +1031,7 @@ export const entityRouter = router({
       if (link.kind === 'owns' && item?.typeKey === 'item' && item.values.oneoff === true) {
         tx.update(entities).set({ deletedAt: Date.now() }).where(eq(entities.id, item.id)).run();
         logChange(tx, item, ctx.user.id, 'delete', null, null, null);
+        indexMentions(tx, item.id);
         return;
       }
       tx.delete(links).where(eq(links.id, link.id)).run();
@@ -1089,7 +1105,10 @@ export const entityRouter = router({
       const from = loadVisible(ctx.db, ctx.user.id, link.fromId);
       if (!canEditEntity(from.viewer, from.row)) throw new TRPCError({ code: 'FORBIDDEN' });
       const to = loadVisible(ctx.db, ctx.user.id, link.toId);
-      const data = nextLinkData(link.kind, link.data, input.data, to.row, to.viewer);
+      const before = (link.data.overrides as { values?: Record<string, unknown> } | undefined)?.values ?? {};
+      const data = mapLinkTexts(nextLinkData(link.kind, link.data, input.data, to.row, to.viewer), to.row, (html, fieldId) =>
+        ownMentions(ctx.db, to.row.systemId, keepHiddenMentions(ctx.db, to.row.systemId, to.viewer, before[fieldId], html) as string),
+      );
       if (JSON.stringify(data) === JSON.stringify(link.data)) return { ok: true };
       ctx.db.transaction((tx) => writeLinkData(tx, from.row, link, data, ctx.user.id));
       return { ok: true };
@@ -1105,6 +1124,7 @@ export const entityRouter = router({
       .from(links)
       .where(or(eq(links.fromId, row.id), eq(links.toId, row.id)))
       .all();
+    const mentions = mentionResolver(ctx.db, row.systemId, viewer);
     const out = [];
     for (const l of rows) {
       const otherId = l.fromId === row.id ? l.toId : l.fromId;
@@ -1116,7 +1136,7 @@ export const entityRouter = router({
         kind: l.kind,
         direction: l.fromId === row.id ? ('out' as const) : ('in' as const),
         // The item is the end the link points to; an override of a field hidden on it stays on the server.
-        data: linkDataFor(l.kind, l.data, l.toId === row.id ? row : other, viewer),
+        data: mapLinkTexts(linkDataFor(l.kind, l.data, l.toId === row.id ? row : other, viewer), l.toId === row.id ? row : other, mentions),
         other: {
           id: other.id,
           name: other.name,

@@ -15,6 +15,7 @@ import { Gallery } from './Gallery';
 import { PageMenu, type SheetPage } from './SheetPages';
 import { D20Divider, FramedPortrait, HomeSummary } from './SheetViews';
 import { GlossaryText, OwnTerm } from './GlossaryText';
+import { MentionedIn } from './Mentions';
 import { RichTextEditor, RichTextView } from './RichText';
 import { TalentTree, talentText, type Picks, type TalentData } from './TalentTree';
 
@@ -717,6 +718,7 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
               part={sheet.current.part}
             />
           )}
+          {sheet.current.key === 'basic' && <MentionedIn entityId={e.id} systemId={e.systemId} />}
           {sheet.current.key === 'basic' && (isDm || (editing && e.canEdit)) && (
             <section className="card mt-6 mb-3 p-3" data-sheet-settings>
               <h2 className="display mb-3 text-base">Sheet settings</h2>
@@ -772,6 +774,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
 
       {e.typeKey === 'spell' && <SpellInLists system={system} spellId={e.id} canEdit={isDm && editing} />}
       {e.typeKey === 'spelllist' && <SpellsOfList system={system} listId={e.id} canEdit={isDm && editing} />}
+
+      <MentionedIn entityId={e.id} systemId={e.systemId} />
 
       {editing && isDm && e.typeKey === 'character' && (
         <CustomFields

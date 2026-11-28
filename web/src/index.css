@@ -233,6 +233,17 @@
   color: var(--c-accent);
   text-decoration: underline;
 }
+/* A mention of an entry (task W2): the name with an @ before it, in the editor and when read. */
+.rich a[data-mention] {
+  text-decoration: none;
+  font-weight: 600;
+}
+.rich a[data-mention]::before {
+  content: '@';
+}
+.rich a[data-mention][href]:hover {
+  text-decoration: underline;
+}
 .rich table {
   border-collapse: collapse;
 }
