@@ -14,6 +14,7 @@ import { OneOffNote } from './OneOff';
 import { SpellInLists, SpellsOfList } from './SpellLists';
 import { StoryBeatsOf } from './StoryBeats';
 import { Gallery } from './Gallery';
+import { Progression } from './Progression';
 import { PageMenu, type SheetPage } from './SheetPages';
 import { D20Divider, FramedPortrait, HomeSummary } from './SheetViews';
 import { GlossaryText, OwnTerm } from './GlossaryText';
@@ -118,6 +119,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
     void utils.entity.classFillOptions.invalidate();
     // A glossary term may have just been edited; labels everywhere read from the glossary.
     void utils.entity.glossary.invalidate();
+    // A level, a class or a talent may have just written an entry of the Progression History.
+    void utils.progression.list.invalidate();
   };
   const rename = trpc.entity.rename.useMutation({ onSuccess: refresh });
   const setField = trpc.entity.setField.useMutation({ onSuccess: refresh });
@@ -717,6 +720,7 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
               {!sheet.current.shows.some(nodeShown) && <p className="muted pb-2 italic">Nothing filled in.</p>}
             </section>
           )}
+          {sheet.current.key === 'progression' && <Progression entityId={e.id} systemId={e.systemId} isDm={isDm} editing={editing} />}
           {sheet.current.groups.map((g) => renderNode(g, 0))}
           {sheet.current.key === 'home' && <StoryBeatsOf system={system} entityId={e.id} />}
           {sheet.current.part === 'items' ? (
