@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Summary
 
-Last updated: 2026-11-28, after round A of wave 2: eight tasks built by parallel cloud flows (F9, I1, S11, C3, S8, S9, W1, V7) and merged into the branch `wave-2`, next to F22, F19, F15 and F20; nothing of the wave is in `main` yet. The owner's hosting steps (A1) are done: the domain `anybrew.quest` points at Hetzner, ready for the deployment (F1). A commit is offered after each Summary update.
+Last updated: 2026-11-28, after round B of wave 2: nineteen tasks built by parallel cloud flows in two rounds are merged into the branch `wave-2`, next to F22, F19, F15 and F20; nothing of the wave is in `main` yet. The owner's hosting steps (A1) are done: the domain `anybrew.quest` points at Hetzner, ready for the deployment (F1). A commit is offered after each Summary update.
 A short picture of the project as it stands. The full plan and every decision are in `PLAN.md`; open work is in `TODOs.md`; the decisions on process and infrastructure are in `Teuz_plan.md`; how to run the app is in `..\README.md`.
 
 ## What it is
@@ -129,6 +129,18 @@ Missing: deployment to the VPS and the backup off the server. Both are next, ahe
 - **Login page pictures (V7).** The DM uploads pictures for the login page on the Data tab, each with a title; the login and invite pages show them behind the card, one after the other. They are the only pictures served without a login, in their own table and folder; every other picture stays behind the login. They are in the backup, not in the export of a System.
 - **Old Category values deleted (F9).** Schema change version 1, the first real one: a System moves to it at the next start, after a safety copy of the database.
 
+**Wave 2, round B — built 2026-11-28 by eleven cloud flows, in `wave-2`, waits for the owner's check of the wave (`Test-plan.md`, section "Wave 2").**
+- **Inventory columns and carried weight (I2, I4).** The DM chooses which item fields the inventory shows as columns (Weight, Value, Scarcity, Type). Under the list stands the carried weight, with a subtotal per container and the encumbrance state from Strength (5, 10 and 15 times STR).
+- **Side panel (I3).** An item opens beside the sheet instead of leaving it; the open panel is part of the address. It is ready for spells.
+- **One-off items (I5).** The owner of a character adds an item that exists only in that inventory; the DM sees such items apart from the library and can make one a library item.
+- **The 25 spell properties (S1).** A spell has the properties of the owner's Obsidian note in five groups, with a new field type for "several of a fixed list". School and "Available to" are columns, filters and folders of the Spells tab. Component and Quality exist as types for the crafting data, without a screen yet.
+- **Spell lists (S3).** The DM makes named lists of spells; a spell can be in several. The Spells tab filters and files folders by list.
+- **Class text and class tables (C2, C1).** The Class text of a character follows its class list. On a class document the DM maps columns of the class table to sheet fields; a level-up then sets them (spell slots first of all), and "Fill from class tables" does it on demand.
+- **Story beats (W4).** A "Story" tab: beats in the DM's order with a status, a session number and the entries they involve; a new beat is DM-only. The page of an involved entry lists its beats. The tab bar scrolls sideways on a phone.
+- **@mentions (W2).** Typing `@` in a formatted text offers the entries the writer may see. A mention is stored by id and sent to each reader as a link with the entry's current name, or as the plain words "[unavailable entry]" when the reader may not see it. A page lists under "Mentioned in" the entries that mention it. One new table, the index of mentions (table migration 0008).
+- **Global search (W7).** A search field in the header finds a word in names and in the texts of fields, only in what the caller may see, with a piece of the text around the match and a filter by type.
+- **Two fixes.** Two older tests use the shared test folder helper (F23). A table field no longer loses cells typed quickly one after another (F24, an older fault that the wave's browser tests uncovered).
+
 **Chronica import — run once on 2026-11-16.**
 14 characters (6 filled in, 8 nearly empty), 88 features, 32 spells, 67 items, 3 notes, 193 links. Typed totals that differ from the computed ones are kept as a Bonus on the row. Details are in `Chronica Exports\Import report.md`.
 
@@ -146,6 +158,7 @@ Missing: deployment to the VPS and the backup off the server. Both are next, ahe
 - **Pushing** (`CLAUDE.md` Rule 3): work done on the owner's PC is pushed only on the owner's word; a cloud session pushes its own task branch and never `main`. The Claude GitHub App is installed for the repository.
 - **First results:** F19 (74 seconds), F15 (2.5 minutes) and F20 (92 seconds) ran side by side. One fault was found on the PC and fixed: the new migration check did not run on Windows.
 - **Round A of wave 2:** eight flows started together and all pushed their branches within about fifteen minutes; reviewing and merging them one at a time took about an hour. Two merges needed a small fix by hand where two flows met in one file, and one test failed only on Windows (a database left open) and was fixed at the merge. New browser tests are named `w2-<task>-…` so they run after the first setup. The merged flow branches are still on GitHub: deleting them from the coordinator's session was refused by its permission check.
+- **Round B of wave 2:** eleven flows. Their prompts were committed to the wave (`website docs/flows/round-b`) and each routine was told to read its file, which keeps the start of a round short. Eight were merged in the first evening; then the account's 5-hour usage limit, which the flows and the coordinator share, stopped the last three for about seven hours. Two flows needed nothing by hand, several merges needed both sides of a conflict kept, one flow was sent back for a second pass (C1), and the coordinator closed one gap between two flows that neither could see: the global search read stored mention names. Routines are limited to ten creations at a time.
 - **Migration numbering check** (F15): `npm run migrations:check -w server`, also a step in CI. It fails when the table migrations or the schema change versions are not consecutive, repeat, or do not continue what `main` has. With it, several flows may change the database at once; each takes its final numbers at its merge into the wave.
 - **Server tests keep their temporary folders on drive X:** (F19), in `server\data\test-tmp`.
 - `CLAUDE.md` now lives inside the repository, so cloud sessions read the project rules.
@@ -160,7 +173,7 @@ Missing: deployment to the VPS and the backup off the server. Both are next, ahe
 
 ## What is next
 
-**Wave 2 — planned 2026-11-28** (`TODOs.md`, section "Wave 2"). The wave collects the structure of the app in three rounds of parallel flows: round A opened the independent parts and is merged (see "What is done"); round B builds on them (inventory columns, weight, side panel and custom items; the 25 spell properties and spell lists; class table values on the sheet; mentions, story beats, session logs and global search for the wiki), round C finishes with the spell table, known and memorized spells, secret blocks, automatic Progression History and ESLint. The owner checks the wave as a whole at the end. In it so far: F22, F19, F15, F20, F9, I1, S11, C3, S8, S9, W1, V7.
+**Wave 2 — planned 2026-11-28** (`TODOs.md`, section "Wave 2"). The wave collects the structure of the app in three rounds of parallel flows: round A opened the independent parts and is merged (see "What is done"); round B builds on them (inventory columns, weight, side panel and custom items; the 25 spell properties and spell lists; class table values on the sheet; mentions, story beats, session logs and global search for the wiki), round C finishes with the spell table, known and memorized spells, secret blocks, automatic Progression History, session logs with the campaign summary (moved from round B, because it builds on the story beats) and ESLint. The owner checks the wave as a whole at the end. In it so far: F22, F19, F15, F20; round A: F9, I1, S11, C3, S8, S9, W1, V7; round B: F23, C2, S3, I5, I3, I2 + I4, W7, S1, C1, W4, W2, and the fix F24. Rounds A and B are merged; round C is next.
 
 **Order of the foundation tasks — decided 2026-11-27** (written in `TODOs.md`, section F): Wave 1 (F8, F13, F11, F14) and F17, the restore import that keeps ids, are built, and so is U4b, whose pictures go into both kinds of import. F15, F19, F20 and F9 are built in `wave-2`; F12 is planned in it.
 
@@ -196,9 +209,11 @@ Missing: deployment to the VPS and the backup off the server. Both are next, ahe
 ## Open points
 
 - Schema changes cannot yet remove or rename a whole entity type; the schema check refuses it until that is built (F10).
-- `wave-2` is not in `main` yet: F22, F19, F15, F20 and the eight tasks of round A reach `main` with the owner's word on the wave. The live app on `main` has none of them.
-- The merged flow branches of round A are still on GitHub (`f9-category-values`, `c3-talent-graph`, `s9-bulk-translation`, `v7-login-carousel`, `s8-glossary-highlight`, `s11-library-browser`, `w1-wiki-pages`, `i1-inventory`); they can be deleted.
+- `wave-2` is not in `main` yet: F22, F19, F15, F20 and the tasks of rounds A and B reach `main` with the owner's word on the wave. The live app on `main` has none of them.
+- The merged flow branches of round A are still on GitHub (`f9-category-values`, `c3-talent-graph`, `s9-bulk-translation`, `v7-login-carousel`, `s8-glossary-highlight`, `s11-library-browser`, `w1-wiki-pages`, `i1-inventory`), and so are the eleven of round B; they can be deleted.
 - Login page pictures are not part of the export of a System (V11), and Russian names of entries are not in the translation file (S12).
+- Component and Quality have no screen yet (L5), and the global search lists no result for types without a tab, such as spell lists (W8).
+- Decisions the coordinator or a flow took in round B that the owner may overrule are listed under each task in `Test-plan.md` ("Decided by…"): among them the encumbrance thresholds, spell lists without a tab of their own, "Story" as a twelfth tab, and class values of several classes being added up.
 - The domain `anybrew.quest` is pointed at Hetzner's nameservers and its DNS zone is empty; no server exists and nothing is deployed yet (F1). The address leads nowhere until then.
 - Until hosting, all copies of the data are on the owner's PC, on drive X:; there is no copy on another drive or off the PC.
 - Branch protection on `main` (A12) is not switched on yet.
