@@ -256,6 +256,26 @@ Decided by the flow:
 - Adding or removing an item cannot be undone from History, only a change of its data.
 - The container is a typed name on each item; renaming a container means retyping it on its items.
 
+### U8 — Progression History recorded automatically (merged 2026-11-28)
+
+As the DM, on a character:
+- [ ] The page "Progression History" has "Recorded by the app" with a line that says since when, and the old table below as "Written by hand" with its content.
+- [ ] Raising the level in a class adds "Level up in <class> (level 1 → 2)" under the new total level.
+- [ ] Adding a feature and a spell adds "Gained the feature …" and "Learned the spell …"; removing them adds "Lost …". The name is a link to its page.
+- [ ] Taking a talent adds "Took the talent …".
+- [ ] In Edit, an entry takes a Session number and a note; "Hide" hides it, and only you can "Show again".
+- [ ] Undoing a level-up in History marks its entry "undone in History" and adds no second entry.
+
+As the owner of the character, also on a phone:
+- [ ] You read the entries and can set the Session and a note.
+- [ ] An entry about a DM-only feature reads "Gained a feature", without its name.
+
+Decided by the flow:
+- The entries are kept in a table of their own, not worked out from the change log, because the change log is the DM's and the page is the player's too.
+- Characters that exist already get no invented past; recording starts with this update.
+- The Session of an entry is typed by hand for now (task U11).
+- A hidden entry is kept; the DM still sees it.
+
 ### W5 — session logs and the campaign summary (merged 2026-11-28)
 
 As the DM, on the Story tab:
