@@ -360,6 +360,15 @@
    },
    "retired": []
   },
+  "spelllist": {
+   "outside": false,
+   "modules": [],
+   "nodes": {
+    "description": {"k":"field","p":"list","t":"longtext"},
+    "list": {"k":"group","p":null}
+   },
+   "retired": []
+  },
   "wiki": {
    "outside": false,
    "modules": [],

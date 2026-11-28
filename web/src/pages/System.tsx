@@ -6,6 +6,7 @@ import { EntityEditor, markNew } from '../components/EntityEditor';
 import { CharacterList } from '../components/CharacterList';
 import { D20, EmptyState, SectionIcon } from '../components/Icons';
 import { LIBRARIES } from '../components/libraries';
+import { SpellListsPanel } from '../components/SpellLists';
 import { LibraryBrowser, type ListRow } from '../components/Lists';
 import { entityMark, VisChip } from '../components/Visibility';
 import { WikiTab } from '../components/WikiTree';
@@ -265,6 +266,7 @@ function EntityTab({ system, entityId, def }: EntityTabProps) {
             </button>
           </form>
         )}
+        {typeKey === 'spell' && system.role === 'dm' && <SpellListsPanel system={system} />}
         {typeKey === 'rule' && system.role === 'dm' && <ClassImport systemId={system.id} onImported={(id) => navigate(href(id))} />}
         {system.campaigns.length > 0 && (
           <div className="mb-3">

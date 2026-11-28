@@ -9,6 +9,7 @@ import { ClassesInput } from './Classes';
 import { CustomFields, type CustomGroup } from './CustomFields';
 import { Inventory, linkChangeText } from './Inventory';
 import { LinksPanel } from './LinksPanel';
+import { SpellInLists, SpellsOfList } from './SpellLists';
 import { Gallery } from './Gallery';
 import { PageMenu, type SheetPage } from './SheetPages';
 import { D20Divider, FramedPortrait, HomeSummary } from './SheetViews';
@@ -756,6 +757,9 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
       {['character', 'feature', 'spell', 'item'].includes(e.typeKey) && (
         <LinksPanel system={system} entityId={e.id} systemId={e.systemId} typeKey={e.typeKey} canEdit={e.canEdit && editing} canAddHolders={isDm && editing} />
       )}
+
+      {e.typeKey === 'spell' && <SpellInLists system={system} spellId={e.id} canEdit={isDm && editing} />}
+      {e.typeKey === 'spelllist' && <SpellsOfList system={system} listId={e.id} canEdit={isDm && editing} />}
 
       {editing && isDm && e.typeKey === 'character' && (
         <CustomFields
