@@ -33,6 +33,7 @@ import { authedProcedure, requireDm, router, viewerFor } from '../trpc';
 import { settleSystem } from '../mentions';
 import { cleanHtmlNoMentions } from '../richtext';
 import { cardFieldsOf } from './entity';
+import { spellPropertiesFor, spellViewSetting, spellViewsFor } from '../spell-table';
 
 const INVITE_DAYS = 14;
 const EXPORT_FORMAT = 'anybrew-cm-export';
@@ -123,6 +124,8 @@ export const systemRouter = router({
       // The item fields the DM chose as columns of the inventory table, and what there is to choose from.
       inventoryColumns: inventoryColumnsOf(ctx.db, input.systemId),
       inventoryColumnOptions: inventoryColumnOptions(),
+      // The spell properties the viewer may see as columns and filters, and the views of the spell table (S2).
+      spellTable: { properties: spellPropertiesFor(viewer), views: spellViewsFor(ctx.db, input.systemId, viewer) },
     };
   }),
 
@@ -409,7 +412,14 @@ export const exportSchema = z.object({
   // The version of the schemas the data fits (schemas/versions.ts). Files from before versioning are at 0.
   schemaVersion: z.number().int().min(0).default(0),
   // Settings arrived after the first exports were made, so a file without them still imports.
-  system: z.object({ id: z.string(), name: z.string(), createdAt: z.number(), settings: z.object({ cardFields: z.array(z.string()).optional(), inventoryColumns: z.array(z.string()).optional() }).default({}) }),
+  system: z.object({
+    id: z.string(),
+    name: z.string(),
+    createdAt: z.number(),
+    settings: z
+      .object({ cardFields: z.array(z.string()).optional(), inventoryColumns: z.array(z.string()).optional(), spellViews: z.array(spellViewSetting).optional() })
+      .default({}),
+  }),
   members: z.array(z.object({ userId: z.string(), username: z.string(), displayName: z.string(), role: z.enum(['dm', 'player']) })),
   campaigns: z.array(z.object({ id: z.string(), name: z.string(), memberIds: z.array(z.string()) })),
   parties: z.array(z.object({ id: z.string(), campaignId: z.string(), name: z.string(), memberIds: z.array(z.string()) })),
@@ -807,11 +817,12 @@ function insertImport(
       .values({
         id: newSystemId,
         name: nameTaken ? `${data.system.name} (${restore ? 'restored' : 'imported'})` : data.system.name,
+        schemaVersion: data.schemaVersion,
         settings: {
           cardFields: data.system.settings.cardFields ?? [],
           ...(data.system.settings.inventoryColumns ? { inventoryColumns: data.system.settings.inventoryColumns } : {}),
+          ...(data.system.settings.spellViews ? { spellViews: data.system.settings.spellViews } : {}),
         },
-        schemaVersion: data.schemaVersion,
         // A restored System is the same System, so it keeps its age; a copy is new.
         createdAt: restore ? data.system.createdAt : Date.now(),
       })

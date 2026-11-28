@@ -155,6 +155,8 @@ test('spell properties: the DM sets school, classes and casting time, filters an
   await elara.goto(`/s/${systemId}/spells`);
   const herTable = elara.locator('[data-spells="table"]');
   await expect(herTable.locator(`[data-spell="${PRISM}"]`)).toBeVisible();
+  // On a phone the filters are one panel behind a button (S2).
+  await herTable.locator('[data-filters-toggle]').click();
   await herTable.getByLabel('School', { exact: true }).selectOption({ label: 'Evocation' });
   expect(await ours(herTable)).toEqual([PRISM]);
 });

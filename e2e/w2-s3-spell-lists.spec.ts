@@ -149,6 +149,8 @@ test('spell lists: the DM makes a list, adds spells from their pages, filters an
   const hers = elara.locator('[data-spells="table"]');
   await expect(hers.locator(`[data-spell="${SPARK}"]`)).toBeVisible();
   await expect(elara.getByRole('button', { name: 'Spell lists...', exact: true })).toHaveCount(0);
+  // On a phone the filters are one panel behind a button (S2).
+  await hers.locator('[data-filters-toggle]').click();
   await hers.getByLabel('List', { exact: true }).selectOption({ label: LIST });
   await expect(hers.locator(`[data-spell="${BOLT}"]`)).toBeVisible();
   await expect(hers.locator(`[data-spell="${VEIL}"]`)).toBeVisible();

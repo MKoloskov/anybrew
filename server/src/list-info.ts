@@ -1,3 +1,5 @@
+import { spellTableValues } from './spell-table';
+
 // What the library browser reads beside the name: the tags and the summary of a row, and the school and classes of a spell.
 
 /**
@@ -17,5 +19,6 @@ export function searchInfo(values: Record<string, unknown>) {
 export function spellInfo(values: Record<string, unknown>) {
   const school = typeof values.school === 'string' && values.school ? values.school : null;
   const availableTo = Array.isArray(values.available_to) ? values.available_to.filter((c): c is string => typeof c === 'string') : [];
-  return { school, availableTo };
+  // The other properties of the spell table (S2), again only those the viewer may see.
+  return { school, availableTo, spell: spellTableValues(values) };
 }

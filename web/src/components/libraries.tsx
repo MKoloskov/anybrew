@@ -1,4 +1,5 @@
 import { isClassFeature, plural } from '../features';
+import { propertyColumns, propertyFilters } from './SpellTable';
 import { characterFilter, distinct, holdersColumn, NONE, valueFilter, type LibraryConfig, type LibraryContext, type LibraryFilter, type LibraryFolder, type ListRow } from './Lists';
 
 // How each section of the library is browsed: its columns, filters, search and folders.
@@ -130,9 +131,6 @@ const classFilter: LibraryFilter = {
   match: (e, wanted) => (wanted === NONE ? e.info.availableTo.length === 0 : e.info.availableTo.includes(wanted)),
 };
 
-// The left column is narrow below the large screen, so the school and the classes are shown there only.
-const wideOnly = 'hidden text-muted lg:table-cell';
-
 const spells: LibraryConfig = {
   plural: 'spells',
   noun: 'spell',
@@ -140,12 +138,12 @@ const spells: LibraryConfig = {
   columns: [
     { key: 'circle', title: 'Circle', className: 'w-16', value: (e) => e.info.circle, show: (e) => (e.info.circle === 0 ? 'Cantrip' : e.info.circle) },
     { key: 'action', title: 'Casting', className: 'w-24', value: (e) => e.info.action, tooltip: (e) => e.info.action ?? undefined },
-    { key: 'school', title: 'School', className: `w-20 ${wideOnly}`, cellClassName: wideOnly, value: (e) => e.info.school, tooltip: (e) => e.info.school ?? undefined },
+    // The table scrolls sideways (S2), so every column shows at every width.
+    { key: 'school', title: 'School', className: 'w-20', value: (e) => e.info.school, tooltip: (e) => e.info.school ?? undefined },
     {
       key: 'available_to',
       title: 'Available to',
-      className: `w-24 ${wideOnly}`,
-      cellClassName: wideOnly,
+      className: 'w-24',
       value: (e) => e.info.availableTo.join(', '),
       tooltip: (e) => e.info.availableTo.join(', ') || undefined,
     },
@@ -160,6 +158,10 @@ const spells: LibraryConfig = {
     characterFilter,
   ],
   search: (e) => [e.name, e.nameRu, ...e.info.tags, e.info.summary, e.info.school, ...e.info.availableTo],
+  // The spell table (S2): every property the viewer may see as a column, a filter on each with fixed values, and views.
+  more: (system) => ({ columns: propertyColumns(system), filters: propertyFilters(system) }),
+  commonFilters: ['circle', 'action', 'school', 'available_to', 'list', 'character'],
+  views: true,
   groupings: [
     { key: 'circle', label: 'circle', folders: circleFolders },
     { key: 'school', label: 'school', folders: schoolFolders },
