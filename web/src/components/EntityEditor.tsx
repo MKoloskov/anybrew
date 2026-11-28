@@ -12,6 +12,7 @@ import { Inventory, linkChangeText } from './Inventory';
 import { LinksPanel } from './LinksPanel';
 import { OneOffNote } from './OneOff';
 import { SpellInLists, SpellsOfList } from './SpellLists';
+import { SlotButtons, SpellsKnown } from './SpellsKnown';
 import { StoryBeatsOf } from './StoryBeats';
 import { Gallery } from './Gallery';
 import { PageMenu, type SheetPage } from './SheetPages';
@@ -443,6 +444,16 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
           {pickerFor(node)}
         </div>
         {input(node)}
+        {e.typeKey === 'character' && (
+          <SlotButtons
+            fieldId={node.id}
+            label={node.label}
+            value={e.values[node.id]}
+            canChange={e.editableFields.includes(node.id)}
+            busy={setField.isPending}
+            onSave={(value) => setField.mutate({ id: e.id, fieldId: node.id, value })}
+          />
+        )}
         {node.id === 'class' && fromClassList && (
           <p className="mt-1 text-xs text-muted" data-class-text-hint>
             Comes from the class list.
@@ -717,11 +728,15 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
               {!sheet.current.shows.some(nodeShown) && <p className="muted pb-2 italic">Nothing filled in.</p>}
             </section>
           )}
-          {sheet.current.groups.map((g) => renderNode(g, 0))}
+          {sheet.current.part === 'spells' ? (
+            <SpellsKnown system={system} entity={e} editing={editing} groups={sheet.current.groups} render={renderNode} />
+          ) : (
+            sheet.current.groups.map((g) => renderNode(g, 0))
+          )}
           {sheet.current.key === 'home' && <StoryBeatsOf system={system} entityId={e.id} />}
           {sheet.current.part === 'items' ? (
             <Inventory system={system} entityId={e.id} systemId={e.systemId} canChange={e.canEdit} editing={editing} />
-          ) : sheet.current.part && (
+          ) : sheet.current.part && sheet.current.part !== 'spells' && (
             <LinksPanel
               system={system}
               entityId={e.id}

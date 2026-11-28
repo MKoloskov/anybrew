@@ -4,6 +4,7 @@ import { entityRouter } from './routers/entity';
 import { mentionRouter } from './routers/mention';
 import { requestRouter } from './routers/request';
 import { searchRouter } from './routers/search';
+import { spellsRouter } from './routers/spells';
 import { storyRouter } from './routers/story';
 import { translationRouter } from './routers/translation';
 import { router } from './trpc';
@@ -17,6 +18,7 @@ export const appRouter = router({
   translation: translationRouter,
   search: searchRouter,
   mention: mentionRouter,
+  spells: spellsRouter,
 });
 
 export type AppRouter = typeof appRouter;

@@ -284,6 +284,8 @@ export const characterModules: SheetModule[] = [
           num('spell_attack_bonus', 'Bonus'),
           calc('spell_attack', 'Total', `prof_bonus + ${CAST_MOD} + spell_attack_bonus`, { signed: true }),
         ]),
+        // How many spells (cantrips not counted) may be memorized for the day; filled by hand, the same for every class.
+        num('memorize_limit', 'Can memorize'),
       ]),
       onPage('spells', 'spell_slots', 'Spell Slots', CIRCLES.map((c, i) => f(`slots_${i + 1}`, `${c} Circle`, 'pool'))),
       onPage('spells', 'spells_known', 'Spells Known', [
