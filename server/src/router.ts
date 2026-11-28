@@ -5,6 +5,7 @@ import { mentionRouter } from './routers/mention';
 import { progressionRouter } from './routers/progression';
 import { requestRouter } from './routers/request';
 import { searchRouter } from './routers/search';
+import { spellsRouter } from './routers/spells';
 import { storyRouter } from './routers/story';
 import { translationRouter } from './routers/translation';
 import { router } from './trpc';
@@ -19,6 +20,7 @@ export const appRouter = router({
   search: searchRouter,
   mention: mentionRouter,
   progression: progressionRouter,
+  spells: spellsRouter,
 });
 
 export type AppRouter = typeof appRouter;

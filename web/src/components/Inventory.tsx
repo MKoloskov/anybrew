@@ -6,6 +6,7 @@ import { AddLink } from './LinksPanel';
 import { AddOneOff } from './OneOff';
 import { RichTextEditor, RichTextView } from './RichText';
 import { PanelLink, SidePanel } from './SidePanel';
+import { knowsChangeParts, type KnowsData } from './SpellsKnown';
 import { entityMark, VisChip } from './Visibility';
 
 type LinkRow = Out['entity']['links'][number];
@@ -546,6 +547,8 @@ export function linkChangeText(name: string | null, oldValue: unknown, newValue:
   const vb = b.overrides?.values ?? {};
   const changedFields = [...new Set([...Object.keys(va), ...Object.keys(vb)])].filter((k) => JSON.stringify(va[k]) !== JSON.stringify(vb[k]));
   if (changedFields.length) parts.push(`own values of ${changedFields.join(', ')}`);
+  // A known spell's own data (S4).
+  parts.push(...knowsChangeParts(a as KnowsData, b as KnowsData));
   // Any other change of the data (links of other kinds).
   if (!parts.length) parts.push('its data');
   return `changed ${what}: ${parts.join('; ')}`;

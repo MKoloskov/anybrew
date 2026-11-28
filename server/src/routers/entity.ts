@@ -15,6 +15,7 @@ import { cleanMultiselect, fitsMultiselect } from '../multiselect';
 import { hasMention, indexMentions, keepHiddenMentions, mapLinkTexts, mentionResolver, ownMentions, resolveChange, settleField, type MentionResolver } from '../mentions';
 import { recordField, recordLink, recordUndo } from '../progression';
 import { checkListLink, listsFor } from '../spell-lists';
+import { KNOWS, knownSpellInfo, spellsPageOpen } from '../spells-known';
 import { cleanHtml, htmlToText } from '../richtext';
 import { effectiveSchema, getSchema, listModules, listSchemas } from '../schemas';
 import { CARD_FIELDS, type CardFieldKey } from '../schemas/character';
@@ -50,7 +51,7 @@ function loadEntityOrNull(db: DB | Tx, id: string): EntityRow | undefined {
   return db.select().from(entities).where(and(eq(entities.id, id), isNull(entities.deletedAt))).get();
 }
 
-function schemaOf(row: EntityRow) {
+export function schemaOf(row: EntityRow) {
   const schema = effectiveSchema(row.typeKey, row.modules, row.customSchema);
   if (!schema) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: `Unknown entity type ${row.typeKey}` });
   return schema;
@@ -74,7 +75,7 @@ export function galleryOf(field: SchemaField, values: Record<string, unknown>): 
 }
 
 /** The only shape in which an entity leaves the server. */
-function toDto(db: DB, row: EntityRow, viewer: Viewer) {
+export function toDto(db: DB, row: EntityRow, viewer: Viewer) {
   const full = schemaOf(row);
   const { schema, visibleFields } = filterSchema(full, row, viewer);
   const canEdit = canEditEntity(viewer, row);
@@ -351,7 +352,7 @@ function computeAll(schema: EntitySchema, stored: Record<string, unknown>, table
 }
 
 /** Writes one field and its change-log entry. Returns false when the value did not change. */
-function writeField(tx: Tx, entityId: string, fieldId: string, value: unknown, userId: string): boolean {
+export function writeField(tx: Tx, entityId: string, fieldId: string, value: unknown, userId: string): boolean {
   const row = loadEntity(tx, entityId);
   const oldValue = row.values[fieldId] ?? null;
   value = settleField(tx, row, fieldId, value);
@@ -1185,8 +1186,9 @@ export const entityRouter = router({
   /** Links from and to an entity. A link is returned only when the caller may see both ends. */
   links: authedProcedure.input(z.object({ id: z.string() })).query(({ ctx, input }) => {
     const { row, viewer } = loadVisible(ctx.db, ctx.user.id, input.id);
-    // What a character has is not part of its outside view.
-    if (closedTo(viewer, row)) return [];
+    // What a character has is not part of its outside view; its spells only when the DM opened their page (S4).
+    const closed = closedTo(viewer, row);
+    if (closed && !spellsPageOpen(schemaOf(row), row, viewer)) return [];
     const rows = ctx.db
       .select()
       .from(links)
@@ -1198,6 +1200,7 @@ export const entityRouter = router({
       const otherId = l.fromId === row.id ? l.toId : l.fromId;
       const other = ctx.db.select().from(entities).where(and(eq(entities.id, otherId), isNull(entities.deletedAt))).get();
       if (!other || !canSeeEntity(viewer, other) || closedTo(viewer, other)) continue;
+      if (closed && (l.kind !== KNOWS || l.fromId !== row.id)) continue;
       const seen = toDto(ctx.db, other, viewer).values;
       out.push({
         id: l.id,
@@ -1215,6 +1218,8 @@ export const entityRouter = router({
           oneOff: other.typeKey === 'item' && seen.oneoff === true,
           // The values of an item for the columns of the inventory and the carried weight: only fields this viewer may see.
           item: other.typeKey === 'item' ? itemColumnValues(seen) : undefined,
+          // Casting time, Concentration and Ritual of a spell for the Spells Known page: only fields this viewer may see.
+          spell: other.typeKey === 'spell' ? knownSpellInfo(seen) : undefined,
           // Who can see the other end, for the DM-only style of the row. Only the DM receives it.
           seenBy: viewer.role === 'dm' ? { ownerId: other.ownerId, visibility: other.visibility } : undefined,
         },
@@ -1229,7 +1234,7 @@ const lastChangeId = (tx: Tx, entityId: string) =>
   tx.select({ id: changes.id }).from(changes).where(eq(changes.entityId, entityId)).orderBy(desc(changes.id)).limit(1).get()!.id;
 
 /** Writes the data of a link and its change-log entry on the entity it starts from. */
-function writeLinkData(tx: Tx, from: EntityRow, link: typeof links.$inferSelect, data: Record<string, unknown>, userId: string) {
+export function writeLinkData(tx: Tx, from: EntityRow, link: typeof links.$inferSelect, data: Record<string, unknown>, userId: string) {
   tx.update(links).set({ data }).where(eq(links.id, link.id)).run();
   logChange(tx, from, userId, 'link', link.id, { kind: link.kind, toId: link.toId, data: link.data }, { kind: link.kind, toId: link.toId, data });
 }

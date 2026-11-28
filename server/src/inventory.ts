@@ -1,6 +1,6 @@
 // The data of a character's items (Character –owns→ Item links, PLAN 4.2): how many, equipped,
-// attuned, which container, notes, and the overrides of this one copy. Link data of other kinds
-// stays free-form.
+// attuned, which container, notes, and the overrides of this one copy. Known spells have their own
+// check (spells-known.ts); link data of other kinds stays free-form.
 
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -8,6 +8,7 @@ import type { entities } from './db/schema';
 import { checkValue } from './routers/entity';
 import { effectiveSchema } from './schemas';
 import { allFields, type SchemaField } from './schemas/types';
+import { checkKnowsData, KNOWS } from './spells-known';
 import { filterSchema, type Viewer } from './visibility';
 
 type EntityRow = typeof entities.$inferSelect;
@@ -59,6 +60,8 @@ export function nextLinkData(kind: string, stored: Data, patch: Data, item: Enti
     if (value === null) delete next[key];
     else next[key] = value;
   }
+  // A known spell has its own data (spells-known.ts).
+  if (kind === KNOWS) return checkKnowsData(next);
   if (kind !== OWNS) return next;
 
   if ('overrides' in patch) {

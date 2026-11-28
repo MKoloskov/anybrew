@@ -94,6 +94,7 @@
     "mask_shadow_1": {"k":"field","p":"mask_shadow","t":"text"},
     "mask_shadow_2": {"k":"field","p":"mask_shadow","t":"text"},
     "masks": {"k":"group","p":null},
+    "memorize_limit": {"k":"field","p":"spell_stats","t":"number"},
     "metamagic": {"k":"field","p":"sorcery","t":"list"},
     "money": {"k":"field","p":"equipment","t":"number"},
     "notes": {"k":"field","p":"char_notes","t":"richtext"},
