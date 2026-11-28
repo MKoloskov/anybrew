@@ -256,6 +256,33 @@ Decided by the flow:
 - Adding or removing an item cannot be undone from History, only a change of its data.
 - The container is a typed name on each item; renaming a container means retyping it on its items.
 
+### W3 — secret blocks (merged 2026-11-28)
+
+As the DM, in a formatted text (for example the Text of a wiki page that players may see), in Edit:
+- [ ] With the cursor in a paragraph, or several paragraphs selected, "Secret" makes them one secret block: tinted, outlined, with the chip "DM only".
+- [ ] The audience choice beside the button sets chosen players or parties; the chip names them.
+- [ ] "Secret" on a secret block makes it ordinary text again.
+- [ ] After Done the block is shown in the DM-only style with its chip.
+
+As a player in the audience of a block:
+- [ ] You read the paragraphs as ordinary text, with no mark.
+
+As a player outside the audience, also on a phone:
+- [ ] The block is not there, and nothing shows that something is missing.
+- [ ] The search in the header does not find a word of the block.
+- [ ] A page mentioned only inside the block does not list this page under "Mentioned in".
+
+As a player on your own character's text (for example Notes):
+- [ ] You can make a secret block for "Only me and the DM" and add other players; you cannot make one you could not read.
+- [ ] When you edit a text that holds a block hidden from you and save it, the DM still finds the block in its place.
+
+Decided by the flow:
+- A secret block is always whole top-level blocks, never a part of a paragraph, and never inside a list, a quote, a table or another block.
+- There is no "everyone" audience for a block: a block only narrows.
+- A reader in the audience who cannot edit the text is not told that the paragraphs are secret.
+- A block the server cannot read as well-formed becomes DM-only.
+- Request messages and the campaign overview take no secret blocks.
+
 ### S4 and U7 — known and memorized spells, slots, the Spells Known page (merged 2026-11-28)
 
 As the DM, on a character with the Spellcasting module, page "Spells Known":
