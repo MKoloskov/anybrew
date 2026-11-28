@@ -369,6 +369,7 @@
     "body": {"k":"field","p":"rule","t":"richtext"},
     "class": {"k":"group","p":null},
     "class_armor": {"k":"field","p":"class","t":"text"},
+    "class_fills": {"k":"field","p":"class","t":"table"},
     "class_saves": {"k":"field","p":"class","t":"text"},
     "class_skills": {"k":"field","p":"class","t":"longtext"},
     "class_tools": {"k":"field","p":"class","t":"text"},

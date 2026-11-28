@@ -56,6 +56,15 @@ export const ruleModules: SheetModule[] = [
           { kind: 'field', id: 'class_skills', label: 'Skills', type: 'longtext' },
           { kind: 'field', id: 'subclass_title', label: 'Subclasses are called', type: 'text' },
           { kind: 'field', id: 'subclasses', label: 'Subclasses', type: 'list' },
+          // Which column of the class table fills which number or pool field of a character's sheet.
+          {
+            kind: 'field',
+            id: 'class_fills',
+            label: 'Table columns that fill sheet fields',
+            type: 'table',
+            columns: ['Table column', 'Sheet field'],
+            dmEditOnly: true,
+          },
         ],
       },
     ],
