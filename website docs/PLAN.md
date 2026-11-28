@@ -551,7 +551,7 @@ The owner wants the Spells section to work the same way as the Features section:
 
 ## 13. Class abilities taken by hand, and handbooks (decided 2026-11-28, not built)
 
-The owner wants a converted handbook (first: Alternate Wizard) to end as class abilities that are added to a character with one click, from the classes the character has. Tasks C6 to C10 and M4 in `TODOs.md`.
+The owner wants a converted handbook (first: Alternate Wizard) to end as class abilities that are added to a character with one click, from the classes the character has. Tasks C6 to C10 and M4 in `TODOs.md`. The full plan of the feature, with how it works for the DM, how it is stored and the class file format, is in `Class-abilities-plan.md`.
 
 ### 13.1 Decisions (owner, 2026-11-28)
 
