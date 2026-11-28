@@ -39,7 +39,7 @@ Planned 2026-11-28 (owner: many tasks at once, checked together; `CLAUDE.md` Rul
 
 **Round B — done 2026-11-28:** eleven flows (F23, C2, S3, I5, I3, I2 + I4, W7, S1, C1, W4, W2), all merged into `wave-2`. Their rows are in "Done", their checks in `Test-plan.md`, their prompts in `website docs/flows/round-b`. The account's 5-hour usage limit stopped C1 (second pass), W4 and W2 for about seven hours; they were started again and finished. W5 moved to round C: it lists the story beats a session touched, which W4 built in this round.
 
-**Round C — next:**
+**Round C — started 2026-11-28 at 08:05 UTC, five flows (S2, S4 + U7, W3, U8, W5); F12 follows last and alone. Their prompts are in `website docs/flows/round-c`:**
 
 | Task | What | Model | Builds on |
 |---|---|---|---|
