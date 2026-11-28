@@ -56,8 +56,8 @@ test('login pictures: the DM chooses them on the Data tab, the login page shows 
       const [chooser] = await Promise.all([dm.waitForEvent('filechooser'), card.getByRole('button', { name: 'Add picture…', exact: true }).click()]);
       await chooser.setFiles(file);
     };
-    // The Import card keeps the only file field of the tab (x-export-pictures and y-restore look for it).
-    await expect(dm.locator('input[type=file]')).toHaveCount(1);
+    // This card puts no file field on the page: the Import and Translation cards own theirs.
+    await expect(card.locator('input[type=file]')).toHaveCount(0);
 
     await newTitle.fill(HARBOUR);
     await choose({ name: 'harbour.png', mimeType: 'image/png', buffer: PNG });
