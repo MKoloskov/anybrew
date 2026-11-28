@@ -28,6 +28,18 @@ export type SystemSettings = {
   cardFields?: string[];
   /** Keys of the item fields shown as columns of the inventory table (inventory-columns.ts). */
   inventoryColumns?: string[];
+  /** The spell table views the DM saved (spell-table.ts). */
+  spellViews?: SpellViewSetting[];
+};
+
+/** A saved view of the spell table: the columns in order, the filters, the sort order and a grouping. */
+export type SpellViewSetting = {
+  id: string;
+  name: string;
+  columns: string[];
+  filters: Record<string, string>;
+  sort: { key: string; down: boolean }[];
+  grouping: 'circle' | 'school' | 'list' | null;
 };
 
 export const systems = sqliteTable('systems', {

@@ -254,9 +254,15 @@ function EntityTab({ system, entityId, def }: EntityTabProps) {
 
   return (
     // The library table (features, spells) needs more room than a list of names.
-    <div className={`grid flex-1 ${library ? 'md:grid-cols-[22rem_1fr] lg:grid-cols-[34rem_1fr]' : 'md:grid-cols-[18rem_1fr]'}`}>
+    // The spell table can be wide (S2): on a wide screen it takes the room, and the open spell keeps a column of reading width.
+    <div
+      className={`grid flex-1 ${library ? 'md:grid-cols-[22rem_1fr] lg:grid-cols-[34rem_1fr]' : 'md:grid-cols-[18rem_1fr]'} ${
+        library?.views ? 'xl:grid-cols-[minmax(0,1fr)_40rem]' : ''
+      }`}
+    >
       {/* On a phone the list and the editor are separate screens. */}
-      <aside className={`border-line p-4 md:border-r ${entityId ? 'hidden md:block' : ''}`}>
+      {/* min-w-0: a wide table scrolls inside the column instead of widening it. */}
+      <aside className={`min-w-0 border-line p-4 md:border-r ${entityId ? 'hidden md:block' : ''}`}>
         {canCreate && (
           <form
             className="mb-3 flex gap-2"
