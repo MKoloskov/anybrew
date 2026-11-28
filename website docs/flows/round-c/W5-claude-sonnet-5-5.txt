@@ -1,0 +1,102 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-2:refs/remotes/origin/wave-2 &&
+git checkout -b w5-sessions origin/wave-2` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` sections 4.5 and 3; all of the story beats task, which you follow closely: `server/src/schemas/storybeat.ts`, `server/src/storybeats.ts`, `server/src/routers/story.ts`, `web/src/components/StoryTab.tsx`, `web/src/components/StoryBeats.tsx`, `server/test/story-beats.test.ts` and `e2e/w2-w4-story-beats.spec.ts`; how campaigns are stored and edited (`campaigns` in `server/src/db/schema.ts`, `createCampaign` and `updateCampaign` in `server/src/routers/system.ts`, the People tab) and how they are exported and imported.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks of this wave built). `wave-2` already
+holds two rounds of this wave: the inventory with columns, weight, one-off items and the side panel
+(`web/src/components/Inventory.tsx`, `SidePanel.tsx`), the library browser for Features and Spells
+(`web/src/components/Lists.tsx`, `libraries.tsx`), the 25 spell properties and the `multiselect`
+field type (`server/src/schemas/spell-properties.ts`), spell lists (`server/src/spell-lists.ts`),
+class table values that fill sheet fields (`server/src/class-fills.ts`), the wiki
+(`server/src/wiki.ts`), story beats and the Story tab (`server/src/storybeats.ts`,
+`web/src/components/StoryTab.tsx`), @mentions (`server/src/mentions.ts`), the global search
+(`server/src/search.ts`), glossary terms in long texts and bulk translation.
+
+## Task W5: session logs and the campaign summary
+What exists today: the Story tab lists the story beats of a System in the DM's order, with a status,
+a session number and the entries each beat involves. A campaign is a name and its members.
+
+What to build:
+1. A new entry type `session` ("Session log"): the name is the title; fields Session number
+   (number), Date (a short text, so "12 March" or "2026-03-12" both fit), Summary (formatted
+   text, with Russian like other long texts) and a DM-only group "DM notes". Only the DM makes
+   session logs. A new log is DM-only until the DM opens it, like a story beat, and is filed
+   under campaigns like every entry.
+2. A session log names the story beats it touched: links of kind `touches` from the log to
+   beats, made and removed by the DM in Edit, checked on the server like `involves`
+   (`checkInvolves`). On the log's page they are listed in story order with their status; on a
+   beat's page "Sessions" lists the logs that touched it. A reader gets only the ends they may see.
+3. No new tab (there are twelve already). The Story tab gets a switch at the top of its left
+   column: "Beats", "Sessions", "Summary", kept in the address (for example `/story`,
+   `/story/sessions`, `/story/summary`, with the open entry after it) so that Back and a reload
+   work. "Sessions" lists the logs newest first (by session number, then date made) with
+   search and the campaign filter, and the DM's "New session log" field; a log opens on the
+   right like a beat.
+4. "Summary" is the campaign summary page, for the campaign chosen in the campaign filter (or
+   for everything when none is chosen): an overview text of the campaign written by the DM
+   (formatted text, shown to the members of that campaign; store it on the campaign: a new
+   column of `campaigns`, cleaned like every formatted text, in the export and both imports),
+   then the beats in play, the beats planned, done and dropped as short lists with counts, and
+   the last five session logs with their date and the first lines of their summary. Everything
+   on it comes from what the reader may see; a player's counts never include a hidden beat.
+5. On a phone the switch and the lists stay usable and nothing gets wider than the screen.
+
+Out of scope: a calendar, attendance, experience points, filling the "Session number" of beats
+from logs, linking the Progression History to sessions.
+
+## Tests
+Server tests, in the style of `story-beats.test.ts`: only the DM makes a log and links beats; wrong
+links are refused; a player receives only opened logs of their campaigns, without the DM notes,
+and only the touched beats they may see; the campaign overview is set by the DM only, is sent
+to the members of that campaign and to nobody else, and is cleaned; logs, links and the
+overview survive a copy and a restore. Browser test: as the DM write a log, link a beat, write
+the campaign overview and see the summary; as a player on a phone see the opened log and the
+summary without the hidden beats.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w2-w5-sessions.spec.ts`: it must sort after `v4-dm-only.spec.ts` and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-w4-story-beats.spec.ts` or `e2e/w2-i1-inventory.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+
+## Rules
+- Work only on the branch `w5-sessions`. Never commit or push to `main` or `wave-2`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, multi-plan.md) or CLAUDE.md.
+- Database: one table migration (a new column on `campaigns`): use `npm run db:generate -w server`; the next file is 0009, and the coordinator renumbers it at the merge if another flow took that number. The new type needs `npm run schema:accept -w server` and the committed `snapshot.json`.
+- Four other flows work at the same time on other tasks. You meet them in: `server/src/routers/system.ts` (campaigns, export and import: S2 adds saved views and U8 may add a table to the export), `server/src/db/schema.ts` and `server/drizzle` (U8 may add a table), `server/src/routers/entity.ts` (the `link` and `unlink` checks: S4 and U8 work there too), `web/src/components/StoryTab.tsx` and `StoryBeats.tsx` (nobody else changes them), `web/src/App.tsx` and `web/src/pages/System.tsx` (the addresses), `snapshot.json`. Keep your
+  changes in those files small and local (put new code into new files where you can), so the
+  merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`), not by hiding things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm test`,
+  `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `W5:`, then `git push -u origin w5-sessions`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

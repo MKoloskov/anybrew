@@ -1,0 +1,110 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-2:refs/remotes/origin/wave-2 &&
+git checkout -b s4-spells-known origin/wave-2` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` sections 4.3, 10.2 (page 10, Spells Known) and 2 (links); `server/src/schemas/character.ts` (the `spellcasting` module: Spell Stats, Spell Slots as pools `slots_1` to `slots_9`, and the hand-typed lists `spells_0` to `spells_9`); how a character gets a spell today (`LINK_KIND` in `server/src/schemas/library.ts`, `entity.link`, `web/src/components/LinksPanel.tsx`); how the inventory keeps data on a link and logs its changes (`server/src/inventory.ts`, `entity.updateLink`, `web/src/components/Inventory.tsx`), which is the model to follow; `web/src/components/SidePanel.tsx`; `server/src/class-fills.ts` (class tables set the maximum of the slot pools).
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks of this wave built). `wave-2` already
+holds two rounds of this wave: the inventory with columns, weight, one-off items and the side panel
+(`web/src/components/Inventory.tsx`, `SidePanel.tsx`), the library browser for Features and Spells
+(`web/src/components/Lists.tsx`, `libraries.tsx`), the 25 spell properties and the `multiselect`
+field type (`server/src/schemas/spell-properties.ts`), spell lists (`server/src/spell-lists.ts`),
+class table values that fill sheet fields (`server/src/class-fills.ts`), the wiki
+(`server/src/wiki.ts`), story beats and the Story tab (`server/src/storybeats.ts`,
+`web/src/components/StoryTab.tsx`), @mentions (`server/src/mentions.ts`), the global search
+(`server/src/search.ts`), glossary terms in long texts and bulk translation.
+
+## Task S4-U7: known and memorized spells with their source, spell slots, and the Spells Known page (tasks S4 and U7 together)
+What exists today: a character with the Spellcasting module has the page "Spells Known" with Spell
+Stats, nine spell slot pools and ten hand-typed lists of spell names. Apart from that a spell of
+the library can be linked to a character (link kind `knows`, shown in a plain "Spells" panel),
+with no data on the link.
+
+What to build:
+1. Data on the `knows` link, like the inventory keeps data on `owns`: `known` (default yes),
+   `memorized` (yes / no), `source` (a short text: the class, feature or item the spell comes
+   from, with the character's class names offered while typing) and `notes`. Changed through
+   `entity.updateLink` by whoever may edit the character, checked on the server, logged in the
+   History and undoable like inventory data.
+2. The Spells Known page becomes a real spell list in place of the plain panel: the character's
+   spells grouped by circle (cantrips first), each row with the name (opening the spell in the
+   side panel, as items do), casting time, Concentration and Ritual marks when the viewer may
+   see them, the source, and a Memorized tick box that works in Read mode like the inventory's
+   Equipped. A spell is added from the library with a search (as items are added) and removed
+   with a confirmation.
+3. Spell slots beside it: for each circle that has a maximum, the pool with quick "use one" and
+   "regain one" buttons that work in Read mode; circles with no slots are not shown in Read mode.
+4. Memorizing for the day, kept simple and the same for every class: one number field
+   `memorize_limit` ("Can memorize") in Spell Stats, filled by hand (no limit per circle), and
+   the page shows "Memorized: N of limit"
+   (cantrips are not counted), turning to the warning colour when N is above the limit. Nothing
+   is refused. A button "New day" (for whoever may edit the character) sets every slot pool to
+   its maximum and, after a confirmation that says so, leaves the memorized marks as they are;
+   a second button "Clear memorized" unticks them all. Each is logged so that it can be undone.
+5. The hand-typed lists `spells_0` to `spells_9` stay in the schema and keep their data; they
+   are shown under the new list in a closed block "Typed spell lists (old)" only when one of
+   them holds text, so nothing typed is lost. Do not convert them.
+6. Another player who may see the character's outside view gets no spell rows, sources or
+   memorized marks unless the page is visible to them; a spell hidden from the viewer is not
+   in their list, and its row tells nothing (follow how the inventory treats a hidden item).
+7. On the spell's own page the "Characters" list keeps working.
+
+Out of scope: rules of spells per day by class and level, upcasting, rituals, spell points,
+automatic memorizing; the spell table of the Spells tab (S2, another flow now); recording
+learned spells in the Progression History (U8, another flow now: it only reads `knows` links
+being made, so keep making them through `entity.link`).
+
+## Tests
+Server tests: the owner and the DM set memorized, source and notes, another player cannot; a wrong
+value is refused; a change is in the History and an undo restores it; "New day" and "Clear
+memorized" change what they say and are undone; another player receives no link data of a
+character they see from outside; a DM-only spell on the list is not sent to the owner. Browser
+test: as the DM add two spells to a character, set a source, tick Memorized in Read mode, use a
+slot and regain it, press "New day"; as the owner on a phone the list reads in one column, a
+spell opens in the side panel, and the memorized count warns above the limit.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w2-s4-spells-known.spec.ts`: it must sort after `v4-dm-only.spec.ts` and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-w4-story-beats.spec.ts` or `e2e/w2-i1-inventory.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+
+## Rules
+- Work only on the branch `s4-spells-known`. Never commit or push to `main` or `wave-2`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, multi-plan.md) or CLAUDE.md.
+- Database: you add fields or a type, which needs no `versions.ts` entry: run `npm run schema:accept -w server` and commit `snapshot.json`. If the schema check asks for an entry, write it as version 2 (the coordinator gives it its final number at the merge) and say so in the report. No table migration is expected: link data is JSON on the link.
+- Four other flows work at the same time on other tasks. You meet them in: `server/src/routers/entity.ts` (the `link`, `updateLink` and `links` procedures: U8 adds a hook where a link is made, W3 changes how formatted texts are sent), `server/src/inventory.ts` (if you generalise its link-data check, keep the inventory behaviour and tests untouched), `web/src/components/EntityEditor.tsx` (the part that picks what a sheet page shows), `server/src/schemas/character.ts` and `snapshot.json` (U8 touches the progression group). Keep your
+  changes in those files small and local (put new code into new files where you can), so the
+  merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`), not by hiding things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm test`,
+  `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `S4:`, then `git push -u origin s4-spells-known`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

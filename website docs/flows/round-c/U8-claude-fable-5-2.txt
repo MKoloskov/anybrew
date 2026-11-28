@@ -1,0 +1,106 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-2:refs/remotes/origin/wave-2 &&
+git checkout -b u8-progression origin/wave-2` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` sections 10.2 (page 11), 10.3 and 2 (the change log); `server/src/schemas/character.ts` (the page `progression` with the hand-filled table field `progression`: Level, When, What was chosen); `server/src/routers/entity.ts`: `setField` for the field type `classes` (`applyClasses`, `applyClassText`, `fillFromClassTables`), the procedures `link` and `unlink`, `logChange` and `history`; `server/src/classes.ts` and `server/src/class-fills.ts`; `web/src/components/Classes.tsx`; the talent picks (`server/src/talents.ts`).
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks of this wave built). `wave-2` already
+holds two rounds of this wave: the inventory with columns, weight, one-off items and the side panel
+(`web/src/components/Inventory.tsx`, `SidePanel.tsx`), the library browser for Features and Spells
+(`web/src/components/Lists.tsx`, `libraries.tsx`), the 25 spell properties and the `multiselect`
+field type (`server/src/schemas/spell-properties.ts`), spell lists (`server/src/spell-lists.ts`),
+class table values that fill sheet fields (`server/src/class-fills.ts`), the wiki
+(`server/src/wiki.ts`), story beats and the Story tab (`server/src/storybeats.ts`,
+`web/src/components/StoryTab.tsx`), @mentions (`server/src/mentions.ts`), the global search
+(`server/src/search.ts`), glossary terms in long texts and bulk translation.
+
+## Task U8: Progression History recorded automatically
+What exists today: a character has the page "Progression History" with one table the player fills by
+hand (Level, When, What was chosen). Every change of a character is in the change log, which
+only the DM reads (History).
+
+What to build:
+1. The app records progression by itself. An entry is written when: the level in a class goes
+   up or down or a class is taken or dropped (with the class and the new level); a feature is
+   added to or removed from the character; a spell is added or removed; a talent is taken or
+   given back. Each entry holds the character's total level at that moment, the date and time,
+   who did it, and what happened in words that read well later even if the feature, spell or
+   class is renamed, hidden or deleted afterwards (keep the name as it was, and the id).
+2. What a class gives by itself at a level-up (the hit die, the fields a class table fills, the
+   class features listed for that level) is not a separate entry: the level-up entry is enough.
+   Several changes made in one action are one entry or sit together.
+3. Where it is stored is your decision: rows of their own (a table migration) or derived from
+   the change log. Weigh: the page must be readable by the owner of the character and by
+   whoever may see that page, while the change log is the DM's; an entry must survive export,
+   copy and restore; an undo of the change in History should take the entry away or mark it.
+   Say what you chose and why.
+4. The page shows the recorded entries grouped by level, newest level first, each with its date
+   and what happened; and a "Session" value per entry that the DM or the owner can fill in or
+   correct by hand (a number). Session logs are built by another flow in this round and you
+   cannot rely on them: leave the automatic link to a session as a new task in your report.
+5. The hand-filled table stays, under the recorded entries, titled so that it is clear which is
+   which; nothing typed is lost. The owner or the DM can also add a note to a recorded entry
+   and can hide a recorded entry that was a mistake (hidden, not deleted; the DM can show it again).
+6. Visibility: an entry about a feature or spell the viewer may not see reads without its name
+   ("a feature") and without its id; another player sees the page only when the page is
+   visible to them, as for every sheet page.
+7. Characters that exist already get no invented past: recording starts now. One line on the
+   page says since when the history is recorded.
+
+Out of scope: experience points, a level-up wizard, changing what classes give, session logs.
+
+## Tests
+Server tests: a level-up, a new class, a feature and a spell added and removed, and a talent taken
+each write the entry they should, with the total level; one action writes no duplicates; an
+undo in History takes the entry away or marks it; the owner reads the page, another player
+without the page does not receive the entries; an entry about a DM-only feature tells its name
+to the DM only; the Session value and a note are set by the owner and the DM and by nobody
+else; the entries survive export and import (copy and restore). Browser test: as the DM
+raise a level and add a feature, see both entries under the right level; as the owner on a phone
+read them, set the session number and add a note.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w2-u8-progression.spec.ts`: it must sort after `v4-dm-only.spec.ts` and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-w4-story-beats.spec.ts` or `e2e/w2-i1-inventory.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+
+## Rules
+- Work only on the branch `u8-progression`. Never commit or push to `main` or `wave-2`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, multi-plan.md) or CLAUDE.md.
+- Database: you may add a table (use `npm run db:generate -w server`; the next file is 0009, and the coordinator renumbers it at the merge if another flow took that number) and fields (run `npm run schema:accept -w server` and commit `snapshot.json`). A table of yours must be part of the export, the copy import and the restore (`server/src/routers/system.ts`), with tests.
+- Four other flows work at the same time on other tasks. You meet them in: `server/src/routers/entity.ts` (the `link` and `unlink` procedures: S4 adds data to the `knows` link there; `setField`: W3 changes how formatted texts are saved and sent), `server/src/routers/system.ts` (the export and import: W5 adds a campaign text and S2 saved views), `server/drizzle` (W5 also adds a table migration), `server/src/schemas/character.ts` and `snapshot.json` (S4 adds a field to the Spellcasting module), `web/src/components/EntityEditor.tsx`. Keep your
+  changes in those files small and local (put new code into new files where you can), so the
+  merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`), not by hiding things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm test`,
+  `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `U8:`, then `git push -u origin u8-progression`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

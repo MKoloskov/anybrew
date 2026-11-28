@@ -1,0 +1,110 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-2:refs/remotes/origin/wave-2 &&
+git checkout -b s2-spell-table origin/wave-2` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` sections 4.3 and 12; `web/src/components/Lists.tsx` (the library browser: `LibraryConfig`, columns, filters, groupings) and `web/src/components/libraries.tsx` (how Features and Spells are set up); `server/src/schemas/spell-properties.ts`; `server/src/list-info.ts` (`spellInfo`: what a row of the list carries, only from fields the viewer may see); how the card fields of the character list are stored per System (`cardFields` in `server/src/routers/system.ts`).
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks of this wave built). `wave-2` already
+holds two rounds of this wave: the inventory with columns, weight, one-off items and the side panel
+(`web/src/components/Inventory.tsx`, `SidePanel.tsx`), the library browser for Features and Spells
+(`web/src/components/Lists.tsx`, `libraries.tsx`), the 25 spell properties and the `multiselect`
+field type (`server/src/schemas/spell-properties.ts`), spell lists (`server/src/spell-lists.ts`),
+class table values that fill sheet fields (`server/src/class-fills.ts`), the wiki
+(`server/src/wiki.ts`), story beats and the Story tab (`server/src/storybeats.ts`,
+`web/src/components/StoryTab.tsx`), @mentions (`server/src/mentions.ts`), the global search
+(`server/src/search.ts`), glossary terms in long texts and bulk translation.
+
+## Task S2: the spell table: filters on every structured property, chosen columns, saved views
+What exists today: the Spells tab is the library browser with the columns Circle, Casting, School,
+Available to and Characters, the filters Circle, Casting, School, Available to, List and Character,
+a text search, and folders by circle, school or list. A spell has 25 structured properties (S1).
+
+What to build:
+1. Filters on every structured property of a spell that has fixed values: Domain, Access tier,
+   Casting time, Ritual, Concentration, Drop effect, Result template, Incapacitation, Dodge / parry,
+   Scarcity, Legality, and for the DM also L33tness and Status. With this many, the filter bar
+   must stay usable: show the ones in use and the common ones, and put the rest behind "More
+   filters"; on a phone the filters open as one panel.
+2. Columns: the table can show any of these properties, and the free-text ones (Components,
+   Duration, Range, Attack / save, Specialization, Scroll cost), as a column. Sorting works on
+   every column. A property the viewer may not see is never a column or a filter for them, and
+   its values are not in the rows they receive (extend `spellInfo` the way it works today).
+3. Saved views. A view is a name, the columns in order, the filters, the sort order and
+   optionally a grouping. Three views are built in, taken from the owner's Obsidian file
+   `Spell Compendium.base`:
+   - "All spells": columns Circle, School, Domain, L33tness, Scarcity, Available to, Casting
+     time, Ritual, Components, Duration, Concentration, Range, Attack / save, Specialization,
+     Scroll cost, Status; sorted by L33tness (S first), then circle, then name.
+   - "By level": grouped by circle; columns School, L33tness, Casting time, Duration, Range,
+     Status; sorted by name.
+   - "Drafts to assess": only Status = draft; columns Circle, School, Available to, Legality,
+     Access tier, Casting time, Concentration, Drop effect, Result template, Incapacitation,
+     Caster check, Dodge / parry; sorted by circle, then name.
+   A built-in view simply leaves out a column the viewer may not see (L33tness and Status are
+   DM-only by default), and "Drafts to assess" is offered to the DM only.
+   The DM can save the current columns, filters and sort as a new view for the whole System,
+   rename and delete own views; they are stored per System like the card fields and are part of
+   the export. A player can use the views but not change them. The view last used is
+   remembered in the browser.
+4. A table this wide scrolls sideways inside its own area with the Name column kept in place;
+   the left column of the tab may be widened or the table given the full width while a wide view
+   is chosen: decide what reads best and say so.
+5. The Features tab keeps exactly what it has; what you add to the browser is optional per
+   section.
+
+Out of scope: known and memorized spells on a character (S4, another flow now); editing spells
+in the table; views for Features or Items.
+
+## Tests
+Server tests: a player's rows carry no value of a property hidden from them (L33tness, Status,
+and a property the DM closed on one spell); the DM saves, renames and deletes a view, a player
+cannot; the views survive export and import. Browser test: as the DM choose "Drafts to assess"
+and see only drafts with its columns; set two filters and a sort, save them as a view, reload and
+find it; as a player on a phone the built-in views have no L33tness column and the filters
+panel opens and filters.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w2-s2-spell-table.spec.ts`: it must sort after `v4-dm-only.spec.ts` and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-w4-story-beats.spec.ts` or `e2e/w2-i1-inventory.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+
+## Rules
+- Work only on the branch `s2-spell-table`. Never commit or push to `main` or `wave-2`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, multi-plan.md) or CLAUDE.md.
+- Database: no database change is expected. If you find that you need one, follow the top of `server/src/schemas/versions.ts` (schema; the next version is 2, and the coordinator gives it its final number at the merge) or use `npm run db:generate -w server` (tables; the next file is 0009, renumbered by the coordinator if another flow takes it), and say so in the report. The saved views are a setting of the System: store them the way `cardFields` and the inventory columns are stored (`server/src/inventory-columns.ts`).
+- Four other flows work at the same time on other tasks. You meet them in: `web/src/components/Lists.tsx` and `libraries.tsx` (nobody else changes them in this round), `server/src/routers/system.ts` (W5 adds a campaign text there), `server/src/list-info.ts`. Keep your
+  changes in those files small and local (put new code into new files where you can), so the
+  merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`), not by hiding things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm test`,
+  `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `S2:`, then `git push -u origin s2-spell-table`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.
