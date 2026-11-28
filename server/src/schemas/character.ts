@@ -199,7 +199,12 @@ export const character: EntitySchema = {
         calc('initiative', 'Total', 'mod(dex) + initiative_bonus', { signed: true }),
       ]),
       calc('passive_perception', 'Passive Perception', '10 + skill_perception'),
-      row('encumbrance_row', 'Encumbrance', [calc('enc_medium', 'Medium', 'str * 5'), calc('enc_heavy', 'Heavy', 'str * 10')]),
+      // The carried weight (lb) above which the character is encumbered, heavily encumbered, and the most it can carry.
+      row('encumbrance_row', 'Encumbrance', [
+        calc('enc_medium', 'Encumbered', 'str * 5'),
+        calc('enc_heavy', 'Heavily encumbered', 'str * 10'),
+        calc('enc_max', 'Most carried', 'str * 15'),
+      ]),
     ]),
     onPage('combat', 'death_saves', 'Death Saves', [
       f('death_success', 'Successes', 'pips', { max: 3 }),

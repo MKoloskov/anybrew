@@ -130,12 +130,13 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
     onError: (err) => setTalentMessage(`Not loaded: ${err.message}`),
   });
   const lang = useLang();
-  // Type and Class of a feature offer what other features already use, so the same word is not typed two ways.
-  const peers = trpc.entity.list.useQuery({ systemId: system.id, typeKey: 'feature' }, { enabled: entity.data?.typeKey === 'feature' });
+  // Type and Class of a feature, and the Type of an item, offer what others of the kind already use, so the same word is not typed two ways.
+  const suggesting = entity.data?.typeKey === 'feature' || entity.data?.typeKey === 'item';
+  const peers = trpc.entity.list.useQuery({ systemId: system.id, typeKey: entity.data?.typeKey ?? 'feature' }, { enabled: suggesting });
   const suggestions = useMemo(() => {
-    const used = (key: 'ftype' | 'class') => (peers.data ?? []).map((p) => p.info[key]).filter((v): v is string => !!v);
+    const used = (key: 'ftype' | 'class' | 'itype') => (peers.data ?? []).map((p) => p.info[key]).filter((v): v is string => !!v);
     const sorted = (list: string[]) => [...new Set(list)].sort((a, b) => a.localeCompare(b));
-    return { ftype: sorted([...DEFAULT_TYPES, ...used('ftype')]), class: sorted(used('class')) } as Record<string, string[]>;
+    return { ftype: sorted([...DEFAULT_TYPES, ...used('ftype')]), class: sorted(used('class')), itype: sorted(used('itype')) } as Record<string, string[]>;
   }, [peers.data]);
   const remove = trpc.entity.delete.useMutation({
     onSuccess: () => {
@@ -334,7 +335,7 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
         disabled={disabled}
         reading={!editing}
         onSave={onSave}
-        suggestions={e.typeKey === 'feature' ? suggestions[node.id] : undefined}
+        suggestions={e.typeKey === 'feature' || e.typeKey === 'item' ? suggestions[node.id] : undefined}
       />
     );
   };

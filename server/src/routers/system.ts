@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { destroyUserSessions, hashPassword, newToken, NO_PASSWORD } from '../auth';
 import type { DB } from '../db';
 import { IMAGE_TYPES, MAX_MESSAGE_PICTURES } from '../images';
+import { INVENTORY_COLUMN_KEYS, inventoryColumnOptions, inventoryColumnsOf } from '../inventory-columns';
 import {
   campaignMembers,
   campaigns,
@@ -118,6 +119,9 @@ export const systemRouter = router({
       // What the DM chose to show on the cards of the character list, and what there is to choose from.
       cardFields: cardFieldsOf(ctx.db, input.systemId),
       cardFieldOptions: CARD_FIELDS.map((f) => ({ key: f.key, label: f.label })),
+      // The item fields the DM chose as columns of the inventory table, and what there is to choose from.
+      inventoryColumns: inventoryColumnsOf(ctx.db, input.systemId),
+      inventoryColumnOptions: inventoryColumnOptions(),
     };
   }),
 
@@ -129,6 +133,17 @@ export const systemRouter = router({
       const system = ctx.db.select().from(systems).where(eq(systems.id, input.systemId)).get()!;
       const cardFields = CARD_FIELDS.map((f) => f.key).filter((key) => input.fields.includes(key));
       ctx.db.update(systems).set({ settings: { ...system.settings, cardFields } }).where(eq(systems.id, system.id)).run();
+      return { ok: true };
+    }),
+
+  /** The item fields shown as columns of every inventory table. One choice for everyone, like the card fields. */
+  setInventoryColumns: authedProcedure
+    .input(z.object({ systemId, columns: z.array(z.enum(INVENTORY_COLUMN_KEYS)) }))
+    .mutation(({ ctx, input }) => {
+      requireDm(viewerFor(ctx.db, ctx.user.id, input.systemId));
+      const system = ctx.db.select().from(systems).where(eq(systems.id, input.systemId)).get()!;
+      const inventoryColumns = INVENTORY_COLUMN_KEYS.filter((key) => input.columns.includes(key));
+      ctx.db.update(systems).set({ settings: { ...system.settings, inventoryColumns } }).where(eq(systems.id, system.id)).run();
       return { ok: true };
     }),
 
@@ -393,7 +408,7 @@ export const exportSchema = z.object({
   // The version of the schemas the data fits (schemas/versions.ts). Files from before versioning are at 0.
   schemaVersion: z.number().int().min(0).default(0),
   // Settings arrived after the first exports were made, so a file without them still imports.
-  system: z.object({ id: z.string(), name: z.string(), createdAt: z.number(), settings: z.object({ cardFields: z.array(z.string()).optional() }).default({}) }),
+  system: z.object({ id: z.string(), name: z.string(), createdAt: z.number(), settings: z.object({ cardFields: z.array(z.string()).optional(), inventoryColumns: z.array(z.string()).optional() }).default({}) }),
   members: z.array(z.object({ userId: z.string(), username: z.string(), displayName: z.string(), role: z.enum(['dm', 'player']) })),
   campaigns: z.array(z.object({ id: z.string(), name: z.string(), memberIds: z.array(z.string()) })),
   parties: z.array(z.object({ id: z.string(), campaignId: z.string(), name: z.string(), memberIds: z.array(z.string()) })),
@@ -789,7 +804,10 @@ function insertImport(
       .values({
         id: newSystemId,
         name: nameTaken ? `${data.system.name} (${restore ? 'restored' : 'imported'})` : data.system.name,
-        settings: { cardFields: data.system.settings.cardFields ?? [] },
+        settings: {
+          cardFields: data.system.settings.cardFields ?? [],
+          ...(data.system.settings.inventoryColumns ? { inventoryColumns: data.system.settings.inventoryColumns } : {}),
+        },
         schemaVersion: data.schemaVersion,
         // A restored System is the same System, so it keeps its age; a copy is new.
         createdAt: restore ? data.system.createdAt : Date.now(),

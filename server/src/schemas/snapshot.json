@@ -44,6 +44,7 @@
     "disposition": {"k":"field","p":"identity","t":"text"},
     "dm": {"k":"group","p":null,"a":"dm"},
     "enc_heavy": {"k":"field","p":"encumbrance_row","t":"computed"},
+    "enc_max": {"k":"field","p":"encumbrance_row","t":"computed"},
     "enc_medium": {"k":"field","p":"encumbrance_row","t":"computed"},
     "encumbrance_row": {"k":"group","p":"secondary"},
     "eq_back": {"k":"field","p":"eq_worn","t":"text"},
@@ -303,7 +304,9 @@
    "nodes": {
     "description": {"k":"field","p":"item","t":"richtext"},
     "item": {"k":"group","p":null},
+    "itype": {"k":"field","p":"item","t":"text"},
     "oneoff": {"k":"field","p":"item","t":"boolean"},
+    "scarcity": {"k":"field","p":"item","t":"select","o":["common","uncommon","rare","very_rare","fabled"]},
     "tags": {"k":"field","p":"item","t":"list"},
     "value": {"k":"field","p":"item","t":"number"},
     "weight": {"k":"field","p":"item","t":"number"}
