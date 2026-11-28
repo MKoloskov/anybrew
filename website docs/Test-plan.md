@@ -256,6 +256,29 @@ Decided by the flow:
 - Adding or removing an item cannot be undone from History, only a change of its data.
 - The container is a typed name on each item; renaming a container means retyping it on its items.
 
+### C1 — class table values fill sheet fields (merged 2026-11-28)
+
+As the DM, on a class document (Rules) whose class table has spell slot columns, in Edit:
+- [ ] "Table columns that fill sheet fields" proposes the slot columns for the spell slot fields ("1st → 1st Circle (Spellcasting)"). "Use the proposed mapping" saves them, and the list shows them at once.
+- [ ] A further pair can be added with the two choices (a column, a sheet field) and removed with ×.
+
+On a character with the Spellcasting module that has this class:
+- [ ] Raising the level in the class sets the maximum of each mapped spell slot pool from the table line of the new level; slots already used stay used.
+- [ ] Lowering the level lowers a pool that is above its new maximum.
+- [ ] A dash in the table leaves the field alone.
+- [ ] A filled field carries "· from class" beside its label.
+- [ ] For a class chosen before the mapping existed, "Fill from class tables" under the class list fills the fields and says how many.
+- [ ] Each fill is a line in History and can be undone there.
+
+As a player:
+- [ ] On your own character a level-up fills the slots the same way; on a class document the mapping cannot be changed.
+
+Decided by the flow:
+- Only number and pool fields can be filled; Level and Hit dice cannot, because classes set them already.
+- A character with several classes that fill the same field gets the values added up. The multiclass slot rules of a system may differ, so such sheets need a look by hand; the class document says so.
+- Only spell slot columns are proposed; every other column is mapped by hand.
+- A field of a module the character does not have is skipped without a message.
+
 ### S1 — the 25 spell properties (merged 2026-11-28)
 
 As the DM, on a spell's page:
