@@ -1,0 +1,71 @@
+You are a flow working alone on the anybrew repository (a TypeScript app for tabletop campaigns:
+`server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web` with React, Vite and
+Tailwind; browser tests with Playwright in `e2e`). Nobody can answer questions during this run.
+Decide what the task leaves open yourself, choose the simpler option, and name every such
+decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-2:refs/remotes/origin/wave-2 &&
+git checkout -b f12-eslint origin/wave-2` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you), the root `package.json`, `server/package.json`, `web/package.json`, the
+`tsconfig.json` files and `.github/workflows/ci.yml` first.
+`wave-2` holds about thirty tasks built by parallel flows in the last two days. No other flow
+works now: you may touch any source file, but only as far as this task needs.
+
+## Task F12: ESLint for `server`, `web` and `e2e`
+What exists today: the code is checked by the TypeScript compiler (`npm run typecheck`), the
+tests and the build. There is no linter.
+
+What to build:
+1. ESLint with the flat config (`eslint.config.js` or `.mjs` in the repository root), one config
+   for the whole repository: `typescript-eslint` with its recommended rules for `server/src`,
+   `server/test`, `web/src`, `e2e` and the root scripts; for `web/src` also
+   `eslint-plugin-react-hooks` (the rules of hooks and the dependency lists) and
+   `eslint-plugin-react-refresh` as Vite sets it up. Use the type-aware rules only if the whole
+   run stays under about a minute; otherwise the plain recommended set. Generated and built
+   files are ignored (`dist`, `node_modules`, `server/drizzle`, `playwright-report`,
+   `test-results`, `server/data`).
+2. A root script `npm run lint` that checks everything and fails on any error. Warnings are
+   allowed to exist only where you say why in the report; aim for none.
+3. The existing findings. Fix what is a real fault or an easy clean-up (an unused import or
+   variable, a missing dependency of a hook that is a real bug, `let` that should be `const`).
+   Where a rule fights the way this code is written on purpose (for example the unused
+   `_name` parts of a destructuring that drop a property, `any` in the test helpers and the
+   `api` helper of the browser tests, a hook dependency list that is short on purpose), switch
+   the rule off or relax it in the config for the place it concerns, with one line that says
+   why; an inline `eslint-disable-next-line` needs a reason after `--`. Do not rewrite code to
+   please a rule, and do not change behaviour: this task must not change what the app does. If
+   a finding looks like a real bug whose fix changes behaviour, do not fix it: list it in the
+   report as a new task.
+4. No formatting rules and no Prettier: the code keeps its layout. Do not reformat files.
+5. CI: add a step "Lint" to `.github/workflows/ci.yml` after the type check, running `npm run lint`.
+6. The README gets one line on `npm run lint` where the other checks are named.
+
+Out of scope: new tests, refactoring, renaming, stricter TypeScript settings, a commit hook.
+
+## Tests
+No new test. Everything that passed before must pass: the type check, the server tests, the
+schema check, the migration check and the build; `npm run lint` must pass with no error. You
+cannot run the browser tests here (do not try to install a browser); CI runs them after the
+push. Because you cannot run them, keep every change in `web/src` and `e2e` strictly without
+effect on behaviour, and say in the report which files there you changed beyond unused imports.
+
+## Rules
+- Work only on the branch `f12-eslint`. Never commit or push to `main` or `wave-2`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, multi-plan.md) or CLAUDE.md.
+- Database: no database change. Do not touch `server/drizzle`, `server/src/schemas/versions.ts`
+  or `server/src/schemas/snapshot.json`.
+- The new packages are development dependencies in the root `package.json`; name each one in
+  the report. Commit the updated `package-lock.json`.
+- Before committing, run in the repository root: `npm ci`, `npm run lint`, `npm run typecheck`,
+  `npm test`, `npm run schema:check -w server`, `npm run migrations:check -w server`,
+  `npm run build`. All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `F12:`, then `git push -u origin f12-eslint`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). The rules in use, and every rule you switched off or relaxed, with the
+reason and the number of findings it had. How many findings you fixed, by kind. Every decision
+you took. The exact results of the checks and how long `npm run lint` takes. The branch and
+commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the style
+of the existing rows). Any new task you noticed, above all findings that look like real bugs.
