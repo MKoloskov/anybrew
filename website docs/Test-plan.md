@@ -256,6 +256,29 @@ Decided by the flow:
 - Adding or removing an item cannot be undone from History, only a change of its data.
 - The container is a typed name on each item; renaming a container means retyping it on its items.
 
+### S4 and U7 — known and memorized spells, slots, the Spells Known page (merged 2026-11-28)
+
+As the DM, on a character with the Spellcasting module, page "Spells Known":
+- [ ] In Edit, a spell is added from the library with the search; it appears under its circle, cantrips first.
+- [ ] A spell takes a source (the character's classes are offered) and a note.
+- [ ] In Read mode the Memorized tick box works, and "Memorized: N of limit" follows; above the "Can memorize" number it turns to the warning colour.
+- [ ] A click on a spell's name opens the spell beside the sheet.
+- [ ] A slot pool with a maximum has "use one" and "regain one"; a circle without slots is not shown in Read mode.
+- [ ] "New day" sets every slot pool to its maximum and leaves the Memorized marks; "Clear memorized" unticks them all.
+- [ ] Each of these changes is a line in History and can be undone there.
+- [ ] Spell names typed by hand earlier are still there, in the closed block "Typed spell lists (old)".
+
+As the owner of the character, on a phone:
+- [ ] The list reads in one column, and the tick boxes and slot buttons work.
+
+As another player:
+- [ ] You do not see the spells of a character that is not yours, unless the DM opened that page to you.
+
+Decided by the coordinator and the flow:
+- Memorizing is the same for every class: one hand-filled "Can memorize" number and a count that warns; nothing is refused. The rules of spells per day by class are task U12 and wait for your design.
+- "New day" does not untick the Memorized marks; "Clear memorized" is a button of its own.
+- The hand-typed spell lists are kept and not converted into linked spells.
+
 ### U8 — Progression History recorded automatically (merged 2026-11-28)
 
 As the DM, on a character:
