@@ -10,17 +10,15 @@ import { requestFiles, requests } from '../src/db/schema';
 import { registerFileRoutes } from '../src/files';
 import { MAX_IMAGE_BYTES, MAX_WAITING_PICTURES, WAITING_PICTURE_MS } from '../src/images';
 import { client, code, world, type Client } from './helpers';
+import { testDir } from './tmp';
 
 // Pictures in the messages of Player Requests (task U4b, PLAN.md 10.4): who receives a picture,
 // what may be attached to a message, and the export and both kinds of import.
 
-// Inside the repository's ignored data folder, not the system temp folder (CLAUDE.md Rule 5).
-const tmpRoot = path.resolve(import.meta.dirname, '../data/test-tmp');
 const dirs: string[] = [];
 afterAll(() => dirs.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
 const tempDir = () => {
-  fs.mkdirSync(tmpRoot, { recursive: true });
-  const dir = fs.mkdtempSync(path.join(tmpRoot, 'request-pictures-'));
+  const dir = testDir('request-pictures-');
   dirs.push(dir);
   return dir;
 };
