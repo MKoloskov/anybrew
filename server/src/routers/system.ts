@@ -31,6 +31,7 @@ import { assertKnownVersion, migrateSystem } from '../schemas/migrate';
 import { currentSchemaVersion } from '../schemas/versions';
 import { authedProcedure, requireDm, router, viewerFor } from '../trpc';
 import { settleSystem } from '../mentions';
+import { exportProgression, importProgression, progressionExport } from '../progression';
 import { cleanHtmlNoMentions } from '../richtext';
 import { cardFieldsOf } from './entity';
 
@@ -517,6 +518,8 @@ export const exportSchema = z.object({
       at: z.number(),
     }),
   ),
+  // The recorded Progression History (progression.ts). A file from before it has no list.
+  progression: progressionExport.optional(),
 });
 
 export type SystemExport = z.infer<typeof exportSchema>;
@@ -526,6 +529,7 @@ export function buildExport(db: DB, id: string): SystemExport {
   const strip = <T extends { systemId: string }>({ systemId: _c, ...rest }: T) => rest;
   const entityRows = db.select().from(entities).where(eq(entities.systemId, id)).all();
   const requestRows = db.select().from(requests).where(eq(requests.systemId, id)).orderBy(requests.createdAt).all();
+  const changeRows = db.select().from(changes).where(eq(changes.systemId, id)).orderBy(changes.id).all();
   const messageRows = requestRows.length
     ? db
         .select()
@@ -572,13 +576,8 @@ export function buildExport(db: DB, id: string): SystemExport {
             .map((f) => ({ id: f.id, mime: f.mime, size: f.size, createdBy: f.createdBy, createdAt: f.createdAt })),
         })),
     })),
-    changes: db
-      .select()
-      .from(changes)
-      .where(eq(changes.systemId, id))
-      .orderBy(changes.id)
-      .all()
-      .map(({ id: _id, systemId: _c, ...rest }) => rest),
+    changes: changeRows.map(({ id: _id, systemId: _c, ...rest }) => rest),
+    progression: exportProgression(db, id, changeRows.map((c) => c.id)),
   };
 }
 
@@ -850,10 +849,15 @@ function insertImport(
         .run();
     for (const l of data.links) tx.insert(links).values({ ...l, systemId: newSystemId }).run();
     for (const t of data.translations) tx.insert(translations).values(t).run();
-    for (const c of data.changes)
-      tx.insert(changes)
-        .values({ ...c, target: c.target as (typeof changes.$inferInsert)['target'], systemId: newSystemId })
-        .run();
+    const changeIds = data.changes.map(
+      (c) =>
+        tx
+          .insert(changes)
+          .values({ ...c, target: c.target as (typeof changes.$inferInsert)['target'], systemId: newSystemId })
+          .returning({ id: changes.id })
+          .get().id,
+    );
+    importProgression(tx, newSystemId, data.progression, changeIds, data.entities);
     for (const f of fileRows) tx.insert(files).values(f).run();
     // The file may be older than the schemas in the code: its data is brought up to date like any System.
     migrateSystem(tx, newSystemId, data.schemaVersion);

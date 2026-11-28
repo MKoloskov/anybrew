@@ -235,10 +235,11 @@ export const character: EntitySchema = {
       f('attuned', 'Attuned Magic Items', 'pips', { max: 3 }),
       num('money', 'Money ($)'),
     ]),
-    // Filled by hand for now: what was chosen at which level-up and between levels.
+    // The table filled by hand, under the entries the app records by itself (progression.ts). It stays for
+    // what the app does not record and for what happened before the recording began.
     // The group has its own id: a group and a field with one id would share one audience override.
-    onPage('progression', 'progression_history', 'Progression History', [
-      f('progression', 'Progression History', 'table', { columns: ['Level', 'When', 'What was chosen'] }),
+    onPage('progression', 'progression_history', 'Written by hand', [
+      f('progression', 'Progression written by hand', 'table', { columns: ['Level', 'When', 'What was chosen'] }),
     ]),
     // What the player wants others to know: the only long text of the outside view.
     onPage('history', 'story', 'Description', [f('description', 'Description', 'richtext')]),

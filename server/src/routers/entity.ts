@@ -13,6 +13,7 @@ import { itemColumnValues } from '../inventory-columns';
 import { searchInfo, spellInfo } from '../list-info';
 import { cleanMultiselect, fitsMultiselect } from '../multiselect';
 import { hasMention, indexMentions, keepHiddenMentions, mapLinkTexts, mentionResolver, ownMentions, resolveChange, settleField, type MentionResolver } from '../mentions';
+import { recordField, recordLink, recordUndo } from '../progression';
 import { checkListLink, listsFor } from '../spell-lists';
 import { cleanHtml, htmlToText } from '../richtext';
 import { effectiveSchema, getSchema, listModules, listSchemas } from '../schemas';
@@ -38,7 +39,7 @@ function loadEntity(db: DB | Tx, id: string): EntityRow {
 }
 
 /** Loads an entity the caller may see. Hidden and missing entities give the same NOT_FOUND. */
-function loadVisible(db: DB, userId: string, id: string): { row: EntityRow; viewer: Viewer } {
+export function loadVisible(db: DB, userId: string, id: string): { row: EntityRow; viewer: Viewer } {
   const row = loadEntity(db, id);
   const viewer = viewerFor(db, userId, row.systemId);
   if (!canSeeEntity(viewer, row)) throw new TRPCError({ code: 'NOT_FOUND' });
@@ -132,10 +133,12 @@ function logChange(
   key: string | null,
   oldValue: unknown,
   newValue: unknown,
-) {
-  tx.insert(changes)
+): number {
+  return tx
+    .insert(changes)
     .values({ systemId: row.systemId, entityId: row.id, target, key, oldValue, newValue, userId, at: Date.now() })
-    .run();
+    .returning({ id: changes.id })
+    .get().id;
 }
 
 /** Whether a field holds a long text, the only kind that is translated. */
@@ -357,7 +360,8 @@ function writeField(tx: Tx, entityId: string, fieldId: string, value: unknown, u
   if (value === null) delete values[fieldId];
   else values[fieldId] = value;
   tx.update(entities).set({ values, updatedAt: Date.now() }).where(eq(entities.id, entityId)).run();
-  logChange(tx, row, userId, 'field', fieldId, oldValue, value);
+  const changeId = logChange(tx, row, userId, 'field', fieldId, oldValue, value);
+  recordField(tx, row, fieldId, oldValue, value, userId, changeId);
   if (hasMention(oldValue) || hasMention(value)) indexMentions(tx, entityId);
   return true;
 }
@@ -831,7 +835,7 @@ export const entityRouter = router({
       const row = loadEntity(tx, change.entityId);
       if (change.target === 'field' && change.key) {
         if (!findField(schemaOf(row), change.key)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'This field no longer exists' });
-        writeField(tx, row.id, change.key, change.oldValue ?? null, ctx.user.id);
+        if (writeField(tx, row.id, change.key, change.oldValue ?? null, ctx.user.id)) recordUndo(tx, change, row.values[change.key], lastChangeId(tx, row.id));
       } else if (change.target === 'name' && typeof change.oldValue === 'string') {
         tx.update(entities).set({ name: change.oldValue, updatedAt: Date.now() }).where(eq(entities.id, row.id)).run();
         logChange(tx, row, ctx.user.id, 'name', null, row.name, change.oldValue);
@@ -1075,7 +1079,8 @@ export const entityRouter = router({
         tx.insert(links)
           .values({ id, systemId: from.row.systemId, fromId: from.row.id, kind: input.kind, toId: to.row.id, data, createdAt: Date.now() })
           .run();
-        logChange(tx, from.row, ctx.user.id, 'link', id, null, { kind: input.kind, toId: to.row.id, data });
+        const changeId = logChange(tx, from.row, ctx.user.id, 'link', id, null, { kind: input.kind, toId: to.row.id, data });
+        recordLink(tx, from.row, { kind: input.kind, toId: to.row.id }, true, ctx.user.id, changeId);
       });
       return { id };
     }),
@@ -1097,7 +1102,8 @@ export const entityRouter = router({
         return;
       }
       tx.delete(links).where(eq(links.id, link.id)).run();
-      logChange(tx, from.row, ctx.user.id, 'link', link.id, { kind: link.kind, toId: link.toId, data: link.data }, null);
+      const changeId = logChange(tx, from.row, ctx.user.id, 'link', link.id, { kind: link.kind, toId: link.toId, data: link.data }, null);
+      recordLink(tx, from.row, link, false, ctx.user.id, changeId);
     });
     return { ok: true };
   }),
@@ -1217,6 +1223,10 @@ export const entityRouter = router({
     return out;
   }),
 });
+
+/** The newest row of the change log of an entity. */
+const lastChangeId = (tx: Tx, entityId: string) =>
+  tx.select({ id: changes.id }).from(changes).where(eq(changes.entityId, entityId)).orderBy(desc(changes.id)).limit(1).get()!.id;
 
 /** Writes the data of a link and its change-log entry on the entity it starts from. */
 function writeLinkData(tx: Tx, from: EntityRow, link: typeof links.$inferSelect, data: Record<string, unknown>, userId: string) {

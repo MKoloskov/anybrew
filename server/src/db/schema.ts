@@ -191,6 +191,54 @@ export const changes = sqliteTable(
   (t) => [index('changes_entity').on(t.entityId, t.id)],
 );
 
+export type ProgressionKind =
+  // Since when the progression of a character that existed before is recorded. Not an entry of the page.
+  | 'start'
+  | 'class_taken'
+  | 'class_dropped'
+  | 'level_up'
+  | 'level_down'
+  | 'feature_added'
+  | 'feature_removed'
+  | 'spell_added'
+  | 'spell_removed'
+  | 'talent_taken'
+  | 'talent_returned';
+
+/**
+ * The Progression History of a character, recorded by the app (task U8, server/src/progression.ts).
+ * Rows of their own and not a reading of `changes`: the change log is the DM's and holds ids, while an
+ * entry is read by the owner and keeps the name as it was, a session number, a note and a hidden mark.
+ */
+export const progression = sqliteTable(
+  'progression',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    systemId: text('system_id').notNull().references(() => systems.id, { onDelete: 'cascade' }),
+    entityId: text('entity_id').notNull().references(() => entities.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<ProgressionKind>().notNull(),
+    // The total level of the character at that moment; 0 when it had none.
+    level: integer('level').notNull(),
+    // The class, feature or spell (an entity id), or the id of the talent. Who may read it is decided when it is read.
+    subjectId: text('subject_id'),
+    // Its name as it was, so the entry reads the same after a rename or a delete.
+    subjectName: text('subject_name').notNull().default(''),
+    // For a class: the level in that class after the change, and the one before it.
+    detail: text('detail', { mode: 'json' }).$type<{ classLevel?: number; from?: number }>().notNull().default({}),
+    // The row of `changes` that caused it: entries of one change sit together, and its undo marks them.
+    changeId: integer('change_id'),
+    // Filled in by hand by the owner or the DM.
+    session: integer('session'),
+    note: text('note'),
+    hiddenAt: integer('hidden_at'),
+    // Set when the change was undone in History.
+    undoneAt: integer('undone_at'),
+    userId: text('user_id').notNull(),
+    at: integer('at').notNull(),
+  },
+  (t) => [index('progression_entity').on(t.entityId, t.id)],
+);
+
 /** Russian text of one long-text field. English is always the source. */
 export const translations = sqliteTable(
   'translations',
