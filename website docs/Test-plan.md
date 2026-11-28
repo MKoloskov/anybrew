@@ -256,6 +256,43 @@ Decided by the flow:
 - Adding or removing an item cannot be undone from History, only a change of its data.
 - The container is a typed name on each item; renaming a container means retyping it on its items.
 
+### S1 — the 25 spell properties (merged 2026-11-28)
+
+As the DM, on a spell's page:
+- [ ] The page has five groups: What it is, Casting, Effect, World, Source. An old spell still shows its Circle and its casting text ("Casting (as imported)").
+- [ ] In Edit, School is a choice of the eight schools; "Available to", Domain and Casting time are tick boxes where several can be ticked.
+- [ ] In Read mode the ticked values read as one line ("Bard, Wizard"), and empty properties are hidden.
+- [ ] L33tness, Imported from and Status carry the "DM only" mark.
+- [ ] On the Spells tab, School and "Available to" are columns (on a wide window) and filters; "Folders by school" files the spells by school.
+- [ ] The search finds a spell by its school or by a class it is available to.
+
+As a player:
+- [ ] The spell's page shows the properties without L33tness, Imported from and Status.
+
+Decided by the coordinator and the flow:
+- The imported casting text is kept next to the new Casting time, so nothing imported is lost.
+- Concentration and Incapacitation are choices of "Yes" and "No" as in the note; Ritual is a tick box.
+- Component and Quality exist as types but have no screen yet (task L5).
+
+### W7 — global search (merged 2026-11-28)
+
+As the DM, on PC:
+- [ ] A search field is in the header of every page; Ctrl+K puts the cursor in it.
+- [ ] Typing two letters or more shows results grouped by type, with the found word marked in a piece of the text.
+- [ ] A part of a word is enough ("fir" finds Fireball). A word from a Russian translation is found too.
+- [ ] The chips above the results filter by type.
+- [ ] A click on a result opens the entry; for a character, the sheet page that holds the found field.
+- [ ] Escape or a click elsewhere closes the results.
+
+As a player, on a phone:
+- [ ] The search is an icon that opens the field.
+- [ ] A word that stands only in a DM-only note, or in a DM-only field of a page you can see, gives no result.
+
+Decided by the flow:
+- One result per entry: the first match found, the name before the fields.
+- The search asks the server 0.2 seconds after the last key.
+- Results of types without a tab, such as spell lists, are counted but not listed (task W8).
+
 ### I2 and I4 — inventory columns and carried weight (merged 2026-11-28)
 
 As the DM:
