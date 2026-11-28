@@ -256,6 +256,29 @@ Decided by the flow:
 - Adding or removing an item cannot be undone from History, only a change of its data.
 - The container is a typed name on each item; renaming a container means retyping it on its items.
 
+### W2 — @mentions and "Mentioned in" (merged 2026-11-28)
+
+As the DM, in a formatted text (for example the Text of a wiki page), in Edit:
+- [ ] Typing `@` and the start of a name opens a list of entries, each with its type; the arrows move in it, Enter or a click puts the mention into the text.
+- [ ] After Done the mention is a bold link with an `@`; a click opens the page of the entry in its tab.
+- [ ] That page lists the page you wrote on under "Mentioned in".
+- [ ] After the mentioned entry is renamed, the mention shows the new name.
+- [ ] After the mentioned entry is deleted, the mention reads "[unavailable entry]"; after it is restored, it is a link again.
+- [ ] A request message offers no `@` list.
+
+As a player, also on a phone, on a page that mentions one entry you may see and one that is DM-only:
+- [ ] The visible entry is a link; the DM-only one reads "[unavailable entry]", and its name is nowhere on the page.
+- [ ] "Mentioned in" on a page lists only pages you may see.
+- [ ] The `@` list in your own texts offers only entries you may see.
+- [ ] The search in the header does not find the DM-only entry by its name through the page that mentions it.
+
+Decided by the flow:
+- A mention the reader may not follow reads "[unavailable entry]", the same for a hidden and a deleted entry, so the words tell nothing.
+- When a player edits a text that holds a mention hidden from them, the mention is kept as long as they leave the words "[unavailable entry]" in place.
+- Request messages take no mentions.
+- After an import, a mention of an entry the file does not hold becomes plain text.
+- On a character, "Mentioned in" is on the Basic Info page.
+
 ### W4 — story beats (merged 2026-11-28)
 
 As the DM, on the new Story tab:
