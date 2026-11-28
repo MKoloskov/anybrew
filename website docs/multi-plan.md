@@ -1,6 +1,6 @@
 # AnyBrew — running wave 2 with parallel cloud flows
 
-Last updated: 2026-11-28 (created).
+Last updated: 2026-11-28 (wave 2 is finished and in `main`; the file stays as the runbook for a next wave).
 A runbook for the coordinator: a Claude Code session on the owner's PC that starts cloud flows, reviews their branches and merges them into the wave. It is written so that a fresh session can run a round without the history of the session that set this up.
 
 To use it, the owner opens a new session in `X:\Campaign Manager\anybrew` and says, for example: "Run round A of wave 2 by `website docs/multi-plan.md`."
@@ -9,8 +9,7 @@ The rules are in `CLAUDE.md` (Rule 6 above all). The tasks, their rounds and the
 
 ## 1. State on 2026-11-28
 
-- The wave branch is `wave-2`, on GitHub, made from `main`. In it: F22, F19, F15, F20. `main` is untouched.
-- Round A is next: F9, I1, S11, C3, S8, S9, W1, V7. Then round B, then round C (see `TODOs.md`).
+- Wave 2 is finished: rounds A, B and C were merged into `wave-2`, and on the owner's word of 2026-11-28 `main` was moved forward to it. The sections below describe how its rounds were run; for a next wave, read `wave-2` as the new wave branch.
 - The Claude GitHub App is installed for `MKoloskov/anybrew`: a flow can clone and push branches.
 - Proven: three flows side by side, each one to three minutes for a small task.
 

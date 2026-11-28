@@ -1,12 +1,12 @@
 # AnyBrew Campaign Manager — Test plan
 
-Last updated: 2026-11-28 (wave 2: the checks of all three rounds are in; the wave waits for the owner's check).
+Last updated: 2026-11-28 (wave 2 is in `main`; its checks wait for the owner).
 The owner's checks of what is built: what to do in the app, and what should happen. Automated tests already cover each of these; this list is for the owner's own eyes and hands.
 
 ## How to use it
 
-- Start the app with `npm run dev` in `X:\Campaign Manager\anybrew` and open http://localhost:5173. Everything under "Open checks" is in `main`.
-- The checks under "Wave 2" are on the branch `wave-2` and run on a copy of the data; how to open it is written there.
+- Start the app with `npm run dev` in `X:\Campaign Manager\anybrew` and open http://localhost:5173. Everything in this file is in `main`.
+- The checks under "Wave 2" are best run on a copy of the data; how to open it is written there.
 - For a phone, open the same address from the phone, or make the browser window narrow.
 - Tick a step when it works: change `[ ]` to `[x]`. When something is wrong, write a line under the step, or tell Claude.
 - A check with every step ticked is moved to "Checked" at the bottom with the date. A fault becomes a task in `TODOs.md`.
@@ -89,16 +89,16 @@ As the DM, on the Data tab:
 - [ ] `X:\Campaign Manager\backups\backup-log.txt` has a line for last night (or for the last time the PC was on at night).
 - [ ] The folder holds database copies with recent dates, and an `uploads` folder with pictures.
 
-## Wave 2 (branch `wave-2`, not in `main`)
+## Wave 2 (in `main` since 2026-11-28)
 
-The tasks of wave 2 are checked together, once the wave is complete. Each task that needs the owner's eyes adds its check here when it is merged into the wave.
+The tasks of wave 2 are checked together. The wave is complete and in `main`; each task that needs the owner's eyes has its check here.
 
 ### How to open the wave
 
-- [ ] Stop the app if it runs. In `X:\Campaign Manager\anybrew` run `git switch wave-2`, then `git pull`.
+- [ ] Stop the app if it runs. In `X:\Campaign Manager\anybrew` run `git switch main`, then `git pull`.
 - [ ] Run `npm install` (a task of the wave may have added a package), then `npm run dev:copy -- --fresh`. It copies the live data once and prints the address.
 - [ ] Open http://localhost:5174. You see your own System with your data; nothing you do here changes the live data.
-- [ ] When done, close the window and run `git switch main`. The live app starts with `npm run dev` as before.
+- [ ] When done, close the window. The live app starts with `npm run dev` as before; it then runs the code of wave 2 on the live data, and its first start applies the wave's changes to the live database (table migrations 0008 to 0010 and schema change version 1). Make a backup first (`npm run backup`).
 
 ### C3 — the talent tree as a graph (merged 2026-11-28)
 

@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Summary
 
-Last updated: 2026-11-28, after round C of wave 2: all three rounds, twenty-six tasks built by parallel cloud flows, are merged into the branch `wave-2`, next to F22, F19, F15 and F20; the wave is green on CI and waits for the owner's check; nothing of it is in `main` yet. The owner's hosting steps (A1) are done: the domain `anybrew.quest` points at Hetzner, ready for the deployment (F1). Class abilities taken by hand and handbooks are planned the same day (`PLAN.md` section 13), not built. A commit is offered after each Summary update.
+Last updated: 2026-11-28, after round C of wave 2: all three rounds, twenty-six tasks built by parallel cloud flows, were merged into the branch `wave-2`, next to F22, F19, F15 and F20, and on the owner's word of the same day `main` was moved forward to the wave (one commit per task, green on CI). `main` now holds all of wave 2 and waits for the owner's check. The owner's hosting steps (A1) are done: the domain `anybrew.quest` points at Hetzner, ready for the deployment (F1). Class abilities taken by hand and handbooks are planned the same day (`PLAN.md` section 13), not built. A commit is offered after each Summary update.
 A short picture of the project as it stands. The full plan and every decision are in `PLAN.md`; open work is in `TODOs.md`; the decisions on process and infrastructure are in `Teuz_plan.md`; how to run the app is in `..\README.md`.
 
 ## What it is
@@ -119,7 +119,7 @@ Missing: deployment to the VPS and the backup off the server. Both are next, ahe
 - The pictures have their own table (`request_files`, table migration 0006); the live database gets it at the next start of the app.
 - 19 server tests in `server/test/request-pictures.test.ts`; a second browser test in `e2e/u4-requests.spec.ts` (a player on a phone, the DM, another player).
 
-**Wave 2, round A — built 2026-11-28 by eight cloud flows, in `wave-2`, waits for the owner's check of the wave (`Test-plan.md`, section "Wave 2").**
+**Wave 2, round A — built 2026-11-28 by eight cloud flows, in `main`, waits for the owner's check of the wave (`Test-plan.md`, section "Wave 2").**
 - **Inventory on the sheet (I1).** The Inventory page lists a character's items by container, with quantity, Equipped and Attuned as counters that work in Read mode, notes, and "This copy…": an own name and own values of the item's fields for one copy, without changing the library item. Changes are logged and the DM can undo them. An own value of an item field a viewer may not see is not sent to them.
 - **Spells like Features (S11).** One library browser, set up per section by data, serves Features and Spells: a sortable table, filters, search, and folders. Spells have the columns Name, Circle, Casting and Characters and folders by circle. Items and Rules stay plain lists.
 - **Wiki (W1).** A "Wiki" tab with pages in a tree: a page has a summary, categories, a formatted text and DM notes, and at most one parent page. Only the DM creates pages and arranges the tree; a new page is DM-only. A page whose parent a player may not see is at the top level for that player, with no trace of the parent.
@@ -129,7 +129,7 @@ Missing: deployment to the VPS and the backup off the server. Both are next, ahe
 - **Login page pictures (V7).** The DM uploads pictures for the login page on the Data tab, each with a title; the login and invite pages show them behind the card, one after the other. They are the only pictures served without a login, in their own table and folder; every other picture stays behind the login. They are in the backup, not in the export of a System.
 - **Old Category values deleted (F9).** Schema change version 1, the first real one: a System moves to it at the next start, after a safety copy of the database.
 
-**Wave 2, round B — built 2026-11-28 by eleven cloud flows, in `wave-2`, waits for the owner's check of the wave (`Test-plan.md`, section "Wave 2").**
+**Wave 2, round B — built 2026-11-28 by eleven cloud flows, in `main`, waits for the owner's check of the wave (`Test-plan.md`, section "Wave 2").**
 - **Inventory columns and carried weight (I2, I4).** The DM chooses which item fields the inventory shows as columns (Weight, Value, Scarcity, Type). Under the list stands the carried weight, with a subtotal per container and the encumbrance state from Strength (5, 10 and 15 times STR).
 - **Side panel (I3).** An item opens beside the sheet instead of leaving it; the open panel is part of the address. It is ready for spells.
 - **One-off items (I5).** The owner of a character adds an item that exists only in that inventory; the DM sees such items apart from the library and can make one a library item.
@@ -141,7 +141,7 @@ Missing: deployment to the VPS and the backup off the server. Both are next, ahe
 - **Global search (W7).** A search field in the header finds a word in names and in the texts of fields, only in what the caller may see, with a piece of the text around the match and a filter by type.
 - **Two fixes.** Two older tests use the shared test folder helper (F23). A table field no longer loses cells typed quickly one after another (F24, an older fault that the wave's browser tests uncovered).
 
-**Wave 2, round C — built 2026-11-28 by six cloud flows, in `wave-2`, waits for the owner's check of the wave (`Test-plan.md`, section "Wave 2").**
+**Wave 2, round C — built 2026-11-28 by six cloud flows, in `main`, waits for the owner's check of the wave (`Test-plan.md`, section "Wave 2").**
 - **The spell table (S2).** The Spells tab filters on every structured property and shows any of them as a column. Three views are built in from the owner's `Spell Compendium.base` ("All spells", "By level", and for the DM "Drafts to assess"); the DM saves further views for the whole System.
 - **Known and memorized spells (S4, U7).** The Spells Known page lists a character's spells by circle, each with a source, a note and a Memorized tick box, opened in the side panel. Spell slots have use and regain buttons; "New day" refills them, "Clear memorized" unticks the marks. Memorizing is one hand-filled "Can memorize" number with a count that warns; the rules of spells per day by class wait for the owner's design (U12).
 - **Secret blocks (W3).** Whole blocks of a formatted text can be marked for the DM only or for chosen players and parties. Every formatted text that is sent, searched or indexed for a reader first passes through that reader's filter, which removes the blocks they may not read without a trace; the code cannot hand values on without it. A writer who cannot read a block does not wipe it.
@@ -159,9 +159,9 @@ Missing: deployment to the VPS and the backup off the server. Both are next, ahe
 - **A branch runs on a copy of the data** (F14): `npm run dev:copy` copies the live database and pictures once into `server\data\branches\<branch>` and runs the app on it at http://localhost:5174, next to the live app. The server refuses to open the live database from any branch but `main`, so an unmerged migration cannot reach the live data. The browser tests also keep their own data folder now; until 2026-11-27 they wrote their pictures into the live uploads folder.
 - **CI on GitHub Actions** (F11) on every push and pull request: type check of server and web, server tests, the schema check and the browser tests. The first run on GitHub found that on Linux the browser tests deleted the data folder of their own running server; that is fixed, and the branch `wave-1-foundation` is green (F18). The browser test report of a failed run can be downloaded from the run.
 
-**Built 2026-11-28 (in `wave-2`, not yet in `main`):**
+**Built 2026-11-28 (in `main` with wave 2):**
 - **Parallel flows in the cloud** (F22, `CLAUDE.md` Rule 6). Several tasks are built at the same time, each by a cloud session on its own branch of a clone from GitHub, not on the owner's PC. A session on the PC is the coordinator: it starts each flow as a cloud routine with the task and the rules in its prompt, reads the flow's report, and reviews its branch.
-- **Waves.** Finished flows are collected on a wave branch (now `wave-2`), one squash commit per task. The coordinator merges a flow into the wave without asking, when its GitHub checks are green and its changes are read and run on the PC. The owner checks the whole wave at once with `npm run dev:copy`, and the wave reaches `main` only on the owner's word.
+- **Waves.** Finished flows are collected on a wave branch (`wave-2` for wave 2), one squash commit per task. The coordinator merges a flow into the wave without asking, when its GitHub checks are green and its changes are read and run on the PC. The owner checks the whole wave at once with `npm run dev:copy`, and the wave reaches `main` only on the owner's word.
 - **What a flow cannot do.** It has no live data, no secrets and no folders outside the repository; it cannot run the browser tests (they run in CI after its push) and it never runs on Windows, so the coordinator runs every branch on the PC before the merge. Shared documents are written by the coordinator, not by flows.
 - **Pushing** (`CLAUDE.md` Rule 3): work done on the owner's PC is pushed only on the owner's word; a cloud session pushes its own task branch and never `main`. The Claude GitHub App is installed for the repository.
 - **First results:** F19 (74 seconds), F15 (2.5 minutes) and F20 (92 seconds) ran side by side. One fault was found on the PC and fixed: the new migration check did not run on Windows.
@@ -182,9 +182,9 @@ Missing: deployment to the VPS and the backup off the server. Both are next, ahe
 ## What is next
 
 - **Round C of wave 2:** five flows together, then ESLint alone. All five pushed within about twenty-five minutes with green checks and none needed a second pass. Two flows had taken the same table migration number; the second got the next one at the merge. While the round ran, another session edited `PLAN.md`, `TODOs.md` and `Summary.md` in the same folder without committing (section 13 of the plan); the coordinator left those lines uncommitted and committed only its own.
-**Wave 2 — planned 2026-11-28** (`TODOs.md`, section "Wave 2"). The wave collects the structure of the app in three rounds of parallel flows: round A opened the independent parts and is merged (see "What is done"); round B builds on them (inventory columns, weight, side panel and custom items; the 25 spell properties and spell lists; class table values on the sheet; mentions, story beats, session logs and global search for the wiki), round C finishes with the spell table, known and memorized spells, secret blocks, automatic Progression History, session logs with the campaign summary (moved from round B, because it builds on the story beats) and ESLint. The owner checks the wave as a whole at the end. In it so far: F22, F19, F15, F20; round A: F9, I1, S11, C3, S8, S9, W1, V7; round B: F23, C2, S3, I5, I3, I2 + I4, W7, S1, C1, W4, W2, and the fix F24. All three rounds are merged, with round C: W5, U8, S4 + U7, W3, S2 and F12. The wave waits for the owner's check.
+**Wave 2 — planned 2026-11-28** (`TODOs.md`, section "Wave 2"). The wave collects the structure of the app in three rounds of parallel flows: round A opened the independent parts and is merged (see "What is done"); round B builds on them (inventory columns, weight, side panel and custom items; the 25 spell properties and spell lists; class table values on the sheet; mentions, story beats, session logs and global search for the wiki), round C finishes with the spell table, known and memorized spells, secret blocks, automatic Progression History, session logs with the campaign summary (moved from round B, because it builds on the story beats) and ESLint. The owner checks the wave as a whole at the end. In it so far: F22, F19, F15, F20; round A: F9, I1, S11, C3, S8, S9, W1, V7; round B: F23, C2, S3, I5, I3, I2 + I4, W7, S1, C1, W4, W2, and the fix F24. All three rounds are merged, with round C: W5, U8, S4 + U7, W3, S2 and F12. On the owner's word of 2026-11-28 the wave is in `main`, where the owner checks it; a fault found there becomes a task on its own branch from `main`.
 
-**Order of the foundation tasks — decided 2026-11-27** (written in `TODOs.md`, section F): Wave 1 (F8, F13, F11, F14) and F17, the restore import that keeps ids, are built, and so is U4b, whose pictures go into both kinds of import. F15, F19, F20 and F9 are built in `wave-2`; F12 is planned in it.
+**Order of the foundation tasks — decided 2026-11-27** (written in `TODOs.md`, section F): Wave 1 (F8, F13, F11, F14) and F17, the restore import that keeps ids, are built, and so is U4b, whose pictures go into both kinds of import. F15, F19, F20, F9 and F12 are built and came to `main` with wave 2.
 
 **Order of work — decided 2026-11-18, changed by the owner on 2026-11-27** (`PLAN.md` section 7): hosting moves ahead, the PC stays the master, players last.
 - Hosting comes now, and the owner's part is done (A1, 2026-11-28): the domain `anybrew.quest` is bought at Namecheap for two years, the Hetzner Cloud account, the project "AnyBrew" and its API token exist, the DNS zone of the domain is in that project, and the domain's nameservers point at Hetzner. There is no server yet. Deployment (F1) and the nightly backup off the server (F2) follow. The server holds a restored copy of the System; the live data stays on the owner's PC.
@@ -198,7 +198,7 @@ Missing: deployment to the VPS and the backup off the server. Both are next, ahe
 
 **Rest of the look** (`PLAN.md` section 11, task V7; the check V10 is in `Test-plan.md`). The samples are on the "AnyBrew Look Book" page (https://claude.ai/artifact/1i94FWp71kWs5kvnB3wQur).
 - First the owner checks the DM-only style on PC and phone, in both modes, and says whether the tint is strong enough (V10).
-- The artwork carousel on the login page (V7) is built in `wave-2`. Portrait frames are on the character cards (U2) and the sheet header, with d20 dividers on the sheet (U3); spell school colours come with S1 and S2.
+- The artwork carousel on the login page (V7) is built. Portrait frames are on the character cards (U2) and the sheet header, with d20 dividers on the sheet (U3); spell school colours come with S1 and S2.
 - Not now: rarity colours on items (on hold) and a separate colour per System.
 
 **Class abilities taken by hand, and handbooks — decided 2026-11-28, not built** (`PLAN.md` section 13, tasks C6 to C10 and M4).
@@ -211,7 +211,7 @@ Missing: deployment to the VPS and the backup off the server. Both are next, ahe
 - A handbook (M4) is a page under Rules that lists every class, feat, spell and rule created from it, imported from one file.
 - Order: C6, then C7 and C8, then C9 on the PC. Progression History (U8) already records an added feature, so abilities added this way get their entries.
 
-**Spells section like Features — built 2026-11-28 in `wave-2`** (`PLAN.md` section 12, task S11).
+**Spells section like Features — built 2026-11-28, in `main` with wave 2** (`PLAN.md` section 12, task S11).
 - When the 25 spell properties arrive (S1, round B), School and class lists join as columns, filters and folders; the spell table task (S2, round C) adds the remaining filters and saved views on top.
 
 **Phases after that:**
@@ -228,7 +228,7 @@ Missing: deployment to the VPS and the backup off the server. Both are next, ahe
 ## Open points
 
 - Schema changes cannot yet remove or rename a whole entity type; the schema check refuses it until that is built (F10).
-- `wave-2` is not in `main` yet: F22, F19, F15, F20 and the tasks of all three rounds reach `main` with the owner's word on the wave. The live app on `main` has none of them.
+- Wave 2 is in `main` since 2026-11-28 and is not checked by the owner yet (`Test-plan.md`, section "Wave 2"). The branch `wave-2` is still on GitHub at the same commit; it can be deleted.
 - The merged flow branches of round A are still on GitHub (`f9-category-values`, `c3-talent-graph`, `s9-bulk-translation`, `v7-login-carousel`, `s8-glossary-highlight`, `s11-library-browser`, `w1-wiki-pages`, `i1-inventory`), and so are the eleven of round B and the six of round C; they can be deleted.
 - Login page pictures are not part of the export of a System (V11), and Russian names of entries are not in the translation file (S12).
 - The Session of a recorded progression entry is typed by hand (U11), and memorizing spells has no rules per class yet (U12).

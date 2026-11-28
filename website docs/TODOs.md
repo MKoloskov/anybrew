@@ -31,9 +31,9 @@ A new task gets the next free number in its section. A finished task is moved to
 
 ## Wave 2: the structure of the app, built by parallel flows
 
-Planned 2026-11-28 (owner: many tasks at once, checked together; `CLAUDE.md` Rule 6). The wave branch is `wave-2`. Each task below is one cloud flow on its own branch, started from `wave-2` and squash-merged back into it by the coordinator. The tasks keep their rows and ratings in their own sections; this is only the order. A round starts when the round before it is merged, because its tasks build on that code. How a session runs a round is written in `multi-plan.md`. The owner checks the whole wave at the end, with the steps collected in `Test-plan.md`, and then gives the word for `main`.
+Planned 2026-11-28 (owner: many tasks at once, checked together; `CLAUDE.md` Rule 6). The wave branch is `wave-2`. Each task below is one cloud flow on its own branch, started from `wave-2` and squash-merged back into it by the coordinator. The tasks keep their rows and ratings in their own sections; this is only the order. A round starts when the round before it is merged, because its tasks build on that code. How a session runs a round is written in `multi-plan.md`. The owner checks the whole wave at the end, with the steps collected in `Test-plan.md`. The wave came to `main` on the owner's word of 2026-11-28, to be checked there; "In `wave-2`" in a "Done" row means the task came with it.
 
-**In the wave already:** F22, F19, F15, F20, round A: F9, C3, S9, V7, S8, S11, W1, I1, and round B: F23, C2, S3, I5, I3, I2 + I4, W7, S1, C1, W4, W2 (and F24, fixed on the wave), and round C: W5, U8, S4 + U7, W3, S2, F12.
+**In the wave:** F22, F19, F15, F20, round A: F9, C3, S9, V7, S8, S11, W1, I1, and round B: F23, C2, S3, I5, I3, I2 + I4, W7, S1, C1, W4, W2 (and F24, fixed on the wave), and round C: W5, U8, S4 + U7, W3, S2, F12.
 
 **Round A — done 2026-11-28:** eight flows side by side (F9, I1, S11, C3, S8, S9, W1, V7), all merged into `wave-2`. Their rows are in "Done", their checks in `Test-plan.md`.
 
@@ -41,7 +41,7 @@ Planned 2026-11-28 (owner: many tasks at once, checked together; `CLAUDE.md` Rul
 
 **Round C — done 2026-11-28:** five flows side by side (S2, S4 + U7, W3, U8, W5), then F12 alone, all merged into `wave-2`. Their rows are in "Done", their checks in `Test-plan.md`, their prompts in `website docs/flows/round-c`.
 
-**Now:** all three rounds are built and the wave is green on CI. The owner checks the wave by `Test-plan.md` (section "Wave 2"); faults become tasks and are fixed on the wave; the wave goes to `main` on the owner's word.
+**Now:** all three rounds are built and the wave is in `main` (2026-11-28, green on CI). The owner checks it by `Test-plan.md` (section "Wave 2"); a fault becomes a task here and is fixed on its own branch from `main`.
 
 **Not in wave 2:**
 - Needs the owner's design first: U5, U6, U9, U10.
