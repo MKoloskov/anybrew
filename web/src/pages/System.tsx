@@ -3,6 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { Centered } from '../App';
 import { ClassImport } from '../components/Classes';
 import { EntityEditor, markNew } from '../components/EntityEditor';
+import { GlobalSearch } from '../components/GlobalSearch';
 import { CharacterList } from '../components/CharacterList';
 import { D20, EmptyState, SectionIcon } from '../components/Icons';
 import { LIBRARIES } from '../components/libraries';
@@ -87,6 +88,7 @@ export function SystemPage({ systemId, tab, entityId, page, user }: Props) {
             + System
           </button>
         )}
+        <GlobalSearch system={c} />
         {focused ? (
           <nav className="flex items-center pb-2.5">
             <Link href={`/s/${c.id}/characters`} className="btn px-3 py-1 text-sm">
