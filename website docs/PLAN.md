@@ -548,3 +548,36 @@ The owner wants the Spells section to work the same way as the Features section:
   - The wide left column of the Features section.
 - **When the 25 spell properties arrive (S1),** School and the class lists are added as columns, filters and a second way to file folders (by school). The spell table task (S2) then adds filters on the other properties and the saved views from `Spell Compendium.base`, on top of this browser.
 - **Later, if the owner asks:** the same browser for Items (weight, scarcity, price, type) and Rules.
+
+## 13. Class abilities taken by hand, and handbooks (decided 2026-11-28, not built)
+
+The owner wants a converted handbook (first: Alternate Wizard) to end as class abilities that are added to a character with one click, from the classes the character has. Tasks C6 to C10 and M4 in `TODOs.md`.
+
+### 13.1 Decisions (owner, 2026-11-28)
+
+1. **Explicit, not automatic.** A character has a class ability only when it was added. The automatic "from class" rows (section 5, 2026-11-16) go away.
+2. **Only the DM adds and removes abilities, for now.**
+3. **The sheet shows only what the character has.** What the class still offers is shown in the Add panel, not on the sheet.
+4. **An ability that the class gives several times** (Ability Score Improvement at 4, 8, 12, 16 and 19) is offered once per such level, up to the character's level: twice for a level 8 character.
+5. **Choices inside an ability are the norm.** An ability can hold options, and the character records which were chosen.
+6. **An ability can have limited uses** with a counter on the sheet.
+7. **A handbook** is an entry of the System that refers to everything created because of it: classes, mechanics, feats, spells.
+8. **The old Wizard features** imported from Chronica go to a separate class "2014 Wizard".
+
+### 13.2 How it is built (Claude's proposal, open points in 13.3)
+
+- **Taking an ability is a link** Character –has→ Feature, as for every feature today, with the class and the level it was gained at in the link data. The same ability can be linked several times, once per level it is given at.
+- **A feature gets "Levels gained"** (a list; the existing Level stays the first of them), **Uses** and **Recharge** (short rest, long rest, other).
+- **Add panel** on Class Abilities and Subclass Abilities, in Edit, for the DM: one block per class of the character with that class's abilities up to the character's level that are not taken yet, each with "+ Add", and "Add all up to level N". Abilities above the level are not offered. After a level-up the same panel holds the new ones. The general "+ Add feature" stays for exceptions.
+- **Options are features of their own**, tied to their parent by a link `option_of`, so each has its page, translation and search. A parent says how many to pick, and at which levels more are picked. Adding the parent asks for the choice; the chosen options are listed under the parent on the sheet. A choice that is not a fixed list (an ability score, a feat, a spell) is typed as a short "Choice" text on the character's copy in the first version.
+- **Uses:** the counter (used of maximum) is kept on the character's link; the owner ticks it in Read mode like every counter. The maximum comes from the feature (a number or a formula such as the proficiency bonus); the DM can set an own maximum on one character.
+- **Class file, version 2:** `levels`, `options`, `uses` and `recharge` per feature. Alternate Wizard is converted again: today's file has one Ability Score Improvement, one Signature Spell (the table gives it at 7, 11 and 15) and no "Focus School" (10 and 18) at all.
+- **Handbook:** a rules document with a "Handbook" section attached (like "Class"), so it needs no new tab. A handbook file holds several parts (classes, features such as feats, spells, rules) and is imported through the review screen; everything it creates or updates is linked to the handbook, and the handbook's page lists it by type. Importing again updates.
+
+### 13.3 Further decisions (owner, 2026-11-28)
+
+1. **Only the DM adds and removes features on a character**, every feature, not only class and subclass abilities. The player keeps ticking the use counters.
+2. **A choice from the library is a real link.** When an ability lets the character choose a spell or a feat (Signature Spell, a feat instead of an Ability Score Improvement), the chosen entry is linked from the library and shown under the ability, not typed as text. This replaces the typed "Choice" text of 13.2 for spells and feats; a typed text stays only for what has no library entry, such as which ability score was raised.
+3. **Every old class of the Chronica import gets a "2014 …" class:** Wizard, Sorcerer, Warlock, Monk, Rogue and Cleric.
+4. **One button resets the use counters** on a short rest and one on a long rest, by the Recharge of each ability.
+5. **The handbook PDFs** are in `X:\Campaign Manager\Rules imports\PDFs`.

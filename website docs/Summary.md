@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Summary
 
-Last updated: 2026-11-28, after round C of wave 2: all three rounds, twenty-six tasks built by parallel cloud flows, are merged into the branch `wave-2`, next to F22, F19, F15 and F20; the wave is green on CI and waits for the owner's check; nothing of it is in `main` yet. The owner's hosting steps (A1) are done: the domain `anybrew.quest` points at Hetzner, ready for the deployment (F1). A commit is offered after each Summary update.
+Last updated: 2026-11-28, after round C of wave 2: all three rounds, twenty-six tasks built by parallel cloud flows, are merged into the branch `wave-2`, next to F22, F19, F15 and F20; the wave is green on CI and waits for the owner's check; nothing of it is in `main` yet. The owner's hosting steps (A1) are done: the domain `anybrew.quest` points at Hetzner, ready for the deployment (F1). Class abilities taken by hand and handbooks are planned the same day (`PLAN.md` section 13), not built. A commit is offered after each Summary update.
 A short picture of the project as it stands. The full plan and every decision are in `PLAN.md`; open work is in `TODOs.md`; the decisions on process and infrastructure are in `Teuz_plan.md`; how to run the app is in `..\README.md`.
 
 ## What it is
@@ -22,7 +22,7 @@ Claude writes the code. The owner tests behaviour and does not read code, so aut
 | `X:\Campaign Manager\misc` | The Hetzner API token (`hetzner-token.txt`). Never copied into the repository or a chat. |
 | `X:\Campaign Manager\tmp` | Temporary files of the sessions. Nothing is stored on drives C: or D: (`CLAUDE.md` Rule 5). |
 | `X:\Campaign Manager\Chronica Exports` | The 15 Chronica JSON exports, the two English-name lists and the import report. |
-| `X:\Campaign Manager\Rules imports` | Class files converted from PDF handbooks (now: `Alternate Wizard.class.json`). |
+| `X:\Campaign Manager\Rules imports` | Class files converted from PDF handbooks (now: `Alternate Wizard.class.json`); the PDFs themselves are in its folder `PDFs`. |
 | `X:\Abyss\D&D Faerun Reboot` | The Obsidian vault: still the master copy for rules, spells and Elara's talent note. |
 
 ## How it is built
@@ -200,6 +200,16 @@ Missing: deployment to the VPS and the backup off the server. Both are next, ahe
 - First the owner checks the DM-only style on PC and phone, in both modes, and says whether the tint is strong enough (V10).
 - The artwork carousel on the login page (V7) is built in `wave-2`. Portrait frames are on the character cards (U2) and the sheet header, with d20 dividers on the sheet (U3); spell school colours come with S1 and S2.
 - Not now: rarity colours on items (on hold) and a separate colour per System.
+
+**Class abilities taken by hand, and handbooks — decided 2026-11-28, not built** (`PLAN.md` section 13, tasks C6 to C10 and M4).
+- A character will have a class ability only when the DM added it: an Add panel on Class Abilities and Subclass Abilities offers, per class of the character, the abilities up to its level that are not taken yet, one at a time or all at once (C6). The automatic "from class" rows of today go away. Only the DM adds and removes features on a character.
+- An ability the class gives several times, such as Ability Score Improvement, is offered once per level reached.
+- Choices inside an ability (C7): options are picked when the ability is added; a chosen spell or feat is a real link to the library.
+- Limited uses (C8): a counter on the sheet with the recharge type, and "Short rest" and "Long rest" buttons that reset the counters.
+- Alternate Wizard is converted again from its PDF (C9): today's file has one Ability Score Improvement and one Signature Spell, and lacks "Focus School".
+- The old classes of the Chronica import become "2014 Wizard", "2014 Sorcerer" and so on (C10).
+- A handbook (M4) is a page under Rules that lists every class, feat, spell and rule created from it, imported from one file.
+- Order: C6, then C7 and C8, then C9 on the PC. Progression History (U8) already records an added feature, so abilities added this way get their entries.
 
 **Spells section like Features — built 2026-11-28 in `wave-2`** (`PLAN.md` section 12, task S11).
 - When the 25 spell properties arrive (S1, round B), School and class lists join as columns, filters and folders; the spell table task (S2, round C) adds the remaining filters and saved views on top.

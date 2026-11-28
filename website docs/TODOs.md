@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — TODOs
 
-Last updated: 2026-11-28 (wave 2: round A done; rounds A and B done; S12, V11, W8 and L5 added; F24 found and fixed).
+Last updated: 2026-11-28 (wave 2: round A done; rounds A and B done; S12, V11, W8 and L5 added; F24 found and fixed; C6 to C10 and M4 planned).
 The single list of open work for this project. Every new task goes here, not into other files.
 One exception (owner, 2026-11-27): the owner's checks of what is built are in `Test-plan.md`, with their steps. A new owner check goes there, not here; a fault found by a check becomes a task here.
 First filled from `PLAN.md`, the README and the Chronica import documents; the code itself was not audited, so a task marked "check" may turn out to be done.
@@ -94,7 +94,12 @@ Order of the F tasks (owner, 2026-11-27):
 | ID | Task | Priority | Complexity | Model |
 |---|---|---|---|---|
 | C4 | Rename the items of A2 in the app after approval. | P3 | 1 | Haiku 5.5 |
-| C5 | Convert further class handbooks from PDF to class files and import them (one PDF per session). | P3 | 2 | Opus 5.5 (medium) |
+| C5 | Convert further class handbooks from PDF to class files and import them (one PDF per session). After C9, in the version 2 format. | P3 | 2 | Opus 5.5 (medium) |
+| C6 | Class abilities taken by hand (`PLAN.md` section 13). The automatic "from class" rows go; a character has an ability only as a link, with the class and the level gained in the link data. A feature gets "Levels gained" (a list); an ability given at several levels is offered once per level up to the character's level. Add panel on Class Abilities and Subclass Abilities in Edit: per class of the character its abilities not taken yet, "+ Add" each and "Add all up to level N"; nothing above the level. Only the DM adds and removes features on a character, every feature and not only class abilities (server rule; the general "+ Add feature" too). The class file and its import take `levels`. Progression History (U8, built) records an added feature already, so an added class ability gets its entry; check it with the class and the level gained. Built on `wave-2`. | P2 | 3 | Fable 5.2 |
+| C7 | Choices inside an ability (`PLAN.md` 13.2): options as features of their own tied to the parent by a link `option_of`; the parent says how many to pick and at which levels; adding asks for the choice; chosen options listed under the parent; a choice of a spell or a feat is a real link to the library entry, shown under the ability (the parent says which type is chosen from); a typed "Choice" text on the character's copy only for what has no library entry, such as the ability score raised. Class file and import take `options`. After C6. | P2 | 4 | Fable 5.2 |
+| C8 | Limited uses (`PLAN.md` 13.2): Uses (number or formula) and Recharge on a feature; a used-of-maximum counter on the character's link, ticked by the owner in Read mode; an own maximum per character set by the DM; a "Short rest" and a "Long rest" button that reset the counters by their Recharge. Class file and import take `uses` and `recharge`. After C6. | P3 | 3 | Opus 5.5 (medium) |
+| C9 | Convert Alternate Wizard again into the version 2 class file and import it: Ability Score Improvement at 4, 8, 12, 16, 19; Signature Spell at 7, 11, 15; the missing "Focus School" (10, 18); options and uses. Then add Calissa's abilities with "Add all". The PDF is in `X:\Campaign Manager\Rules imports\PDFs`. On the PC (`Rules imports`, live data). After C6 to C8. | P2 | 2 | Opus 5.5 (medium) |
+| C10 | Make the classes "2014 Wizard", "2014 Sorcerer", "2014 Warlock", "2014 Monk", "2014 Rogue" and "2014 Cleric" and set the Class of the old features of the Chronica import to them (5, 9, 8, 13, 8 and 6 features; `PLAN.md` 13.3). Live data, on the PC. | P3 | 1 | Sonnet 5.5 |
 
 ## U. Character UX rework and Player Requests (PLAN.md section 10)
 
@@ -158,6 +163,7 @@ Also in other tasks: portrait frames (cards in U2, sheet header in U3b), d20 div
 | M1 | JSON and CSV import: pick the type, map keys to fields with suggestions, preview, import; saved mappings. | P4 | 4 | Opus 5.5 (medium) |
 | M2 | Duplicate detection by name and source, with merge or skip. | P4 | 2 | Sonnet 5.5 |
 | M3 | Bundle D&D 5e SRD content (CC-BY-4.0) as starter data. | P4 | 2 | Sonnet 5.5 |
+| M4 | Handbooks (`PLAN.md` section 13): a rules document with a "Handbook" section; a handbook file with several parts (classes, features such as feats, spells, rules) imported through the review screen; everything it creates or updates is linked to the handbook, whose page lists it by type; importing again updates. The class file import becomes one part of it. After C6 to C8. | P3 | 4 | Fable 5.2 |
 
 ## L. Later (phase 7)
 
