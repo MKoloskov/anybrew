@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useBilingual } from '../lang';
 import { trpc, type System } from '../trpc';
+import { DmTable } from './DmTable';
 import { markNew } from './EntityEditor';
 import { EmptyState } from './Icons';
 import type { ListRow } from './Lists';
@@ -42,12 +43,31 @@ function useFilters(systemId: string): [Filters, (change: Partial<Filters>) => v
   return [filters, (change) => setFilters((f) => ({ ...f, ...change }))];
 }
 
+export type CharacterView = 'cards' | 'table';
+
+/** The DM's last choice of Cards or Table, kept in their browser, one per System. */
+function rememberedView(systemId: string): CharacterView | null {
+  try {
+    const v = localStorage.getItem(`character-view:${systemId}`);
+    return v === 'table' || v === 'cards' ? v : null;
+  } catch {
+    return null;
+  }
+}
+function rememberView(systemId: string, view: CharacterView) {
+  try {
+    localStorage.setItem(`character-view:${systemId}`, view);
+  } catch {
+    /* private window or blocked storage: the choice just is not remembered */
+  }
+}
+
 /**
  * The character list: a full-width page of cards with All / PC / NPC / Aux tabs, a tag filter, the
  * campaign filter and a name search. A card opens the character's sheet. The DM chooses which
  * further fields every card shows, for everyone in the System.
  */
-export function CharacterList({ system }: { system: System }) {
+export function CharacterList({ system, view = 'cards' }: { system: System; view?: CharacterView }) {
   const utils = trpc.useUtils();
   const [, navigate] = useLocation();
   const bilingual = useBilingual();
@@ -58,6 +78,18 @@ export function CharacterList({ system }: { system: System }) {
   const [filters, setFilters] = useFilters(system.id);
   const [name, setName] = useState('');
   const [choosing, setChoosing] = useState(false);
+  // The DM summary table (D2) is the DM's alone: a player keeps the cards, whatever the address says.
+  const asTable = isDm && view === 'table';
+  const base = `/s/${system.id}/characters`;
+  // The plain address of the list opens the view the DM chose last in this browser.
+  useEffect(() => {
+    if (isDm && view === 'cards' && rememberedView(system.id) === 'table') navigate(`${base}/table`, { replace: true });
+  }, [isDm, view, system.id, base, navigate]);
+  const showView = (next: CharacterView) => {
+    rememberView(system.id, next);
+    setChoosing(false);
+    navigate(next === 'table' ? `${base}/table` : base);
+  };
 
   // A remembered campaign that no longer exists (or is no longer the viewer's) is ignored.
   const campaign = filters.campaign === 'none' || system.campaigns.some((c) => c.id === filters.campaign) ? filters.campaign : '';
@@ -105,8 +137,26 @@ export function CharacterList({ system }: { system: System }) {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h1 className="display mr-auto text-2xl">Characters</h1>
         {isDm && (
+          <div className="flex overflow-hidden rounded-[3px] border border-line text-sm" role="group" aria-label="View">
+            {(['cards', 'table'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                data-view={v}
+                aria-pressed={(v === 'table') === asTable}
+                className={`cursor-pointer border-line px-3 py-1.5 not-first:border-l ${
+                  (v === 'table') === asTable ? 'bg-accent text-accent-ink' : 'bg-surface hover:bg-surface-2'
+                }`}
+                onClick={() => showView(v)}
+              >
+                {v === 'table' ? 'Table' : 'Cards'}
+              </button>
+            ))}
+          </div>
+        )}
+        {isDm && (
           <button type="button" className="btn" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
-            Card fields…
+            {asTable ? 'Columns…' : 'Card fields…'}
           </button>
         )}
         {canCreate && (
@@ -126,7 +176,7 @@ export function CharacterList({ system }: { system: System }) {
       </div>
       {chosenCampaign && canCreate && <p className="-mt-2 mb-3 text-right text-xs text-muted">New characters are filed under {chosenCampaign.name}.</p>}
 
-      {isDm && choosing && <CardFieldChooser system={system} />}
+      {isDm && choosing && !asTable && <CardFieldChooser system={system} />}
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="flex overflow-hidden rounded-[3px] border border-line text-sm" role="group" aria-label="Kind of character">
@@ -200,9 +250,11 @@ export function CharacterList({ system }: { system: System }) {
       )}
 
       {list.data && rows.length === 0 && <EmptyState>No characters yet.</EmptyState>}
-      {rows.length > 0 && shownCount === 0 && <EmptyState>Nothing matches.</EmptyState>}
+      {rows.length > 0 && shownCount === 0 && !asTable && <EmptyState>Nothing matches.</EmptyState>}
 
-      {groups.map(
+      {asTable && rows.length > 0 && <DmTable system={system} rows={groups.flatMap((g) => g.rows)} choosing={choosing} />}
+
+      {!asTable && groups.map(
         (g) =>
           g.rows.length > 0 && (
             <section key={g.key} className="mb-5" data-kind-group={g.key}>

@@ -30,7 +30,12 @@ export type SystemSettings = {
   inventoryColumns?: string[];
   /** The spell table views the DM saved (spell-table.ts). */
   spellViews?: SpellViewSetting[];
+  /** The DM summary table of the Characters page (dm-table.ts). */
+  dmTable?: DmTableSetting;
 };
+
+/** The columns of the DM summary table: keys of character fields, in order. */
+export type DmTableSetting = { columns: string[] };
 
 /** A saved view of the spell table: the columns in order, the filters, the sort order and a grouping. */
 export type SpellViewSetting = {
