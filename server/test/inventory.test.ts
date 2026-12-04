@@ -125,7 +125,7 @@ describe('the data of an item a character owns', () => {
       oldValue: { kind: 'owns', data: { quantity: 3 } },
       newValue: { kind: 'owns', data: { quantity: 3, equipped: true, overrides: { name: 'Frostbite' } } },
     });
-    expect(await code(alice.entity.revert({ changeId: linkChanges[0]!.id }))).toBe('FORBIDDEN');
+    expect(await code(alice.entity.revert({ changeId: linkChanges[0]!.id }))).toBe('NOT_FOUND');
     await dm.entity.revert({ changeId: linkChanges[0]!.id });
     expect(await dataOf(alice)).toEqual({ quantity: 3 });
     await dm.entity.revert({ changeId: linkChanges[1]!.id });

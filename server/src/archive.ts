@@ -1,12 +1,12 @@
 import { TRPCError } from '@trpc/server';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { unzipSync, zipSync, type Zippable } from 'fflate';
 import fs from 'node:fs';
 import path from 'node:path';
 import { userFromToken } from './auth';
 import type { DB } from './db';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES } from './images';
-import { buildExport, exportSchema, importMode, importSystem } from './routers/system';
+import { buildExport, exportSchema, importMode, importSystem, runsASystem } from './routers/system';
 import { requireDm, viewerFor } from './trpc';
 
 // A whole System with its pictures as one ZIP file:
@@ -83,7 +83,15 @@ export function registerArchiveRoutes(app: FastifyInstance, db: DB, cookieName: 
    * Creates a System from a ZIP export. The caller becomes its DM.
    * With ?mode=restore the ids of the file are kept (see importSystem).
    */
-  app.post('/api/import', { bodyLimit: MAX_ARCHIVE_BYTES }, (req, reply) => {
+  // Who may import is asked before the body is read: the limit is large, and nobody else's file is taken in at all.
+  const importerOnly = async (req: FastifyRequest, reply: FastifyReply) => {
+    const user = userOf(req.cookies);
+    if (!user) return reply.code(401).send({ error: 'Log in first' });
+    if (!runsASystem(db, user.id))
+      return reply.code(403).send({ error: (req.query as { mode?: string }).mode === 'restore' ? 'Only a DM can restore a System' : 'Only a DM can import a System' });
+  };
+
+  app.post('/api/import', { bodyLimit: MAX_ARCHIVE_BYTES, onRequest: importerOnly }, (req, reply) => {
     const user = userOf(req.cookies);
     if (!user) return reply.code(401).send({ error: 'Log in first' });
     if (!Buffer.isBuffer(req.body)) return reply.code(400).send({ error: 'Send a ZIP export file' });
