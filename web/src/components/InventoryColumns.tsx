@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
 import { trpc, type Out, type System } from '../trpc';
+import { useSavedChoice } from '../saved-choice';
 
 // The item fields shown as columns of the inventory table (task I2) and the carried weight with
 // encumbrance (task I4). The values come from the server, already cut to the fields the viewer may
@@ -140,9 +140,8 @@ export function ColumnChooser({ system }: { system: System }) {
   });
   // The tick shows at once; the saved choice from the server replaces it when it arrives.
   const saved = system.inventoryColumns as string[];
-  const [chosen, setChosen] = useState(saved);
-  const savedKey = saved.join(',');
-  useEffect(() => setChosen(savedKey ? savedKey.split(',') : []), [savedKey]);
+  // An older answer of the server does not undo a newer tick (saved-choice.ts).
+  const [chosen, setChosen] = useSavedChoice(saved);
   const toggle = (key: string) => {
     const next = chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key];
     setChosen(next);

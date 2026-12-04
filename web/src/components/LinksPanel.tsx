@@ -5,6 +5,7 @@ import { useBilingual } from '../lang';
 import { tabOfType } from '../tabs';
 import { trpc, type Out, type System } from '../trpc';
 import { ClassAbilityAdd } from './ClassAbilities';
+import { liveInterval } from '../live';
 import { entityMark, VisChip } from './Visibility';
 
 type LinkRow = Out['entity']['links'][number];
@@ -45,7 +46,7 @@ const PART_SECTION: Record<SheetPart, { typeKey: string; title: string }> = {
  */
 export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, isDm, canAddHolders, part }: Props) {
   const utils = trpc.useUtils();
-  const links = trpc.entity.links.useQuery({ id: entityId }, { refetchInterval: 10_000 });
+  const links = trpc.entity.links.useQuery({ id: entityId }, { refetchInterval: liveInterval });
   const refresh = () => {
     void utils.entity.links.invalidate();
     // The lists show who has what.

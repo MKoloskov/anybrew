@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Link } from 'wouter';
 import { useBilingual } from '../lang';
 import { trpc, type Out, type System } from '../trpc';
+import { liveInterval } from '../live';
 import { EmptyState } from './Icons';
 import { RichTextEditor, RichTextView } from './RichText';
 import { BEAT_STATUSES, inStoryOrder, STORYBEAT, StatusMark } from './StoryBeats';
@@ -231,8 +232,8 @@ export function TouchedPanel({ system, logId, editing, beatHref }: { system: Sys
   const utils = trpc.useUtils();
   const bilingual = useBilingual();
   const isDm = system.role === 'dm';
-  const links = trpc.entity.links.useQuery({ id: logId }, { refetchInterval: 10_000 });
-  const beats = trpc.entity.list.useQuery({ systemId: system.id, typeKey: STORYBEAT }, { refetchInterval: 10_000 });
+  const links = trpc.entity.links.useQuery({ id: logId }, { refetchInterval: liveInterval });
+  const beats = trpc.entity.list.useQuery({ systemId: system.id, typeKey: STORYBEAT }, { refetchInterval: liveInterval });
   const refresh = () => {
     void utils.entity.links.invalidate();
     void utils.entity.history.invalidate({ id: logId });
@@ -309,7 +310,7 @@ export function TouchedPanel({ system, logId, editing, beatHref }: { system: Sys
 /** On the page of a beat: the logs that touched it, newest first. Nothing when there are none. */
 export function SessionsOfBeat({ system, beatId, logs, logHref }: { system: System; beatId: string; logs: ListRow[] | undefined; logHref: (id: string) => string }) {
   const bilingual = useBilingual();
-  const links = trpc.entity.links.useQuery({ id: beatId }, { refetchInterval: 10_000 });
+  const links = trpc.entity.links.useQuery({ id: beatId }, { refetchInterval: liveInterval });
   const mine = new Set((links.data ?? []).filter((l) => l.kind === TOUCHES && l.direction === 'in').map((l) => l.other.id));
   const rows = newestFirst((logs ?? []).filter((r) => mine.has(r.id)));
   if (!rows.length) return null;

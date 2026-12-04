@@ -6,6 +6,7 @@ import { Link } from 'wouter';
 import { useBilingual } from '../lang';
 import { tabOfType } from '../tabs';
 import { trpc, type Out, type System } from '../trpc';
+import { liveInterval } from '../live';
 import { entityMark, VisChip } from './Visibility';
 
 export const STORYBEAT = 'storybeat';
@@ -45,7 +46,7 @@ export function InvolvedPanel({ system, beatId, editing }: { system: System; bea
   const utils = trpc.useUtils();
   const bilingual = useBilingual();
   const isDm = system.role === 'dm';
-  const links = trpc.entity.links.useQuery({ id: beatId }, { refetchInterval: 10_000 });
+  const links = trpc.entity.links.useQuery({ id: beatId }, { refetchInterval: liveInterval });
   const all = trpc.entity.list.useQuery({ systemId: system.id }, { enabled: editing && isDm });
   const refresh = () => {
     void utils.entity.links.invalidate();
@@ -137,7 +138,7 @@ export function InvolvedPanel({ system, beatId, editing }: { system: System; bea
 /** On the page of any other entry: the story beats it is involved in, in story order. Nothing when there are none. */
 export function StoryBeatsOf({ system, entityId }: { system: System; entityId: string }) {
   const bilingual = useBilingual();
-  const links = trpc.entity.links.useQuery({ id: entityId }, { refetchInterval: 10_000 });
+  const links = trpc.entity.links.useQuery({ id: entityId }, { refetchInterval: liveInterval });
   const mine = (links.data ?? []).filter((l) => l.kind === INVOLVES && l.direction === 'in');
   const beats = trpc.entity.list.useQuery({ systemId: system.id, typeKey: STORYBEAT }, { enabled: mine.length > 0 });
   if (!mine.length) return null;

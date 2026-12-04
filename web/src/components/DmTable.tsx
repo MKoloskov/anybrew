@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { liveInterval } from '../live';
 import { Link } from 'wouter';
 import { useBilingual } from '../lang';
 import { trpc, type Out, type System } from '../trpc';
@@ -24,7 +25,7 @@ type Saver = (value: unknown) => Promise<unknown>;
 export function DmTable({ system, rows, choosing }: { system: System; rows: ListRow[]; choosing: boolean }) {
   const utils = trpc.useUtils();
   const bilingual = useBilingual();
-  const table = trpc.dmTable.get.useQuery({ systemId: system.id }, { refetchInterval: 10_000 });
+  const table = trpc.dmTable.get.useQuery({ systemId: system.id }, { refetchInterval: liveInterval });
   const setField = trpc.entity.setField.useMutation();
 
   if (!table.data) return <p className="muted">Loading…</p>;

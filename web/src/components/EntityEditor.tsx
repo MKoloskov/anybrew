@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { trpc, type System, type Entity } from '../trpc';
+import { liveInterval } from '../live';
 import { DEFAULT_TYPES, type SheetPart } from '../features';
 import { Label, useBilingual, useLang } from '../lang';
 import { AudiencePicker, describeAudience } from './AudiencePicker';
@@ -104,7 +105,7 @@ function isEmpty(value: unknown): boolean {
 
 export function EntityEditor({ entityId, system, noun, onClose, back, page, pageHref, above, below }: Props) {
   const utils = trpc.useUtils();
-  const entity = trpc.entity.get.useQuery({ id: entityId }, { refetchInterval: 10_000 });
+  const entity = trpc.entity.get.useQuery({ id: entityId }, { refetchInterval: liveInterval });
   // The fields of a character that its class tables fill, marked "from class".
   const classFilled = useClassFilled(entityId, entity.data?.typeKey === 'character');
   const isDm = system.role === 'dm';
