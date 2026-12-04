@@ -745,3 +745,83 @@ After the last merge of a round: check the CI run of `wave-2` with `gh`, update 
 - Do not start a task that is listed under "Not in wave 2" in `TODOs.md`.
 - Do not change the round a task is in without telling the owner why.
 - Deleting anything other than a merged flow branch needs the owner's word.
+
+## 15. Sheet pages by the owner's design: Preview, Home, Spells, Progression, Combat (decided 2026-12-04, not built)
+
+The pages that section 10 left "designed later". The mock-ups are on one canvas: https://claude.ai/artifact/3BBBXkAZNgCJirbXCrbmVV (light mode only; the values on them are samples, not live data; what the app does not have yet is marked "NEW"). Tasks U5, U6, U9, U12 and U13 in `TODOs.md`.
+
+### 15.1 Decisions (owner, 2026-12-04)
+
+1. **Preview:** the new public fields are created where they do not exist. Which fields other players receive is one choice of the DM for the whole System; every character has the same public fields.
+2. **Home** shows no abilities. It has one stripe of the six saving throws and one stripe of six skills, chosen per character by its owner or the DM.
+3. **Spells are two pages:** the full list (Spells Known) and Memorization. Memorization is the list of spells for today; the caster puts a spell into a slot as the slot is used in play, which tracks the used slots.
+4. **A memorized spell is on the list once** and can be cast again while slots are free.
+5. **Upcast:** a spell may go into a slot of a higher circle.
+6. **Active combat modifiers are added** into the stat they apply to, and a changed stat is shown in a different colour, so it is told apart from a default stat. This changes "no automatic bonuses" (section 0) for combat modifiers only.
+7. **The session of a progression entry is worked out by date,** not stamped (Claude's proposal, accepted "for now").
+
+### 15.2 Preview (U5)
+
+- Always sent to a player who may see the character: main portrait, name, kind.
+- Chosen by the DM under "Preview fields…", stored on the System like the card fields: Allegiance, Race, Open Character History (these three are today's Preview), and new: Public title (one line written by the player, shown under the name), Gender, Status, Player name, extra pictures, Class and level. Class and level starts unticked, because class details are closed to other players today.
+- Extra pictures: the player marks up to 3 pictures of the gallery "Show on Preview". A picture is still served only while a field the viewer may see holds it, so the marked pictures are a field of their own.
+- A field that is not ticked is not sent to other players at all. The DM can still open a single section or field on one character (section 10.5).
+
+### 15.3 Home (U6)
+
+- Line under the title: class and level, race, allegiance, tags.
+- Tiles: Level, Armor Class, Hit Points, Initiative, Proficiency, Speed, Passive Perception, Spell save DC.
+- Saving throws: six tiles, with a mark on the proficient ones.
+- Most used skills: six tiles in the same shape; "Choose skills…" for the owner and the DM. The choice is the only thing Home stores.
+- At hand, usable in Read mode: Hit Points with Damage and Heal, spell slots per circle, hit dice, limited uses (C8), Inspiration; "Short rest" and "Long rest" (C8), "New day".
+- Today: the memorized count with a link to Memorization, conditions, concentration.
+- Attacks (from Combat), Carrying (weight with the encumbrance state, money), Latest progression.
+
+### 15.4 Spells Known and Memorization (U12)
+
+- **Spells Known** is the full list: by circle, with source and note, a search, a source filter and "Only today's list". Each spell above a cantrip has a "Today" tick; the page counts the ticks against "Can memorize". Nothing is cast on this page.
+- **Memorization** is a new page of the sheet, the 17th, after Spells Known. It shows the tiles (on today's list, slots used, spell attack, save DC), the list "Memorized today" and the slots.
+- **Casting:** each spell of the list has a slot choice (its own circle and higher, with the free count) and "Cast". The spell goes into a free slot of that circle and the slot shows its name. "Regain" frees one slot.
+- **"New day"** frees every slot and keeps the list. "Clear the list" unticks every spell.
+- Everything on Memorization works in Read mode, for the owner and the DM.
+- **"Can memorize" comes from the class (owner, 2026-12-04).** The class document stores a "Spells prepared" formula, which the DM edits as they see fit. The start is classic 5E: Wizard Intelligence modifier + class level; Cleric and Druid Wisdom modifier + class level; Paladin Charisma modifier + half the level; never less than 1. A class can instead be set to "does not prepare" (Sorcerer, Bard, Warlock, Ranger): all its known spells are on the Memorization page every day, with no limit and no "Today" tick. The DM can set an own number on one character; the hand-filled number of U7 becomes that.
+- **Over the limit is refused,** not warned about: at the limit a further "Today" tick is not accepted, by the server as well as the page.
+- **Several classes (Claude's reading, the owner may overrule):** each class has its own limit, and a spell counts against the class named in its Source.
+
+### 15.5 Progression History (U13, after U11)
+
+- U11 (wave 3, round A) was started before this design: it stores, at the moment of the entry, the highest Session number among the logs of the character's campaigns. A log is often written after its session, so that entry gets the number of the session before.
+- The design: an entry without a hand-set session shows the session log of the character's campaigns whose date is the latest on or before the entry's date. It is worked out each time the page is shown; a log written later, or a corrected date, moves the entries by itself.
+- A session set by hand wins, is marked "by hand" and can go "Back to auto". An entry older than every log shows "No session".
+- Entries are shown grouped by session, with a link to the log for those who may see it. No "Fill by date" button: the rule makes it needless.
+- The Date of a session log is a text field today; it has to become a real date for this.
+
+### 15.6 Combat (U9)
+
+- Tiles: Armor Class, Initiative, Proficiency, Speed, Passive Perception, Spell attack, Spell save DC.
+- Hit Points with Damage, Heal and Temp buttons; hit dice with "Spend"; death saves.
+- State: Conditions, Exhaustion (0 to 6), Concentration, Inspiration.
+- Saving throws, shown from Stats. Attacks: Name, Bonus, Damage, Range, Notes. Defences: resistances, immunities, vulnerabilities, condition immunities.
+- **Combat modifiers:** each has a target (Armor Class, attack rolls, saving throws, attacks and saves, initiative, speed), a value and an Active tick that works in Read mode. While active, the value is added into its target wherever that stat is shown (Combat, Home, Stats). The changed stat is drawn in a colour of its own (teal in the mock-up) with the base value and the modifier's name beside it. A die such as +1d4 cannot be added into a number and stands beside it.
+- The stored values do not change: the sum is worked out when the stat is shown, so switching a modifier off needs no undo.
+- **A modifier may replace a base value** instead of adding to it (owner, 2026-12-04): Mage Armor sets the base Armor Class to 13 + DEX. So a modifier is either "add" or "set the base", and the other active modifiers are added on top of the new base.
+- **Open:** the final list of targets.
+
+### 15.7 Order
+
+U5, U9, U12 and U13 are independent of each other and can run as flows side by side; U5, U9 and U12 each change the character schema, which the numbering check (F15) allows. U6 comes after U9 and U12, whose values it shows, and after C8 for the rest buttons and limited uses.
+
+On 2026-12-04 the owner put these pages ahead of all other work. They are rounds B and C of wave 3 (`TODOs.md`): U5, U9, U12, U13, U14 and C8 side by side, then U6.
+
+### 15.8 Giving a character to a player (U14; proposed 2026-12-04, not confirmed point by point)
+
+The owner could not give characters to the players of the site. The choice exists (`entity.setOwner`), but only at the bottom of Basic Info, in Edit, under "Sheet settings". It moves to where the DM looks for it:
+
+- **People tab:** under each player, their characters, with "Give a character…" and "Take back".
+- **Characters page:** a filter "No owner", and "Give to…" on a card, for the DM.
+- **A new character:** the owner can be chosen when it is made.
+- **On the sheet (decided by the owner, 2026-12-04):** Owner is the topmost field of Home, Basic Info and Stats, so the DM sees it at once. For the DM it is a choice that works in Read mode too; the character's player reads the name. It is no longer under "Sheet settings".
+- **Invite link:** may carry one character; whoever joins with the link owns it at once.
+
+Nothing changes in who may see what: an owner sees and edits their sheet as today, and a former owner loses it at once. Only the DM gives and takes back.
+

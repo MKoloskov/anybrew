@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — TODOs
 
-Last updated: 2026-12-04 (F1 merged into `main`; all owner checks closed; `multi-plan.md` became `PLAN.md` section 14; the site is the master of the data; F26 done; wave 3 planned and round A started: F6, C6, D1, D2, S12, W8, U11; F22 and L4 done; A2 approved).
+Last updated: 2026-12-04 (round A of wave 3 done; on the owner's word block U with the designed pages goes ahead of all else: rounds B to D of wave 3 planned anew; U14, giving a character to a player, added).
 The single list of open work for this project. Every new task goes here, not into other files.
 One exception (owner, 2026-11-27): the owner's checks of what is built are in `Test-plan.md`, with their steps. A new owner check goes there, not here; a fault found by a check becomes a task here.
 First filled from `PLAN.md`, the README and the Chronica import documents; the code itself was not audited, so a task marked "check" may turn out to be done.
@@ -35,17 +35,34 @@ Planned on the owner's word of 2026-12-04 ("the next wave, several tasks at once
 
 **Round A — done 2026-12-04:** seven flows side by side (F6, C6, D1, D2, S12, W8, U11), all merged into `wave-3`; the type check, lint, 415 server tests, the schema and migration checks and all 49 browser tests pass on the PC. Their rows are in "Done", their checks in `Test-plan.md`, their prompts in `website docs/flows/wave-3-round-a`. The three small flows pushed within three minutes, the four large ones within about forty. By hand at the merges: the browser test of S12; a lost tick in the column chooser of D2; in D1 the limit of live connections, which locked out a ninth tab; and the joins between F6, C6, D2 and D1. The security fixes of F6 are also on the branch `f6-security-fixes`, made from `main`, so they can go to the site ahead of the wave on the owner's word.
 
-**Round B — three flows, after round A:**
+**Order changed by the owner on 2026-12-04:** block U, above all the pages with mock-ups, goes ahead of everything else. C8 stays in the first round only because Home (U6) shows its limited uses and rest buttons.
+
+The mock-ups of the designed pages: https://claude.ai/artifact/3BBBXkAZNgCJirbXCrbmVV
+
+**Round B — six flows, next:**
 
 | Task | What | Model | Needs |
 |---|---|---|---|
-| C7 | Choices inside an ability: options, linked spells and feats. | Fable 5.2 | C6 |
+| U5 | Preview page by the owner's design. | Fable 5.2 | — |
+| U9 | Combat page by the owner's design. | Fable 5.2 | — |
+| U12 | Spells Known and Memorization by the owner's design. | Fable 5.2 | — |
+| U13 | Progression History: the session worked out by date. | Opus 5.5 (medium) | U11 |
+| U14 | Giving a character to a player. | Opus 5.5 (medium) | — |
 | C8 | Limited uses, counters, "Short rest" and "Long rest". | Opus 5.5 (medium) | C6 |
+
+U5, U9 and U12 each change the character schema, which the numbering check (F15) allows; each takes its final numbers at its merge. U12 and C8 both have a "new day": the prompt of U12 leaves the rest buttons to C8. The mock-ups and the decisions (`PLAN.md` section 15) must be committed and pushed before the flows start: a flow sees only what is on GitHub.
+
+**Round C — three flows, after round B:**
+
+| Task | What | Model | Needs |
+|---|---|---|---|
+| U6 | Home page of the sheet by the owner's design. | Opus 5.5 (medium) | U9, U12, C8 |
+| C7 | Choices inside an ability: options, linked spells and feats. | Fable 5.2 | C6, C8 |
 | D3, D4 | Saved views and bulk actions of the DM table, one flow. | Opus 5.5 (medium) | D2 |
 
-C7 and C8 both change the feature schema, the class file and the ability row on the sheet; C8 is merged first and C7 fitted to it.
+C7 and C8 both change the feature schema, the class file and the ability row on the sheet; C7 starts from the wave with C8 in it.
 
-**Round C — one flow, after round B:**
+**Round D — one flow, after round C:**
 
 | Task | What | Model | Needs |
 |---|---|---|---|
@@ -54,7 +71,7 @@ C7 and C8 both change the feature schema, the class file and the ability row on 
 **On the PC, by the coordinator, next to the wave:**
 - F26, done 2026-12-04: the site's data is copied to the PC.
 - F16 before the wave is put on the site: wave 3 brings table migrations, and the site's database now holds accounts that are nowhere else.
-- C9 after round B (Alternate Wizard again, in the version 2 class file), C10 at any time. Both write live data: the site is the master, so they are done on the site, after a copy with `scripts\pull-data.ps1`.
+- C9 after round C (Alternate Wizard again, in the version 2 class file), C10 at any time. Both write live data: the site is the master, so they are done on the site, after a copy with `scripts\pull-data.ps1`.
 
 **Before the first flow starts:**
 - Done 2026-12-04: `Class-abilities-plan.md` is in `wave-3` (it was only on a local branch `c6-class-abilities`, which the flow of C6 now replaces), and the prompts are committed.
@@ -66,7 +83,6 @@ C7 and C8 both change the feature schema, the class file and the ability row on 
 - A flow can ask nobody. What a task leaves open the flow decides and names in its report; the coordinator lists these decisions in `Test-plan.md`.
 
 **Not in wave 3:**
-- Waits for the owner's design, made in a separate chat: U5, U6, U9, U12.
 - Needs the PC or the live data: C4, C5, S5, S6, S7, S10, W6, I6 and the A tasks.
 - Put off by the owner: F2 (2026-12-04: not needed yet), F25.
 - Needs a decision first: F7, V11, L5. Only when needed: F10.
@@ -126,11 +142,12 @@ Decisions are in `PLAN.md` section 10.7. Build in this order; each step leaves t
 
 | ID | Task | Priority | Complexity | Model |
 |---|---|---|---|---|
-| U5 | Preview page by the owner's design: which fields other players receive beyond the first version, and how the page looks. The server rule itself is built in U1. Needs the owner's design. | P3 | 2 | Fable 5.2 |
-| U6 | Home page of the sheet: the owner's design of the summary. | P3 | 2 | Opus 5.5 (medium) |
-| U12 | Spells Known (U7, built simply in wave 2): the owner's rules for spells per day by class and level, and binding memorized spells to slots for the day, in place of the one hand-filled "Can memorize" number. Needs the owner's design first. | P3 | 4 | Opus 5.5 (medium) |
-| U11 | Progression History (U8): fill the Session of a recorded entry from the session logs (W5) instead of by hand, for example from the newest log of the character's campaign at the time of the entry. | P4 | 2 | Sonnet 5.5 |
-| U9 | Combat page: the owner's full list of combat stats and modifiers beyond AC, HP, hit dice, initiative, death saves and the Attacks table. | P3 | 2 | Opus 5.5 (medium) |
+| U5 | Preview page by the owner's design of 2026-12-04 (`PLAN.md` 15.2). New fields on the character: Public title (one line, written by the player), Gender and Status where they do not exist yet, and a mark "Show on Preview" on up to 3 gallery pictures. The DM's "Preview fields…" choice is stored on the System, one choice for every character, like "Card fields…": Allegiance, Race, Open Character History, Public title, Gender, Status, Player name, extra pictures, Class and level (off at the start). Portrait, name and kind are always sent. The server sends another player only the ticked fields, and a marked picture only while "extra pictures" is ticked; server tests as another player. The page as in the mock-up. | P1 | 3 | Fable 5.2 |
+| U6 | Home page of the sheet by the owner's design of 2026-12-04 (`PLAN.md` 15.3): no abilities; the tiles; one stripe of the six saving throws; one stripe of six skills chosen per character by its owner or the DM (a new stored choice); "At hand" counters usable in Read mode (HP with Damage and Heal, slots, hit dice, limited uses, Inspiration); "Today" (memorized count, conditions, concentration); Attacks; Carrying; Latest progression. Home stores nothing but the skill choice. A stat changed by an active combat modifier is shown as on Combat. After U9, U12 and C8. | P1 | 3 | Opus 5.5 (medium) |
+| U12 | Spells Known and Memorization by the owner's design of 2026-12-04 (`PLAN.md` 15.4), in place of the page of U7. Spells Known is the full list by circle with source, note, search, a source filter and a "Today" tick; nothing is cast there. A new 17th sheet page, Memorization: today's list (each spell once, up to "Can memorize"), and the slots. Cast puts a spell into a free slot of its own or a higher circle (upcast); the slot remembers the spell; a spell is cast again while slots are free; Regain frees one slot; "New day" frees all slots and keeps the list; "Clear the list". All of it works in Read mode, for the owner and the DM. "Can memorize" is computed (owner, 2026-12-04): the class document holds a "Spells prepared" formula the DM can edit (classic 5E as the start: ability modifier + class level, or + half the level; at least 1), or "does not prepare", where every known spell is on the list each day and there is no "Today" tick. The DM can set an own number on one character. A tick over the limit is refused, on the server too. A character with several classes has one limit per class, counted by the Source of the spell (Claude's reading; the owner may overrule). The hand-filled number of U7 goes; its stored values become the own number of that character. | P1 | 4 | Opus 5.5 (medium) |
+| U13 | Progression History: the session of an entry worked out by date (owner, 2026-12-04; `PLAN.md` 15.5), in place of the number stored by U11. An entry without a hand-set session shows the session log of the character's campaigns whose date is the latest on or before the entry's date, worked out each time the page is shown, so a log written later moves the entries by itself. A hand-set session wins, is marked "by hand" and has "Back to auto". Entries grouped by session, with a link to the log for those who may see it. Needs the Date of a session log as a real date: it is a text field today (a new field type or a conversion, a schema change). No "Fill by date" button. After U11 is merged. | P1 | 3 | Opus 5.5 (medium) |
+| U14 | Giving a character to a player (`PLAN.md` 15.8; proposed 2026-12-04, the owner confirms the points). Today the only way is hidden: the sheet's Basic Info page, Edit, "Sheet settings" at the bottom, Owner. New: (1) on the People tab each player has the list of their characters with "Give a character…" (a search over the System's characters, the ones without an owner first) and "Take back"; (2) on the Characters page the DM has a filter "No owner" and, in a card's menu, "Give to…"; (3) a new character can be given an owner when it is made; (4) Owner is the topmost field of the pages Home, Basic Info and Stats (owner, 2026-12-04: "so that I would see it immediately"): for the DM a choice that works in Read mode too, for the character's player the name as text; it leaves "Sheet settings" and the quiet line of the header; (5) an invite link may carry one character, which the person who joins with it owns at once (a new column on the invites, a table migration). Giving a PC also sets it visible to its owner. All through the existing `entity.setOwner`, logged; server tests that a former owner loses the sheet's closed pages at once, browser test as DM and as both players. | P1 | 3 | Opus 5.5 (medium) |
+| U9 | Combat page by the owner's design of 2026-12-04 (`PLAN.md` 15.6). New: Conditions, Exhaustion, Concentration, Defences (resistances, immunities, vulnerabilities, condition immunities), Damage / Heal / Temp buttons, Speed, Passive Perception, spell attack and save DC and the six saves shown from their own pages. Combat modifiers get a target (Armor Class, attack rolls, saving throws, initiative, speed) and a value, and an Active tick usable in Read mode. An active modifier is added into its target (this changes the "no automatic bonuses" rule of `PLAN.md` section 0 for these modifiers only); a changed stat is shown in a colour of its own with its base value beside it, wherever the stat is shown; a die such as +1d4 stands beside the number. Stored values do not change: the sum is worked out when shown. A modifier may also replace a base value instead of adding to it (owner, 2026-12-04): Mage Armor sets the base Armor Class to 13 + DEX. | P1 | 4 | Fable 5.2 |
 | U10 | Apply the two-level layout (list, then focused page) to other sections, if the owner asks for it. | P4 | 3 | Opus 5.5 (medium) |
 
 ## V. Look and theme: Slate & Brass (PLAN.md section 11)
