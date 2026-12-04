@@ -78,6 +78,13 @@
       "when": 1795854497402,
       "tag": "0010_melted_timeslip",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796378972266,
+      "tag": "0011_petite_loners",
+      "breakpoints": true
     }
   ]
 }

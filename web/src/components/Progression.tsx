@@ -121,6 +121,7 @@ function EntryRow({ entry: e, systemId, isDm, canChange, onSession, onNote, onHi
       data-progression-entry={e.kind}
       data-entry-name={e.name ?? ''}
       data-session={e.session ?? ''}
+      data-session-from-log={e.sessionFromLog || undefined}
       data-note={e.note ?? ''}
       data-hidden={e.hidden || undefined}
       data-undone={e.undone || undefined}
@@ -145,7 +146,7 @@ function EntryRow({ entry: e, systemId, isDm, canChange, onSession, onNote, onHi
         </span>
         {e.undone && <span className="chip">undone in History</span>}
         {e.hidden && <span className="chip chip-secret">hidden</span>}
-        {!canChange && e.session !== null && <span className="text-xs text-muted">Session {e.session}</span>}
+        {!canChange && e.session !== null && <span className="text-xs text-muted">Session {e.session}{e.sessionFromLog ? ' (from the session log)' : ''}</span>}
       </div>
       <div className="text-xs text-muted">
         {when(e.at)}
@@ -167,6 +168,7 @@ function EntryRow({ entry: e, systemId, isDm, canChange, onSession, onNote, onHi
               onChange={(ev) => setSession(ev.target.value)}
               onBlur={saveSession}
             />
+            {e.sessionFromLog && session === null && <span data-session-note>from the session log</span>}
           </label>
           <input
             className="input min-w-40 flex-1 px-1.5 py-0.5"

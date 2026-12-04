@@ -52,10 +52,28 @@ function talentNames(talents: unknown): Map<string, string> {
 
 type NewEntry = Pick<Row, 'kind' | 'subjectId' | 'subjectName'> & { detail?: Row['detail'] };
 
+/**
+ * The highest Session number among the session logs (not deleted) filed under any campaign of the
+ * character, or null. Only the number is taken, also from a log the player cannot see yet (task U11).
+ */
+function newestLogNumber(tx: DB | Tx, row: EntityRow): number | null {
+  if (!row.campaignIds.length) return null;
+  const mine = new Set(row.campaignIds);
+  let best: number | null = null;
+  for (const log of tx.select({ values: entities.values, campaignIds: entities.campaignIds }).from(entities).where(and(eq(entities.systemId, row.systemId), eq(entities.typeKey, 'session'), isNull(entities.deletedAt))).all()) {
+    const n = log.values.number;
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 9999 || !log.campaignIds.some((c) => mine.has(c))) continue;
+    if (best === null || n > best) best = n;
+  }
+  return best;
+}
+
 function write(tx: Tx, row: EntityRow, level: number, entries: NewEntry[], userId: string, changeId: number) {
+  if (!entries.length) return;
   const at = Date.now();
+  const session = newestLogNumber(tx, row);
   for (const e of entries)
-    tx.insert(progression).values({ systemId: row.systemId, entityId: row.id, level, changeId, userId, at, detail: {}, ...e }).run();
+    tx.insert(progression).values({ systemId: row.systemId, entityId: row.id, level, changeId, userId, at, detail: {}, session, sessionFromLog: session !== null, ...e }).run();
 }
 
 /**
@@ -171,6 +189,7 @@ export function readProgression(db: DB, row: EntityRow, viewer: Viewer) {
         // Entries written by one change belong together.
         group: r.changeId,
         session: r.session,
+        sessionFromLog: r.sessionFromLog,
         note: r.note,
         hidden: r.hiddenAt !== null,
         undone: r.undoneAt !== null,
@@ -202,6 +221,7 @@ export const progressionExport = z.array(
     // The place of its change in the `changes` list of the file: the ids of changes do not travel.
     change: z.number().int().nullable(),
     session: z.number().int().nullable(),
+    sessionFromLog: z.boolean().default(false),
     note: z.string().nullable(),
     hiddenAt: z.number().nullable(),
     undoneAt: z.number().nullable(),

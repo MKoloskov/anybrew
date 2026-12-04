@@ -1,0 +1,1 @@
+ALTER TABLE `progression` ADD `session_from_log` integer DEFAULT false NOT NULL;
