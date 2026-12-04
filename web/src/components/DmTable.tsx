@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { liveInterval } from '../live';
+import { useInOrder } from '../saved-choice';
 import { Link } from 'wouter';
 import { useBilingual } from '../lang';
 import { trpc, type Out, type System } from '../trpc';
@@ -356,19 +357,17 @@ function DmTableColumns({ system, options, chosen: saved }: { system: System; op
   // Not while a save is on its way: the answer to an earlier save would undo a newer tick (the
   // fault of F24, here for the list of columns). The last answer always arrives after the last save.
   const pending = useRef(0);
+  const inOrder = useInOrder();
   useEffect(() => {
     if (pending.current === 0) setChosen(savedKey ? savedKey.split(',') : []);
   }, [savedKey]);
   const change = (next: string[]) => {
     setChosen(next);
     pending.current += 1;
-    save.mutate(
-      { systemId: system.id, columns: next },
-      {
-        onSettled: () => {
-          pending.current -= 1;
-        },
-      },
+    inOrder(() =>
+      save.mutateAsync({ systemId: system.id, columns: next }).finally(() => {
+        pending.current -= 1;
+      }),
     );
   };
   const move = (i: number, by: number) => {

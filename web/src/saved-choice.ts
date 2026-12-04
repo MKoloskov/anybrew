@@ -26,3 +26,15 @@ export function useSavedChoice(saved: string[]): [string[], (next: string[]) => 
   };
   return [chosen, choose];
 }
+
+/**
+ * Saves that leave one after another: the next is sent when the one before has been answered. Two
+ * saves sent side by side may reach the server in the other order, and the older choice would then
+ * be the one that stays (seen in CI on the inventory columns, three ticks in a row).
+ */
+export function useInOrder(): (send: () => Promise<unknown>) => void {
+  const last = useRef<Promise<unknown>>(Promise.resolve());
+  return (send) => {
+    last.current = last.current.then(send).catch(() => undefined);
+  };
+}

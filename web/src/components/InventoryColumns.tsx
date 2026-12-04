@@ -1,5 +1,5 @@
 import { trpc, type Out, type System } from '../trpc';
-import { useSavedChoice } from '../saved-choice';
+import { useInOrder, useSavedChoice } from '../saved-choice';
 
 // The item fields shown as columns of the inventory table (task I2) and the carried weight with
 // encumbrance (task I4). The values come from the server, already cut to the fields the viewer may
@@ -142,10 +142,11 @@ export function ColumnChooser({ system }: { system: System }) {
   const saved = system.inventoryColumns as string[];
   // An older answer of the server does not undo a newer tick (saved-choice.ts).
   const [chosen, setChosen] = useSavedChoice(saved);
+  const inOrder = useInOrder();
   const toggle = (key: string) => {
     const next = chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key];
     setChosen(next);
-    save.mutate({ systemId: system.id, columns: next as ColumnKey[] });
+    inOrder(() => save.mutateAsync({ systemId: system.id, columns: next as ColumnKey[] }));
   };
   return (
     <fieldset className="mb-3 rounded-md border border-line bg-surface-2 p-2" data-inventory-columns>
