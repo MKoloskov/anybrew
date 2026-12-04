@@ -3,7 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { useBilingual } from '../lang';
 import { trpc, type System } from '../trpc';
 import { DmTable } from './DmTable';
-import { useSavedChoice } from '../saved-choice';
+import { useInOrder, useSavedChoice } from '../saved-choice';
 import { liveInterval } from '../live';
 import { markNew } from './EntityEditor';
 import { EmptyState } from './Icons';
@@ -346,10 +346,11 @@ function CardFieldChooser({ system }: { system: System }) {
   const saved = system.cardFields as string[];
   // An older answer of the server does not undo a newer tick (saved-choice.ts).
   const [chosen, setChosen] = useSavedChoice(saved);
+  const inOrder = useInOrder();
   const toggle = (key: string) => {
     const next = chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key];
     setChosen(next);
-    save.mutate({ systemId: system.id, fields: next as typeof system.cardFields });
+    inOrder(() => save.mutateAsync({ systemId: system.id, fields: next as typeof system.cardFields }));
   };
   return (
     <fieldset className="card mb-4 p-3" data-card-fields>
