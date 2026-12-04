@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { CLASS_MODULE } from '../src/classes';
-import { MAX_CONNECTIONS_PER_USER, registerLive, type Notice } from '../src/live-updates';
+import { CLOSE_TOO_MANY, MAX_CONNECTIONS_PER_USER, registerLive, type Notice } from '../src/live-updates';
 import { client, world, type Client } from './helpers';
 
 // Live updates (task D1): a real WebSocket against a test server. Who is let in, who is told about
@@ -104,11 +104,18 @@ describe('who is let in', () => {
     expect(await statusOf(dial(host, systemId, headersOf(host, alice)))).toBe(101);
   });
 
-  it('limits the connections of one account', async () => {
-    const { host, alice, bob, systemId } = await live();
-    for (let i = 0; i < MAX_CONNECTIONS_PER_USER; i++) expect(await statusOf(dial(host, systemId, headersOf(host, alice)))).toBe(101);
-    expect(await statusOf(dial(host, systemId, headersOf(host, alice)))).toBe(429);
-    expect(await statusOf(dial(host, systemId, headersOf(host, bob)))).toBe(101);
+  it('limits the connections of one account: the oldest gives way to a new one', async () => {
+    const { host, dm, alice, bob, systemId } = await live();
+    const b = await listen(host, systemId, bob);
+    const first = await listen(host, systemId, alice);
+    const others: Listener[] = [];
+    for (let i = 1; i < MAX_CONNECTIONS_PER_USER; i++) others.push(await listen(host, systemId, alice));
+    const newest = await listen(host, systemId, alice);
+    expect(await first.closed).toBe(CLOSE_TOO_MANY);
+    // The others, the newest and another account stay connected and are told.
+    await dm.system.rename({ systemId, name: 'Renamed' });
+    for (const l of [...others, newest, b]) expect(await l.take()).toEqual([{ t: 'system' }]);
+    expect(first.raw).toEqual([]);
   });
 
   it('ignores what the browser sends except a ping, and closes on a long message', async () => {
@@ -269,7 +276,8 @@ describe('who is told about a change', () => {
     expect(await a.take()).toEqual([{ t: 'system' }]);
     expect(await d.take()).toEqual([{ t: 'system' }]);
     await dm.system.createCampaign({ systemId, name: 'Campaign A' });
-    expect(await b.take()).toEqual([{ t: 'system' }, { t: 'system' }]);
+    // A campaign changes who may see what: everything is asked again.
+    expect(await b.take()).toEqual([{ t: 'system' }, { t: 'all' }]);
     await a.take();
     await d.take();
 
@@ -322,7 +330,7 @@ describe('a session that ends', () => {
     expect(await statusOf(dial(host, systemId, headersOf(host, alice)))).toBe(404);
     expect(await statusOf(dial(host, systemId, carolHeaders))).toBe(401);
     expect(d.socket.readyState).toBe(WebSocket.OPEN);
-    expect((await d.take()).every((n) => n.t === 'system')).toBe(true);
+    expect(await d.take()).toEqual([{ t: 'all' }, { t: 'all' }]);
   });
 });
 
@@ -352,7 +360,7 @@ describe('what a notice holds', () => {
     for (const message of [...d.raw, ...a.raw, ...b.raw]) {
       expect(message).not.toContain(SECRET);
       for (const n of JSON.parse(message) as Record<string, unknown>[]) {
-        expect(['entity', 'list', 'requests', 'system']).toContain(n.t);
+        expect(['entity', 'list', 'requests', 'system', 'all']).toContain(n.t);
         expect(Object.keys(n).filter((k) => !['t', 'id', 'type'].includes(k))).toEqual([]);
         if (n.id !== undefined) expect(ids.has(n.id as string)).toBe(true);
         if (n.type !== undefined) expect(types.has(n.type as string)).toBe(true);

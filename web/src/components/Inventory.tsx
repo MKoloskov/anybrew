@@ -73,7 +73,10 @@ export function Inventory({ system, entityId, systemId, canChange, editing }: Pr
   };
   const update = trpc.entity.updateLink.useMutation({
     // Counters answer at once; the server's answer follows with the refresh.
-    onMutate: ({ linkId, data }) => {
+    onMutate: async ({ linkId, data }) => {
+      // An answer that is on its way was asked before this change: it is dropped, so that it does not undo
+      // what shows here at once. With live updates (task D1) such answers are on their way more often.
+      await utils.entity.links.cancel({ id: entityId });
       utils.entity.links.setData({ id: entityId }, (old) =>
         old?.map((l) => {
           if (l.id !== linkId) return l;

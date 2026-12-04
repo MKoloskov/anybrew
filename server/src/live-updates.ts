@@ -1,7 +1,7 @@
 // Live updates (task D1, PLAN.md section 8): one WebSocket per open System, at /api/live.
 //
 // The socket carries NO content. After a change is committed, the server sends a short notice of
-// what to ask for again: an entry (its id and type), a list, "requests" or "system". The browser then
+// what to ask for again: an entry (its id and type), a list, "requests", "system" or "all". The browser then
 // asks through the usual procedures, so the visibility filter stays the only place where content is
 // decided. A notice itself goes only to people who may see what it is about.
 //
@@ -30,8 +30,10 @@ export type Notice =
   /** The list of one type, or every list when no type is given. */
   | { t: 'list'; type?: string }
   | { t: 'requests' }
-  /** Settings, people, campaigns or much at once: everything of the System. */
-  | { t: 'system' };
+  /** The settings of the System (its name, card fields, columns, saved views, invites): the System and the lists. */
+  | { t: 'system' }
+  /** People, campaigns, parties, or much at once: who sees what may have changed, so everything is asked again. */
+  | { t: 'all' };
 
 /** Open connections of one account, over all its tabs and devices. */
 export const MAX_CONNECTIONS_PER_USER = 8;
@@ -44,6 +46,8 @@ const MANY_CHANGES = 50;
 const MANY_NOTICES = 30;
 /** Close codes of the application (4000-4999 are free for it). */
 const CLOSE_SESSION_ENDED = 4401;
+/** The account opened more connections than allowed; the browser does not try again soon. */
+export const CLOSE_TOO_MANY = 4429;
 
 type Conn = { socket: WebSocket; userId: string; systemId: string; token: string; heard: number };
 type EntityRow = typeof entities.$inferSelect;
@@ -70,10 +74,16 @@ class Hub {
     if (!this.conns.size) this.cursor = null;
   }
 
-  countOf(userId: string): number {
-    let n = 0;
-    for (const c of this.conns) if (c.userId === userId) n++;
-    return n;
+  /**
+   * Keeps the connections of one account under the limit: the oldest give way to a new one, so the
+   * page opened last is the live one. A page that lost its connection this way asks every ten seconds.
+   */
+  makeRoom(userId: string): void {
+    const own = [...this.conns].filter((c) => c.userId === userId);
+    for (const conn of own.slice(0, Math.max(0, own.length - (MAX_CONNECTIONS_PER_USER - 1)))) {
+      this.remove(conn);
+      conn.socket.close(CLOSE_TOO_MANY, 'too many connections');
+    }
   }
 
   /** Closes the connections whose session ended or whose person left the System. */
@@ -124,14 +134,14 @@ class Hub {
     for (const { viewer, conns } of this.audience(systemId)) {
       const unique = new Map(pick(viewer).map((n) => [JSON.stringify(n), n]));
       if (!unique.size) continue;
-      const notices: Notice[] = unique.size > MANY_NOTICES ? [{ t: 'system' }] : [...unique.values()];
+      const notices: Notice[] = unique.size > MANY_NOTICES ? [{ t: 'all' }] : [...unique.values()];
       const message = JSON.stringify(notices);
       for (const c of conns) if (c.socket.readyState === c.socket.OPEN) c.socket.send(message);
     }
   }
 
-  system(systemId: string): void {
-    this.send(systemId, () => [{ t: 'system' }]);
+  system(systemId: string, everything = false): void {
+    this.send(systemId, () => [{ t: everything ? 'all' : 'system' }]);
   }
 
   /** A request notice goes to its player and the DMs only. */
@@ -159,14 +169,14 @@ class Hub {
     // More than is worth reading one by one (an import, a restore): everyone asks for everything once.
     if (rows.length > MANY_CHANGES * 4) {
       this.cursor = this.lastChange();
-      for (const systemId of new Set([...this.conns].map((c) => c.systemId))) this.system(systemId);
+      for (const systemId of new Set([...this.conns].map((c) => c.systemId))) this.system(systemId, true);
       return;
     }
     this.cursor = rows[rows.length - 1]!.id;
     const bySystem = new Map<string, Change[]>();
     for (const r of rows) bySystem.set(r.systemId, [...(bySystem.get(r.systemId) ?? []), r]);
     for (const [systemId, list] of bySystem) {
-      if (list.length > MANY_CHANGES) this.system(systemId);
+      if (list.length > MANY_CHANGES) this.system(systemId, true);
       else this.tell(systemId, list);
     }
   }
@@ -272,6 +282,9 @@ export function flushLive(db: DB): void {
   }
 }
 
+/** The mutations of the System that change its settings only, not who may see what. */
+const SETTINGS = new Set(['system.setCardFields', 'system.setInventoryColumns', 'system.rename', 'system.createInvite', 'system.revokeInvite']);
+
 type Before = { request?: { systemId: string; playerId: string }; entityId?: string; systemId?: string };
 
 const requestOf = (db: DB, id: unknown) =>
@@ -313,9 +326,10 @@ export function afterMutation(db: DB, path: string, was: Before | null, result: 
     } else if (area === 'system' || area === 'spellView' || area === 'auth') {
       // A logout, a new password, a removal from the System: those connections end here.
       hub.checkSessions();
-      // Settings, people, campaigns and parties change what everyone receives. Joining answers with the System joined.
+      // Joining answers with the System joined.
       const systemId = was.systemId ?? (area === 'auth' && typeof data.systemId === 'string' ? data.systemId : undefined);
-      if (systemId && path !== 'auth.setup') hub.system(systemId);
+      // Settings change the System and its lists; people, campaigns and parties change what everyone may see.
+      if (systemId && path !== 'auth.setup') hub.system(systemId, !SETTINGS.has(path) && area !== 'spellView');
     }
   } catch (e) {
     console.error('live updates: notice failed', e);
@@ -372,7 +386,6 @@ export async function registerLive(app: FastifyInstance, db: DB, cookieName: str
           typeof systemId === 'string' &&
           db.select({ role: members.role }).from(members).where(and(eq(members.systemId, systemId), eq(members.userId, user.id))).get();
         if (!member) return reply.code(404).send({ error: 'Not found' });
-        if (hub.countOf(user.id) >= MAX_CONNECTIONS_PER_USER) return reply.code(429).send({ error: 'Too many connections' });
       },
     },
     (socket, req) => {
@@ -380,6 +393,7 @@ export async function registerLive(app: FastifyInstance, db: DB, cookieName: str
       const conn: Conn = { socket, userId: userFromToken(db, token)?.id ?? '', systemId: String((req.query as { system?: unknown }).system), token, heard: Date.now() };
       // The session may have ended between the check and the upgrade.
       if (!conn.userId || !hub.stillIn(conn)) return socket.close(CLOSE_SESSION_ENDED, 'session ended');
+      hub.makeRoom(conn.userId);
       hub.add(conn);
       socket.on('close', () => hub.remove(conn));
       socket.on('error', () => hub.remove(conn));

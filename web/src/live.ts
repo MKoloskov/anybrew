@@ -11,6 +11,10 @@ const SAFETY_MS = 60_000;
 const FALLBACK_MS = 10_000;
 const PING_MS = 25_000;
 const RETRY_MAX_MS = 30_000;
+/** The server closed this connection because the account has too many open (newer pages took its place). */
+const CLOSE_TOO_MANY = 4429;
+/** Such a page asks every ten seconds like before, and tries for a connection again only after this long. */
+const RETRY_CROWDED_MS = 5 * 60_000;
 
 let connected = false;
 
@@ -20,7 +24,7 @@ let connected = false;
  */
 export const liveInterval = (): number => (connected ? SAFETY_MS : FALLBACK_MS);
 
-type Notice = { t: 'entity'; id: string; type: string } | { t: 'list'; type?: string } | { t: 'requests' } | { t: 'system' };
+type Notice = { t: 'entity'; id: string; type: string } | { t: 'list'; type?: string } | { t: 'requests' } | { t: 'system' } | { t: 'all' };
 
 /** Whether a notice is about the query with this key. A tRPC key is [path, { input }]. */
 function touches(n: Notice, key: readonly unknown[]): boolean {
@@ -28,7 +32,9 @@ function touches(n: Notice, key: readonly unknown[]): boolean {
   if (!Array.isArray(path)) return false;
   const [area, name] = path as string[];
   const input = opts?.input ?? {};
-  if (n.t === 'system') return true;
+  if (n.t === 'all') return true;
+  // The settings of the System: the System itself and the lists, whose cards and columns follow them.
+  if (n.t === 'system') return area === 'system' || (area === 'entity' && name === 'list');
   if (n.t === 'requests') return area === 'request';
   if (area === 'entity' && name === 'list') return !n.type || !input.typeKey || input.typeKey === n.type;
   if (n.t === 'list') return area === 'entity' && name === 'listDeleted';
@@ -86,13 +92,13 @@ function connect(systemId: string, queryClient: QueryClient): () => void {
         /* not a notice */
       }
     };
-    ws.onclose = () => {
+    ws.onclose = (e) => {
       clearInterval(ping);
       if (stopped || socket !== ws) return;
       first = false;
       setConnected(queryClient, false);
       // Tried again after 1, 2, 4… seconds, at most every 30.
-      retry = setTimeout(open, Math.min(RETRY_MAX_MS, 1000 * 2 ** attempt++));
+      retry = setTimeout(open, e.code === CLOSE_TOO_MANY ? RETRY_CROWDED_MS : Math.min(RETRY_MAX_MS, 1000 * 2 ** attempt++));
     };
   };
   open();

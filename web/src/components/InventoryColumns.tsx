@@ -140,13 +140,9 @@ export function ColumnChooser({ system }: { system: System }) {
   });
   // The tick shows at once; the saved choice from the server replaces it when it arrives.
   const saved = system.inventoryColumns as string[];
-  // An older answer of the server does not undo a newer tick (saved-choice.ts).
-  const [chosen, setChosen] = useSavedChoice(saved);
-  const toggle = (key: string) => {
-    const next = chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key];
-    setChosen(next);
-    save.mutate({ systemId: system.id, columns: next as ColumnKey[] });
-  };
+  // Saved one at a time, and an older answer of the server does not undo a newer tick (saved-choice.ts).
+  const [chosen, choose] = useSavedChoice(saved, (next) => save.mutateAsync({ systemId: system.id, columns: next as ColumnKey[] }));
+  const toggle = (key: string) => choose(chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key]);
   return (
     <fieldset className="mb-3 rounded-md border border-line bg-surface-2 p-2" data-inventory-columns>
       <legend className="px-1 text-sm font-medium">Columns</legend>
