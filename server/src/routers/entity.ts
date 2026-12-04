@@ -2,6 +2,7 @@ import { TRPCError } from '@trpc/server';
 import { and, desc, eq, isNull, or } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { z } from 'zod';
+import { checkHasData, GAINED_KEYS, isFeatureOfCharacter, levelsOf } from '../class-abilities';
 import { classFills, fillableFields, filledBy, fillsOf, proposeFills } from '../class-fills';
 import { classText } from '../classText';
 import { CLASS_MODULE, classFile, classPicks, featureKey, parseSaves, picksOf, tableRowFor, type ClassPick } from '../classes';
@@ -13,7 +14,7 @@ import { itemColumnValues } from '../inventory-columns';
 import { searchInfo, spellInfo } from '../list-info';
 import { cleanMultiselect, fitsMultiselect } from '../multiselect';
 import { hasMention, indexMentions, keepHiddenMentions, mapLinkTexts, mentionResolver, ownMentions, resolveChange, settleField, type MentionResolver } from '../mentions';
-import { recordField, recordLink, recordUndo } from '../progression';
+import { recordField, recordLink, recordLinkUndo, recordUndo } from '../progression';
 import { hasSecret, keepHiddenBlocks, keepLinkSecrets, mapLinkSecrets, readChange, secretReader } from '../secrets';
 import { checkListLink, listsFor } from '../spell-lists';
 import { KNOWS, knownSpellInfo, spellsPageOpen } from '../spells-known';
@@ -138,7 +139,7 @@ export function toDto(db: DB, row: EntityRow, viewer: Viewer) {
   };
 }
 
-function logChange(
+export function logChange(
   tx: Tx,
   row: { id: string; systemId: string },
   userId: string,
@@ -831,6 +832,8 @@ export const entityRouter = router({
     requireDm(viewer);
     const schema = schemaOf(row);
     const mentions = mentionResolver(ctx.db, row.systemId, viewer);
+    // The links that still exist: the adding of a feature can be undone while its link is there.
+    const live = new Set(ctx.db.select({ id: links.id }).from(links).where(eq(links.fromId, row.id)).all().map((l) => l.id));
     return ctx.db
       .select({
         id: changes.id,
@@ -852,11 +855,13 @@ export const entityRouter = router({
         ...c,
         label: c.target === 'field' && c.key ? (findField(schema, c.key)?.label ?? c.key) : c.target === 'link' ? linkedName(ctx.db, c) : null,
         // A change to a field that a later schema removed stays in the history, but cannot be put back.
-        // Of a link, the change of its data can be undone (not adding or removing it).
+        // Of a link, the change of its data can be undone, and the adding of a feature to a character
+        // (not the adding of anything else, and no removing).
         canRevert:
           (c.target === 'field' && !!c.key && !!findField(schema, c.key)) ||
           c.target === 'name' ||
-          (c.target === 'link' && c.oldValue !== null && c.newValue !== null),
+          (c.target === 'link' && c.oldValue !== null && c.newValue !== null) ||
+          (c.target === 'link' && !!c.key && live.has(c.key) && isFeatureAdded(row, c)),
       }));
   }),
 
@@ -875,6 +880,13 @@ export const entityRouter = router({
       } else if (change.target === 'name' && typeof change.oldValue === 'string') {
         tx.update(entities).set({ name: change.oldValue, updatedAt: Date.now() }).where(eq(entities.id, row.id)).run();
         logChange(tx, row, ctx.user.id, 'name', null, row.name, change.oldValue);
+      } else if (change.target === 'link' && change.key && isFeatureAdded(row, change)) {
+        // The adding of a feature is taken back: the link goes, and its Progression History entry is marked as undone.
+        const link = tx.select().from(links).where(eq(links.id, change.key)).get();
+        if (!link || link.fromId !== row.id) throw new TRPCError({ code: 'BAD_REQUEST', message: 'This feature is no longer on the character' });
+        tx.delete(links).where(eq(links.id, link.id)).run();
+        logChange(tx, row, ctx.user.id, 'link', link.id, { kind: link.kind, toId: link.toId, data: link.data }, null);
+        recordLinkUndo(tx, row.id, change.id);
       } else if (change.target === 'link' && change.key && change.oldValue !== null && change.newValue !== null) {
         const link = tx.select().from(links).where(eq(links.id, change.key)).get();
         if (!link || link.fromId !== row.id) throw new TRPCError({ code: 'BAD_REQUEST', message: 'This link no longer exists' });
@@ -890,27 +902,14 @@ export const entityRouter = router({
 
   /**
    * What a character gets from its classes: for each one the hit die, proficiencies, the line of
-   * the class table for its level, the subclasses to choose from, and the class features up to
-   * that level. Everything is read through the viewer's eyes.
+   * the class table for its level and the subclasses to choose from. Everything is read through the
+   * viewer's eyes. The abilities of a class are not part of it: a character has only those that were
+   * added (class-abilities.ts).
    */
   classInfo: authedProcedure.input(z.object({ id: z.string() })).query(({ ctx, input }) => {
     const { row, viewer } = loadVisible(ctx.db, ctx.user.id, input.id);
     const picks = picksOf(toDto(ctx.db, row, viewer).values.classes);
     if (!picks.length) return [];
-    const features = ctx.db
-      .select()
-      .from(entities)
-      .where(and(eq(entities.systemId, row.systemId), eq(entities.typeKey, 'feature'), isNull(entities.deletedAt)))
-      .all()
-      .filter((f) => canSeeEntity(viewer, f))
-      .map((f) => ({
-        id: f.id,
-        name: f.name,
-        nameRu: f.nameRu,
-        info: linkInfo(toDto(ctx.db, f, viewer).values),
-        seenBy: viewer.role === 'dm' ? { ownerId: f.ownerId, visibility: f.visibility } : undefined,
-      }))
-      .filter((f) => sameText(f.info.ftype, CLASS_FEATURE));
     const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
     return picks.map((pick) => {
       const doc = classOf(ctx.db, viewer, row.systemId, pick.classId);
@@ -932,14 +931,6 @@ export const entityRouter = router({
         tableRow: tableRowFor(values.table, pick.level),
         // The sheet fields this class fills from its table.
         fills: filledBy(values),
-        features: features
-          .filter(
-            (f) =>
-              sameText(f.info.class, doc.name) &&
-              (f.info.tier ?? 1) <= pick.level &&
-              (f.info.subclass === null || sameText(f.info.subclass, pick.subclass)),
-          )
-          .sort((a, b) => (a.info.tier ?? 1) - (b.info.tier ?? 1) || a.name.localeCompare(b.name)),
       };
     });
   }),
@@ -984,6 +975,8 @@ export const entityRouter = router({
       const all = ctx.db.select().from(entities).where(and(eq(entities.systemId, input.systemId), isNull(entities.deletedAt))).all();
       const oldRule = all.find((e) => e.typeKey === 'rule' && sameText(e.name, data.name));
       const oldFeature = (f: { name: string }) => all.find((e) => e.typeKey === 'feature' && sameText(e.name, f.name) && sameText(e.values.class, data.name));
+      /** Every level a feature of the file is given at: `level` and `levels` together, lowest first. */
+      const fileLevels = (f: { level: number | null; levels: number[] }) => (f.levels.length ? levelsOf({ tier: f.level, levels: f.levels }) : f.level ? [f.level] : []);
       const review = {
         name: data.name,
         status: oldRule ? ('update' as const) : ('new' as const),
@@ -994,7 +987,8 @@ export const entityRouter = router({
         features: data.features.map((f) => ({
           key: featureKey(f),
           name: f.name,
-          level: f.level,
+          level: f.level ?? fileLevels(f)[0] ?? null,
+          levels: fileLevels(f),
           subclass: f.subclass,
           status: oldFeature(f) ? ('update' as const) : ('new' as const),
         })),
@@ -1066,7 +1060,9 @@ export const entityRouter = router({
             ftype: CLASS_FEATURE,
             class: data.name,
             subclass: f.subclass,
-            tier: f.level,
+            tier: fileLevels(f)[0] ?? null,
+            // Only a file that lists the levels writes them; a file without `levels` imports as before.
+            levels: f.levels.length ? fileLevels(f).map(String) : null,
             action: f.action,
             summary: f.summary,
             description: f.description,
@@ -1093,6 +1089,11 @@ export const entityRouter = router({
       if (!canEditEntity(from.viewer, from.row)) throw new TRPCError({ code: 'FORBIDDEN' });
       const to = loadVisible(ctx.db, ctx.user.id, input.toId);
       if (to.row.systemId !== from.row.systemId) throw new TRPCError({ code: 'BAD_REQUEST' });
+      // Only the DM adds a feature to a character, the player's own included (PLAN 13.3).
+      if (isFeatureOfCharacter(from.row.typeKey, to.row.typeKey)) {
+        requireDm(from.viewer);
+        checkHasData(input.data);
+      }
       // The wiki tree is the DM's to arrange.
       if (input.kind === PARENT) {
         requireDm(from.viewer);
@@ -1118,7 +1119,7 @@ export const entityRouter = router({
           .values({ id, systemId: from.row.systemId, fromId: from.row.id, kind: input.kind, toId: to.row.id, data, createdAt: Date.now() })
           .run();
         const changeId = logChange(tx, from.row, ctx.user.id, 'link', id, null, { kind: input.kind, toId: to.row.id, data });
-        recordLink(tx, from.row, { kind: input.kind, toId: to.row.id }, true, ctx.user.id, changeId);
+        recordLink(tx, from.row, { kind: input.kind, toId: to.row.id, data }, true, ctx.user.id, changeId);
       });
       return { id };
     }),
@@ -1129,6 +1130,9 @@ export const entityRouter = router({
     const from = loadVisible(ctx.db, ctx.user.id, link.fromId);
     if (!canEditEntity(from.viewer, from.row)) throw new TRPCError({ code: 'FORBIDDEN' });
     if (link.kind === PARENT || link.kind === INVOLVES || link.kind === TOUCHES) requireDm(from.viewer);
+    // Only the DM takes a feature off a character; the feature is read deleted or not.
+    const toType = ctx.db.select({ typeKey: entities.typeKey }).from(entities).where(eq(entities.id, link.toId)).get()?.typeKey;
+    if (isFeatureOfCharacter(from.row.typeKey, toType)) requireDm(from.viewer);
     const item = loadEntityOrNull(ctx.db, link.toId);
     ctx.db.transaction((tx) => {
       // A one-off item has no life outside the inventory: removing it deletes the item. The link stays, so
@@ -1211,6 +1215,11 @@ export const entityRouter = router({
       const from = loadVisible(ctx.db, ctx.user.id, link.fromId);
       if (!canEditEntity(from.viewer, from.row)) throw new TRPCError({ code: 'FORBIDDEN' });
       const to = loadVisible(ctx.db, ctx.user.id, link.toId);
+      // The class and the level gained of a character's feature are the DM's.
+      if (isFeatureOfCharacter(from.row.typeKey, to.row.typeKey)) {
+        if (GAINED_KEYS.some((key) => key in input.data)) requireDm(from.viewer);
+        checkHasData(Object.fromEntries(Object.entries(input.data).filter(([, v]) => v !== null)));
+      }
       // In the own texts of the copy, the mentions and the secret blocks hidden from the caller stay.
       const kept = keepLinkSecrets(to.viewer, to.row, link.data, nextLinkData(link.kind, link.data, input.data, to.row, to.viewer), (seen, html) =>
         keepHiddenMentions(ctx.db, to.row.systemId, to.viewer, seen, html) as string,
@@ -1270,6 +1279,11 @@ export const entityRouter = router({
     return out;
   }),
 });
+
+/** Whether a logged change is the adding of a feature to a character (a `has` link that was not there before). */
+function isFeatureAdded(row: EntityRow, change: { target: string; oldValue: unknown; newValue: unknown }): boolean {
+  return row.typeKey === 'character' && change.target === 'link' && change.oldValue === null && (change.newValue as { kind?: unknown } | null)?.kind === LINK_KIND.feature;
+}
 
 /** The newest row of the change log of an entity. */
 const lastChangeId = (tx: Tx, entityId: string) =>
@@ -1371,7 +1385,9 @@ function holdersOf(db: DB, systemId: string, viewer: Viewer) {
           .map((c) => c.id),
       );
       for (const l of db.select().from(links).where(eq(links.systemId, systemId)).all())
-        if (visible.has(l.fromId) && HOLDING_KINDS.has(l.kind)) byTarget.set(l.toId, [...(byTarget.get(l.toId) ?? []), l.fromId]);
+        // A character that has a feature twice (once per level it is given at) is one holder.
+        if (visible.has(l.fromId) && HOLDING_KINDS.has(l.kind) && !byTarget.get(l.toId)?.includes(l.fromId))
+          byTarget.set(l.toId, [...(byTarget.get(l.toId) ?? []), l.fromId]);
     }
     return byTarget.get(entityId) ?? [];
   };

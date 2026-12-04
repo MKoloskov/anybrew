@@ -1,4 +1,5 @@
 import { authRouter } from './routers/auth';
+import { classAbilityRouter } from './routers/class-abilities';
 import { systemRouter } from './routers/system';
 import { entityRouter } from './routers/entity';
 import { mentionRouter } from './routers/mention';
@@ -23,6 +24,7 @@ export const appRouter = router({
   progression: progressionRouter,
   spells: spellsRouter,
   spellView: spellViewRouter,
+  classAbility: classAbilityRouter,
 });
 
 export type AppRouter = typeof appRouter;

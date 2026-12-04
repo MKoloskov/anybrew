@@ -98,6 +98,8 @@ export const classFile = z.object({
         name: z.string().trim().min(1).max(200),
         nameRu: z.string().trim().max(200).nullable().default(null),
         level: z.number().int().min(1).max(40).nullable().default(null),
+        /** Every level the class gives it at, for a feature given several times. A file without it gives the feature once, at `level`. */
+        levels: z.array(z.number().int().min(1).max(40)).max(40).default([]),
         /** Null for a feature of the class itself. */
         subclass: z.string().trim().min(1).max(200).nullable().default(null),
         action: z.string().trim().max(500).nullable().default(null),

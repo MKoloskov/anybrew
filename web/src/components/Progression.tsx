@@ -35,6 +35,12 @@ function classLevels(e: Entry): string {
   return from !== undefined ? `level ${from} → ${classLevel}` : `level ${classLevel}`;
 }
 
+/** After a feature taken from a class (C6): the class and the level gained, "Alternate Wizard, level 4". */
+function gainedFrom(e: Entry): string {
+  const { className, gained } = e.detail;
+  return [className ?? '', gained !== undefined ? `level ${gained}` : ''].filter(Boolean).join(', ');
+}
+
 type Props = { entityId: string; systemId: string; isDm: boolean; editing: boolean };
 
 export function Progression({ entityId, systemId, isDm, editing }: Props) {
@@ -97,7 +103,7 @@ type RowProps = {
 
 function EntryRow({ entry: e, systemId, isDm, canChange, onSession, onNote, onHidden }: RowProps) {
   const words = WORDS[e.kind];
-  const levels = words.thing === 'a class' ? classLevels(e) : '';
+  const levels = words.thing === 'a class' ? classLevels(e) : words.thing === 'a feature' ? gainedFrom(e) : '';
   const said = e.name === null ? unnamed(e.kind) : `${words.verb} ${e.name}`;
   // The typed text of the two inputs; null while it shows what the server holds.
   const [session, setSession] = useState<string | null>(null);

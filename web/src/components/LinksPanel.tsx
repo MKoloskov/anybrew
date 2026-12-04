@@ -4,6 +4,7 @@ import { featureHeading, featurePart, type SheetPart } from '../features';
 import { useBilingual } from '../lang';
 import { tabOfType } from '../tabs';
 import { trpc, type Out, type System } from '../trpc';
+import { ClassAbilityAdd } from './ClassAbilities';
 import { entityMark, VisChip } from './Visibility';
 
 type LinkRow = Out['entity']['links'][number];
@@ -22,6 +23,8 @@ type Props = {
   systemId: string;
   typeKey: string;
   canEdit: boolean;
+  /** Only the DM adds and removes the features of a character (C6); the server checks it. */
+  isDm: boolean;
   canAddHolders: boolean;
   /** On a page of the character sheet: only the part that belongs on that page. */
   part?: SheetPart;
@@ -40,7 +43,7 @@ const PART_SECTION: Record<SheetPart, { typeKey: string; title: string }> = {
  * On a character: its features, spells and items, each opening its own page.
  * On a feature, spell or item: the characters that have it.
  */
-export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, canAddHolders, part }: Props) {
+export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, isDm, canAddHolders, part }: Props) {
   const utils = trpc.useUtils();
   const links = trpc.entity.links.useQuery({ id: entityId }, { refetchInterval: 10_000 });
   const refresh = () => {
@@ -48,17 +51,15 @@ export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, canAd
     // The lists show who has what.
     void utils.entity.list.invalidate();
     void utils.entity.history.invalidate({ id: entityId });
+    // A feature that was taken off is offered again by the Add panel.
+    void utils.classAbility.offered.invalidate();
   };
   const unlink = trpc.entity.unlink.useMutation({ onSuccess: refresh });
   const bilingual = useBilingual();
-  // Class features up to the character's level in each class come with the class; they are not links.
-  const classInfo = trpc.entity.classInfo.useQuery({ id: entityId }, { enabled: typeKey === 'character', refetchInterval: 10_000 });
-  const linked = links.data ?? [];
-  const fromClasses: LinkRow[] = (classInfo.data ?? [])
-    .flatMap((c) => (c.found ? c.features : []))
-    .filter((f, i, all) => all.findIndex((x) => x.id === f.id) === i && !linked.some((l) => l.direction === 'out' && l.other.id === f.id))
-    .map((f) => ({ id: `class:${f.id}`, kind: 'has', direction: 'out' as const, data: { fromClass: true }, other: { ...f, typeKey: 'feature', oneOff: false } }));
-  const rows = [...linked, ...fromClasses];
+  // A character has a class ability only when it was added: every row is a link (C6).
+  const rows = links.data ?? [];
+  /** The level a feature was gained at: the one of this link (an ability given at several levels), or the feature's own. */
+  const levelOf = (l: LinkRow) => (l.other.typeKey === 'feature' && typeof l.data.level === 'number' ? l.data.level : l.other.info.tier);
 
   const row = (l: LinkRow, removable: boolean) => {
     const tab = tabOfType(l.other.typeKey);
@@ -67,9 +68,15 @@ export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, canAd
     // Only the DM receives who can see the other end; an entry players cannot see is tinted, with its chip.
     const secret = l.other.seenBy ? entityMark(system, l.other.seenBy) : null;
     return (
-      <li key={l.id} className={`flex items-baseline justify-between gap-2 ${secret ? 'secret-row -mx-1 rounded-md px-1' : ''}`} data-link={l.other.name}>
+      <li
+        key={l.id}
+        className={`flex items-baseline justify-between gap-2 ${secret ? 'secret-row -mx-1 rounded-md px-1' : ''}`}
+        data-link={l.other.name}
+        data-link-level={l.direction === 'out' ? (levelOf(l) ?? undefined) : undefined}
+      >
         <span>
-          {l.other.info.tier !== null && <span className="mr-1 text-xs text-muted">[{l.other.info.tier}]</span>}
+          {l.direction === 'out' && levelOf(l) !== null && <span className="mr-1 text-xs text-muted">[{levelOf(l)}]</span>}
+          {l.direction === 'in' && l.other.info.tier !== null && <span className="mr-1 text-xs text-muted">[{l.other.info.tier}]</span>}
           <Link href={`/s/${systemId}/${tab?.key ?? 'notes'}/${l.other.id}`} className="text-accent underline">
             {bilingual(l.other.name, l.other.nameRu)}
           </Link>
@@ -77,11 +84,11 @@ export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, canAd
             {quantity}
             {l.other.info.action && l.other.typeKey !== 'item' ? ` · ${l.other.info.action}` : ''}
             {note}
-            {l.data.fromClass === true && ' · from class'}
+            {l.direction === 'in' && typeof l.data.level === 'number' && ` · level ${l.data.level}`}
           </span>
           {secret && <VisChip mark={secret} className="ml-1.5" />}
         </span>
-        {removable && l.data.fromClass !== true && (
+        {removable && (
           <button
             type="button"
             className="btn px-2 py-0.5 text-xs"
@@ -136,13 +143,15 @@ export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, canAd
     <>
       {sections.map((section) => {
         const mine = rows.filter((l) => l.direction === 'out' && l.kind === section.kind && l.other.typeKey === section.typeKey && inPart(l.other.info));
-        if (!mine.length && !canEdit) return null;
+        // Features are added and removed by the DM only; spells and items by whoever may edit the sheet.
+        const canChange = canEdit && (section.typeKey !== 'feature' || isDm);
+        if (!mine.length && !canChange) return null;
         // Features are grouped by their library section, spells by circle; items are one list.
         const groupOf = (l: LinkRow) =>
           section.typeKey === 'feature' ? featureHeading(l.other.info) : section.typeKey === 'spell' ? (l.other.info.circle !== null ? CIRCLE(l.other.info.circle) : 'Other') : '';
         const groups = new Map<string, LinkRow[]>();
         for (const l of [...mine].sort(
-          (a, b) => (a.other.info.circle ?? 99) - (b.other.info.circle ?? 99) || (a.other.info.tier ?? 0) - (b.other.info.tier ?? 0) || a.other.name.localeCompare(b.other.name),
+          (a, b) => (a.other.info.circle ?? 99) - (b.other.info.circle ?? 99) || (levelOf(a) ?? 0) - (levelOf(b) ?? 0) || a.other.name.localeCompare(b.other.name),
         ))
           groups.set(groupOf(l), [...(groups.get(groupOf(l)) ?? []), l]);
         return (
@@ -155,11 +164,12 @@ export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, canAd
               {[...groups.entries()].map(([name, list]) => (
                 <div key={name}>
                   {name && <div className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">{name}</div>}
-                  <ul className={section.typeKey === 'item' ? 'grid gap-x-6 gap-y-1 sm:grid-cols-2' : 'space-y-1'}>{list.map((l) => row(l, canEdit))}</ul>
+                  <ul className={section.typeKey === 'item' ? 'grid gap-x-6 gap-y-1 sm:grid-cols-2' : 'space-y-1'}>{list.map((l) => row(l, canChange))}</ul>
                 </div>
               ))}
             </div>
-            {canEdit && (
+            {canChange && (part === 'class' || part === 'subclass') && <ClassAbilityAdd entityId={entityId} part={part} onAdded={refresh} />}
+            {canChange && (
               <AddLink
                 entityId={entityId}
                 systemId={systemId}

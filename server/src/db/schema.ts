@@ -236,7 +236,11 @@ export const progression = sqliteTable(
     // Its name as it was, so the entry reads the same after a rename or a delete.
     subjectName: text('subject_name').notNull().default(''),
     // For a class: the level in that class after the change, and the one before it.
-    detail: text('detail', { mode: 'json' }).$type<{ classLevel?: number; from?: number }>().notNull().default({}),
+    // For a feature taken from a class (C6): that class, its name as it was, and the level gained.
+    detail: text('detail', { mode: 'json' })
+      .$type<{ classLevel?: number; from?: number; classId?: string; className?: string; gained?: number }>()
+      .notNull()
+      .default({}),
     // The row of `changes` that caused it: entries of one change sit together, and its undo marks them.
     changeId: integer('change_id'),
     // Filled in by hand by the owner or the DM.

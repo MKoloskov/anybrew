@@ -8,6 +8,7 @@
 
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { z } from 'zod';
+import { gainedDetail } from './class-abilities';
 import { picksOf } from './classes';
 import type { DB } from './db';
 import { entities, progression, users, type ProgressionKind } from './db/schema';
@@ -108,7 +109,14 @@ export function recordField(tx: Tx, row: EntityRow, fieldId: string, oldValue: u
 }
 
 /** Called when a link is added or removed: a feature or a spell of a character is progression. */
-export function recordLink(tx: Tx, from: EntityRow, link: { kind: string; toId: string }, added: boolean, userId: string, changeId: number) {
+export function recordLink(
+  tx: Tx,
+  from: EntityRow,
+  link: { kind: string; toId: string; data?: Record<string, unknown> },
+  added: boolean,
+  userId: string,
+  changeId: number,
+) {
   if (from.typeKey !== CHARACTER) return;
   // The other end is read deleted or not: a feature that was deleted can still be taken off the sheet.
   const to = tx.select({ typeKey: entities.typeKey, name: entities.name }).from(entities).where(eq(entities.id, link.toId)).get();
@@ -116,7 +124,20 @@ export function recordLink(tx: Tx, from: EntityRow, link: { kind: string; toId: 
   const kind = `${to.typeKey}_${added ? 'added' : 'removed'}` as ProgressionKind;
   // The sheet is read again: the level may have changed since the caller loaded it.
   const values = tx.select({ values: entities.values }).from(entities).where(eq(entities.id, from.id)).get()?.values ?? from.values;
-  write(tx, from, totalLevel(values), [{ kind, subjectId: link.toId, subjectName: to.name }], userId, changeId);
+  // A class ability says which class gave it and at which level (C6).
+  const detail = to.typeKey === 'feature' ? gainedDetail(tx, link.data) : {};
+  write(tx, from, totalLevel(values), [{ kind, subjectId: link.toId, subjectName: to.name, detail }], userId, changeId);
+}
+
+/**
+ * Called after History took back the adding of a feature (`changeId` is the change that added it): its
+ * entry is marked as undone, and no "lost the feature" entry is written next to it.
+ */
+export function recordLinkUndo(tx: Tx, entityId: string, changeId: number) {
+  tx.update(progression)
+    .set({ undoneAt: Date.now() })
+    .where(and(eq(progression.entityId, entityId), eq(progression.changeId, changeId), isNull(progression.undoneAt)))
+    .run();
 }
 
 /**
@@ -154,7 +175,8 @@ export function readProgression(db: DB, row: EntityRow, viewer: Viewer) {
   const page = seesPage(row, viewer);
   if (!page) return null;
   const rows = db.select().from(progression).where(eq(progression.entityId, row.id)).orderBy(desc(progression.id)).all();
-  const subjectIds = [...new Set(rows.filter((r) => !TALENT_KINDS.includes(r.kind) && r.subjectId).map((r) => r.subjectId!))];
+  // The class a feature came from is looked up like a subject: its name leaves only when the viewer may see it.
+  const subjectIds = [...new Set(rows.filter((r) => !TALENT_KINDS.includes(r.kind)).flatMap((r) => [r.subjectId, r.detail.classId]).filter((id): id is string => !!id))];
   const subjects = new Map<string, EntityRow>();
   for (let i = 0; i < subjectIds.length; i += 500)
     for (const e of db.select().from(entities).where(inArray(entities.id, subjectIds.slice(i, i + 500))).all())
@@ -163,6 +185,13 @@ export function readProgression(db: DB, row: EntityRow, viewer: Viewer) {
   const seesTalents = page.visibleFields.some((f) => f.id === 'talents');
   const canEdit = canEditEntity(viewer, row);
   const start = rows.find((r) => r.kind === 'start');
+
+  /** The detail of an entry without the class of a feature, unless the viewer may know that class. */
+  const gainedFor = ({ classId, className, ...rest }: Row['detail']): Omit<Row['detail'], 'classId'> => {
+    if (!classId) return rest;
+    const cls = subjects.get(classId);
+    return (cls ? canSeeEntity(viewer, cls) : viewer.role === 'dm') ? { ...rest, className } : rest;
+  };
 
   const entries = rows
     .filter((r) => r.kind !== 'start' && (viewer.role === 'dm' || r.hiddenAt === null))
@@ -185,7 +214,7 @@ export function readProgression(db: DB, row: EntityRow, viewer: Viewer) {
         name: named ? r.subjectName : null,
         // The page of the feature, spell or class, while it exists and the viewer may open it.
         subjectId: openId,
-        detail: r.detail,
+        detail: gainedFor(r.detail),
         // Entries written by one change belong together.
         group: r.changeId,
         session: r.session,
@@ -217,7 +246,15 @@ export const progressionExport = z.array(
     level: z.number().int(),
     subjectId: z.string().nullable(),
     subjectName: z.string(),
-    detail: z.object({ classLevel: z.number().optional(), from: z.number().optional() }).default({}),
+    detail: z
+      .object({
+        classLevel: z.number().optional(),
+        from: z.number().optional(),
+        classId: z.string().optional(),
+        className: z.string().optional(),
+        gained: z.number().optional(),
+      })
+      .default({}),
     // The place of its change in the `changes` list of the file: the ids of changes do not travel.
     change: z.number().int().nullable(),
     session: z.number().int().nullable(),

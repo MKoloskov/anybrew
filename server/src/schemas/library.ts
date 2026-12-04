@@ -29,6 +29,8 @@ export const feature: EntitySchema = {
         f('subclass', 'Subclass', 'text', 'Подкласс'),
         // The character level at which it is gained.
         f('tier', 'Level gained', 'number', 'Уровень получения'),
+        // Every level it is given at, for a feature a class gives several times ("4", "8", "12"…). Level gained is the first of them.
+        f('levels', 'Levels gained', 'list', 'Уровни получения'),
         f('action', 'Action', 'text', 'Действие'),
         f('tags', 'Tags', 'list', 'Теги'),
         f('summary', 'Summary', 'longtext', 'Кратко'),
