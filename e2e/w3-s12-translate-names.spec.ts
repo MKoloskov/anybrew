@@ -70,7 +70,7 @@ test('translation names: the DM downloads the names, imports a filled one, and a
   // ---- The Russian name is on the entry: the player in Russian reads it next to the English one ----
   await api(elara, 'auth.setLanguage', { language: 'ru' });
   await elara.goto(`/s/${systemId}/spells/${spell}`);
-  await expect(elara.getByText(SPELL_RU).first()).toBeVisible();
+  await expect(elara.getByText(SPELL_RU).filter({ visible: true }).first()).toBeVisible();
   // Later tests expect her to read in English.
   await api(elara, 'auth.setLanguage', { language: 'en' });
 
