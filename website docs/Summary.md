@@ -187,7 +187,7 @@ Missing: a backup to storage off both the server and the PC (F2, put off by the 
 - **Round A, running:** the security review of the visibility filter (F6), class abilities taken by hand (C6), live updates over WebSocket (D1), the DM summary table on the Characters page (D2), Russian names in the translation file (S12), search results for types without a tab (W8), and the Session of a progression entry filled from the session logs (U11). Their prompts are in `website docs/flows/wave-3-round-a`.
 - **Round B:** choices inside an ability (C7), limited uses with rest buttons (C8), saved views and bulk actions of the DM table (D3, D4).
 - **Round C:** handbooks (M4).
-- **On the PC, next to the wave:** the release workflow (F16) before the wave is put on the site, because the wave brings table migrations and the site's database is the master; then Alternate Wizard again in the version 2 class file (C9), the "2014 …" classes (C10) and the approved item names (C4), all three on the site's data.
+- **On the PC, next to the wave:** the release workflow (F16) before the wave is put on the site, because the wave brings table migrations and the site's database is the master; then Alternate Wizard again in the version 2 class file (C9), and the "2014 …" classes (C10), both on the site's data.
 - A leak found by the security review does not wait for the wave: it is fixed on its own branch from `main` and goes to the site on the owner's word.
 
 **Order of work — as it stands on 2026-12-04** (`PLAN.md` section 7, `TODOs.md` section F). Hosting is done and the site is the master of the data, earlier than first planned: the owner invited people to the tech demo. So the steps that were to come "before the site becomes the master" come now: the security review (F6, in round A) and the release workflow (F16). The off-server backup (F2) is put off on the owner's word; the nightly copy of the site to the PC stands in for it.
@@ -235,7 +235,6 @@ Missing: a backup to storage off both the server and the PC (F2, put off by the 
 - Claude Code's own data is not fully moved off drive C: yet (A13).
 - A flow cannot run the browser tests; a browser test written by a flow is first run by CI on GitHub.
 - Imported characters have no owners and are visible to the DM only, because the export has no player names.
-- 12 English item names in `Chronica Exports\English names - added at import.md` wait for approval.
 - Picture files that were replaced or removed stay on disk (task F7); they are no longer served. The same goes for the pictures of deleted requests. The backup picture folders are never pruned either. Some of the files in the live uploads folder may be pictures from earlier browser test runs.
 - Home and Preview are first versions; their final design waits for the owner (U5, U6). On Home, empty values show as "–".
 - A new message in a request shows up within 10 seconds, with the regular refresh; there is no other notice, and inside a character sheet the count is not shown.

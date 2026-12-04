@@ -64,7 +64,7 @@ C7 and C8 both change the feature schema, the class file and the ability row on 
 **On the PC, by the coordinator, next to the wave:**
 - F26, done 2026-12-04: the site's data is copied to the PC.
 - F16 before the wave is put on the site: wave 3 brings table migrations, and the site's database now holds accounts that are nowhere else.
-- C9 after round B (Alternate Wizard again, in the version 2 class file), C10 at any time. Both write live data, and so does C4 (the item names of A2, approved): the site is the master, so they are done on the site, after a copy with `scripts\pull-data.ps1`.
+- C9 after round B (Alternate Wizard again, in the version 2 class file), C10 at any time. Both write live data: the site is the master, so they are done on the site, after a copy with `scripts\pull-data.ps1`.
 
 **Before the first flow starts:**
 - Done 2026-12-04: `Class-abilities-plan.md` is in `wave-3` (it was only on a local branch `c6-class-abilities`, which the flow of C6 now replaces), and the prompts are committed.
@@ -121,7 +121,6 @@ Order of the F tasks (owner, 2026-11-27):
 
 | ID | Task | Priority | Complexity | Model |
 |---|---|---|---|---|
-| C4 | Rename the 12 items of `Chronica Exports\English names - added at import.md` in the app: approved by the owner as written on 2026-12-04 (A2), the three marked "?" too. On the site, which is the master of the data, after a copy with `scripts\pull-data.ps1`. | P3 | 1 | Haiku 5.5 |
 | C5 | Convert further class handbooks from PDF to class files and import them (one PDF per session). After C9, in the version 2 format. | P3 | 2 | Opus 5.5 (medium) |
 | C6 | Class abilities taken by hand (`PLAN.md` section 13). The automatic "from class" rows go; a character has an ability only as a link, with the class and the level gained in the link data. A feature gets "Levels gained" (a list); an ability given at several levels is offered once per level up to the character's level. Add panel on Class Abilities and Subclass Abilities in Edit: per class of the character its abilities not taken yet, "+ Add" each and "Add all up to level N"; nothing above the level. Only the DM adds and removes features on a character, every feature and not only class abilities (server rule; the general "+ Add feature" too). The class file and its import take `levels`. Progression History (U8, built) records an added feature already, so an added class ability gets its entry; check it with the class and the level gained. The full plan is `Class-abilities-plan.md`. Not built; round A of wave 3. | P2 | 3 | Fable 5.2 |
 | C7 | Choices inside an ability (`PLAN.md` 13.2): options as features of their own tied to the parent by a link `option_of`; the parent says how many to pick and at which levels; adding asks for the choice; chosen options listed under the parent; a choice of a spell or a feat is a real link to the library entry, shown under the ability (the parent says which type is chosen from); a typed "Choice" text on the character's copy only for what has no library entry, such as the ability score raised. Class file and import take `options`. After C6. | P2 | 4 | Fable 5.2 |
@@ -215,6 +214,7 @@ Not tasks until the owner asks:
 
 | ID | Task | Finished |
 |---|---|---|
+| C4 | Rename the items of A2: nothing to rename. The 12 items were imported under the proposed English names, and the owner approved those names as written (A2); the list in `Chronica Exports` is marked approved. | 2026-12-04 |
 | F26 | The site is the master of the data (owner, 2026-12-04), and its data is copied to the PC. `scripts\pull-data.ps1` runs the app's own backup on the server (a consistent database copy; the server keeps the newest 30) and brings that copy and the folders `uploads` and `login-pictures` to `X:\Campaign Manager\backups\site`: the database as `anybrew-site-<time>.db` (the newest 30 kept), every picture, and a line per run in `site-backup-log.txt`. It changes nothing on the site and nothing in the data of the PC. First run: 5 accounts on the site against 1 on the PC, the copy passes SQLite's integrity check, 76 pictures. `-Install` sets up the scheduled task "AnyBrew nightly site copy" at 03:30; the owner runs that once, because the session's permission check refused it. `scripts\push-data.ps1` now refuses without `-OverwriteTheMaster` and first pulls what it would replace; the guard was read and parsed, not run. The README says all of it. In `wave-3`. | 2026-12-04 |
 | A2 | The 12 English item names of the Chronica import: approved by the owner as written, the three marked "?" included. The renaming is C4. | 2026-12-04 |
 | L4 | Convert an NPC to a player character and back: it exists. The kind (PC, NPC, Aux) and the owner of a character are both set under "Sheet settings" on Basic Info (`setOwner` in `server/src/routers/entity.ts`; built with U1 and U3). Nothing was built. | 2026-12-04 |
