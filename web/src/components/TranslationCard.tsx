@@ -8,6 +8,14 @@ const REASONS = [
   { key: 'unchanged', label: 'same Russian already stored' },
 ] as const;
 
+const NAME_REASONS = [
+  { key: 'empty', label: 'names left empty' },
+  { key: 'gone', label: 'names of entries that no longer exist' },
+  { key: 'otherSystem', label: 'names of entries of another System' },
+  { key: 'hasRussian', label: 'names that have a Russian name by now' },
+  { key: 'changed', label: 'names whose English changed since the export' },
+] as const;
+
 /**
  * Bulk translation (PLAN.md 4.10): the long texts that wait for their Russian, with the Glossary,
  * as one file that is translated in a session and brought back.
@@ -26,6 +34,7 @@ export function TranslationCard({ system }: { system: System }) {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const count = waiting.data?.texts.length;
+  const nameCount = waiting.data?.names.length;
 
   const download = async () => {
     setMessage(null);
@@ -62,7 +71,7 @@ export function TranslationCard({ system }: { system: System }) {
     <section className="card p-4 lg:col-span-2" data-translation-card>
       <h2 className="display mb-1 text-lg">Translation</h2>
       <p className="muted mb-3">
-        Every long text without a current Russian translation, with the Glossary, as one JSON file. Have it translated in a session (fill in
+        Every long text without a current Russian translation and every name without a Russian name, with the Glossary, as one JSON file. Have it translated in a session (fill in
         each "ru"), then import it here: the Russian is stored on each entry as if written on its page.
       </p>
       <div className="flex flex-wrap items-center gap-2">
@@ -71,6 +80,9 @@ export function TranslationCard({ system }: { system: System }) {
         </button>
         <span className="muted text-sm" data-translation-waiting={count ?? ''}>
           {count === undefined ? '' : count === 0 ? 'Nothing waits for translation.' : `${count} ${count === 1 ? 'text waits' : 'texts wait'} for translation.`}
+        </span>
+        <span className="muted text-sm" data-translation-names-waiting={nameCount ?? ''}>
+          {nameCount === undefined ? '' : nameCount === 0 ? 'No name waits for a Russian name.' : `${nameCount} ${nameCount === 1 ? 'name waits' : 'names wait'} for a Russian name.`}
         </span>
       </div>
       <input
@@ -107,6 +119,23 @@ export function TranslationCard({ system }: { system: System }) {
                     {' '}
                     ({result.skipped[r.key].names.join(', ')}
                     {result.skipped[r.key].count > result.skipped[r.key].names.length ? ', …' : ''})
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2" data-translation-names-stored={result.names.stored}>
+            {result.names.stored} {result.names.stored === 1 ? 'name' : 'names'} stored.
+          </p>
+          <ul className="mt-1 grid gap-1">
+            {NAME_REASONS.filter((r) => result.names.skipped[r.key].count > 0).map((r) => (
+              <li key={r.key} data-translation-names-skipped={r.key} data-count={result.names.skipped[r.key].count}>
+                {result.names.skipped[r.key].count} skipped: {r.label}
+                {r.key !== 'empty' && (
+                  <span className="muted">
+                    {' '}
+                    ({result.names.skipped[r.key].names.join(', ')}
+                    {result.names.skipped[r.key].count > result.names.skipped[r.key].names.length ? ', …' : ''})
                   </span>
                 )}
               </li>

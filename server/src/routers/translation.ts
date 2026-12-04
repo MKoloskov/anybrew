@@ -8,7 +8,7 @@ import { htmlToText } from '../richtext';
 import { effectiveSchema, getSchema } from '../schemas';
 import { allFields, findField } from '../schemas/types';
 import { authedProcedure, requireDm, router, viewerFor } from '../trpc';
-import { cleanTranslation, isLongText, writeTranslation } from './entity';
+import { cleanTranslation, isLongText, writeNameRu, writeTranslation } from './entity';
 
 // Bulk translation (PLAN.md 4.10): the DM downloads every long text that waits for its Russian,
 // with the Glossary, has the file translated in a session, and brings it back.
@@ -34,6 +34,16 @@ export type TranslationText = {
   source: string;
   /** For an outdated text: the Russian made from an older English. */
   oldRu?: string;
+  /** To fill in. Left empty, the entry is skipped on import. */
+  ru: string;
+};
+
+export type TranslationName = {
+  entityId: string;
+  typeKey: string;
+  typeName: string;
+  /** The English name. Brought back unchanged, it tells which English the Russian was made for. */
+  name: string;
   /** To fill in. Left empty, the entry is skipped on import. */
   ru: string;
 };
@@ -127,6 +137,11 @@ export function buildTranslationFile(db: DB, systemId: string) {
       });
     }
   }
+  // Names without a Russian form. A name a player wrote (an entry the player owns) is not translated,
+  // and glossary terms have their Russian form in the glossary list.
+  const names: TranslationName[] = sorted
+    .filter((row) => !row.nameRu?.trim() && !row.ownerId && row.typeKey !== 'glossary' && row.name.trim() !== '')
+    .map((row) => ({ entityId: row.id, typeKey: row.typeKey, typeName: getSchema(row.typeKey)?.name ?? row.typeKey, name: row.name, ru: '' }));
   return {
     format: TRANSLATION_FORMAT,
     version: TRANSLATION_VERSION,
@@ -136,9 +151,12 @@ export function buildTranslationFile(db: DB, systemId: string) {
     instructions:
       'Write the Russian of each "source" into its "ru". Keep the HTML tags of entries with format "html", ' +
       'and every <div data-secret="..."> around the same paragraphs with its attribute unchanged: it marks a part that only some readers may see. ' +
-      'Use the Russian forms of the glossary terms. Do not change "source", "entityId" or "fieldId". Leave "ru" empty to skip an entry.',
+      'Use the Russian forms of the glossary terms. Do not change "source", "entityId" or "fieldId". Leave "ru" empty to skip an entry. ' +
+      'The list "names" holds the names of entries: write the Russian name into "ru" and do not change "name" or "entityId". ' +
+      'Proper names of people and places are transliterated, not translated.',
     glossary,
     texts,
+    names,
   };
 }
 
@@ -159,10 +177,17 @@ const translationFile = z.object({
       }),
     )
     .max(20_000),
+  // Optional: a file exported before the names were added still imports. The Russian name is as long as setNameRu allows.
+  names: z
+    .array(z.object({ entityId: z.string().max(64), name: z.string().max(200), ru: z.string().max(200) }))
+    .max(20_000)
+    .optional(),
 });
 
 const SKIP_REASONS = ['empty', 'gone', 'otherSystem', 'unchanged'] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
+const NAME_SKIP_REASONS = ['empty', 'gone', 'otherSystem', 'hasRussian', 'changed'] as const;
+export type NameSkipReason = (typeof NAME_SKIP_REASONS)[number];
 
 export const translationRouter = router({
   /** The translation file of a System: the long texts without a current Russian, and the Glossary. DM only. */
@@ -185,6 +210,8 @@ export const translationRouter = router({
     let stored = 0;
     const skipped = Object.fromEntries(SKIP_REASONS.map((r) => [r, { count: 0, names: [] as string[] }])) as Record<SkipReason, { count: number; names: string[] }>;
     const mentions = mentionResolver(ctx.db, input.systemId, AS_DM);
+    let namesStored = 0;
+    const nameSkipped = Object.fromEntries(NAME_SKIP_REASONS.map((r) => [r, { count: 0, names: [] as string[] }])) as Record<NameSkipReason, { count: number; names: string[] }>;
     ctx.db.transaction((tx) => {
       const skip = (reason: SkipReason, name: string) => {
         const s = skipped[reason];
@@ -218,7 +245,25 @@ export const translationRouter = router({
           }
         }
       }
+      for (const entry of parsed.data.names ?? []) {
+        const row: EntityRow | undefined = tx.select().from(entities).where(and(eq(entities.id, entry.entityId), isNull(entities.deletedAt))).get();
+        const skipName = (reason: NameSkipReason) => {
+          const s = nameSkipped[reason];
+          s.count++;
+          if (s.names.length < NAMES_SHOWN) s.names.push(entry.name || entry.entityId);
+        };
+        const nameRu = entry.ru.trim();
+        if (nameRu === '') skipName('empty');
+        else if (!row) skipName('gone');
+        else if (row.systemId !== input.systemId) skipName('otherSystem');
+        else if (row.nameRu?.trim()) skipName('hasRussian');
+        else if (row.name !== entry.name) skipName('changed');
+        else {
+          writeNameRu(tx, row, nameRu, ctx.user.id);
+          namesStored++;
+        }
+      }
     });
-    return { stored, skipped };
+    return { stored, skipped, names: { stored: namesStored, skipped: nameSkipped } };
   }),
 });

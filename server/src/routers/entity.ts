@@ -180,6 +180,12 @@ export function writeTranslation(tx: Tx, row: EntityRow, fieldId: string, text: 
   if (hasMention(old?.text) || hasMention(text)) indexMentions(tx, row.id);
 }
 
+/** Stores the Russian form of a name (null removes it), with its change-log entry. The row is the one as read before. */
+export function writeNameRu(tx: Tx, row: EntityRow, nameRu: string | null, userId: string) {
+  tx.update(entities).set({ nameRu, updatedAt: Date.now() }).where(eq(entities.id, row.id)).run();
+  logChange(tx, row, userId, 'nameRu', null, row.nameRu, nameRu);
+}
+
 export function checkValue(field: SchemaField, value: unknown): unknown {
   if (value === null) return null;
   const isCount = (v: unknown, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max;
@@ -656,10 +662,7 @@ export const entityRouter = router({
       if (!canEditEntity(viewer, row)) throw new TRPCError({ code: 'FORBIDDEN' });
       const nameRu = input.nameRu || null;
       if (nameRu === row.nameRu) return { ok: true };
-      ctx.db.transaction((tx) => {
-        tx.update(entities).set({ nameRu, updatedAt: Date.now() }).where(eq(entities.id, row.id)).run();
-        logChange(tx, row, ctx.user.id, 'nameRu', null, row.nameRu, nameRu);
-      });
+      ctx.db.transaction((tx) => writeNameRu(tx, row, nameRu, ctx.user.id));
       return { ok: true };
     }),
 
