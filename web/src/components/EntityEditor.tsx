@@ -1344,7 +1344,7 @@ function TableView({ value }: { value: TableValue | null }) {
 }
 
 /** A row of boxes. Clicking box N ticks N boxes; clicking the last ticked box unticks it. */
-function Pips(props: { ticked: number; max: number; disabled: boolean; onChange: (ticked: number) => void }) {
+export function Pips(props: { ticked: number; max: number; disabled: boolean; onChange: (ticked: number) => void }) {
   if (!props.max) return <span className="text-sm text-muted">none</span>;
   return (
     <div className="flex flex-wrap gap-1 py-1.5">

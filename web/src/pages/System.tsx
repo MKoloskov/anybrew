@@ -50,7 +50,9 @@ export function SystemPage({ systemId, tab, entityId, page, user }: Props) {
   const c = system.data;
   const isDm = c.role === 'dm';
   // Inside a character sheet the site navigation gives way to one way back to the list.
-  const focused = tab === 'characters' && !!entityId;
+  // "table" in the place of a character is the DM summary table of the list (D2), not a sheet.
+  const sheetId = entityId === 'table' ? undefined : entityId;
+  const focused = tab === 'characters' && !!sheetId;
   const tabs = [
     ...ENTITY_TABS.map((t) => ({ key: t.key, label: t.label })),
     { key: 'requests', label: 'Requests' },
@@ -167,20 +169,20 @@ export function SystemPage({ systemId, tab, entityId, page, user }: Props) {
         <DataTab system={c} />
       ) : tab === 'characters' ? (
         // Characters: a page of cards; a card opens the sheet alone, with a way back to the list.
-        entityId ? (
+        sheetId ? (
           <main className="min-w-0">
             <EntityEditor
-              key={entityId}
-              entityId={entityId}
+              key={sheetId}
+              entityId={sheetId}
               system={c}
               noun="character"
               page={page}
-              pageHref={(p) => `/s/${c.id}/characters/${entityId}/${p}`}
+              pageHref={(p) => `/s/${c.id}/characters/${sheetId}/${p}`}
               onClose={() => navigate(`/s/${c.id}/characters`)}
             />
           </main>
         ) : (
-          <CharacterList system={c} />
+          <CharacterList system={c} view={entityId === 'table' ? 'table' : 'cards'} />
         )
       ) : tab === 'wiki' ? (
         <WikiTab system={c} entityId={entityId} />

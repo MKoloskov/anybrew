@@ -447,7 +447,12 @@ export const exportSchema = z.object({
     name: z.string(),
     createdAt: z.number(),
     settings: z
-      .object({ cardFields: z.array(z.string()).optional(), inventoryColumns: z.array(z.string()).optional(), spellViews: z.array(spellViewSetting).optional() })
+      .object({
+        cardFields: z.array(z.string()).optional(),
+        inventoryColumns: z.array(z.string()).optional(),
+        spellViews: z.array(spellViewSetting).optional(),
+        dmTable: z.object({ columns: z.array(z.string()) }).optional(),
+      })
       .default({}),
   }),
   members: z.array(z.object({ userId: z.string(), username: z.string(), displayName: z.string(), role: z.enum(['dm', 'player']) })),
@@ -886,6 +891,7 @@ function insertImport(
           cardFields: data.system.settings.cardFields ?? [],
           ...(data.system.settings.inventoryColumns ? { inventoryColumns: data.system.settings.inventoryColumns } : {}),
           ...(data.system.settings.spellViews ? { spellViews: data.system.settings.spellViews } : {}),
+          ...(data.system.settings.dmTable ? { dmTable: { columns: data.system.settings.dmTable.columns } } : {}),
         },
         // A restored System is the same System, so it keeps its age; a copy is new.
         createdAt: restore ? data.system.createdAt : Date.now(),
