@@ -126,8 +126,8 @@ export function ClassesInput({ entityId, systemId, value, disabled, onSave: save
         ))}
       {!disabled && picks.length > 0 && (
         <p className="mt-1 text-xs text-muted">
-          Classes set the Level and Hit Dice. The first class also fills its saving throw, armor, weapon and tool proficiencies. Class features up to
-          each level are listed under Features.
+          Classes set the Level and Hit Dice. The first class also fills its saving throw, armor, weapon and tool proficiencies. The abilities of a class are
+          added by the DM on Class Abilities and Subclass Abilities.
         </p>
       )}
       {!disabled && picks.length > 0 && <FillFromTables entityId={entityId} />}
@@ -247,7 +247,7 @@ export function ClassImport({ systemId, onImported }: { systemId: string; onImpo
                         }}
                       />
                     </td>
-                    <td className="py-1">{f.level ?? ''}</td>
+                    <td className="py-1">{f.levels.join(', ')}</td>
                     <td className="py-1 font-medium">{f.name}</td>
                     <td className="py-1 text-muted">{f.subclass ?? ''}</td>
                     <td className="py-1 text-xs text-muted">{f.status === 'new' ? 'new' : 'updates the existing one'}</td>

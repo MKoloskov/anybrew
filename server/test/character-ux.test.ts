@@ -220,7 +220,7 @@ describe('another player receives only the Preview of a character', () => {
     const item = await dm.entity.create({ systemId, typeKey: 'item', name: 'Staff' });
     await dm.entity.setVisibility({ id: item.id, audience: ALL });
     await alice.entity.setField({ id, fieldId: 'classes', value: [{ classId: wizard.id, subclass: null, level: 5 }] });
-    await alice.entity.link({ fromId: id, kind: 'has', toId: feature.id });
+    await dm.entity.link({ fromId: id, kind: 'has', toId: feature.id });
     await alice.entity.link({ fromId: id, kind: 'owns', toId: item.id });
 
     expect(await alice.entity.links({ id })).toHaveLength(2);

@@ -23,8 +23,9 @@ describe('features, spells and items linked to a character', () => {
     const secret = await dm.entity.create({ systemId, typeKey: 'item', name: 'Cursed Ring' });
     await dm.entity.setVisibility({ id: secret.id, audience: { all: false, players: [], parties: [] } });
 
-    // The owner of the sheet links what they can see.
-    await alice.entity.link({ fromId: sheet.id, kind: 'has', toId: feature.id });
+    // The owner of the sheet links the spells and items they can see; a feature is added by the DM only (C6).
+    expect(await code(alice.entity.link({ fromId: sheet.id, kind: 'has', toId: feature.id }))).toBe('FORBIDDEN');
+    await dm.entity.link({ fromId: sheet.id, kind: 'has', toId: feature.id });
     await alice.entity.link({ fromId: sheet.id, kind: 'knows', toId: spell.id });
     await alice.entity.link({ fromId: sheet.id, kind: 'owns', toId: potion.id, data: { quantity: 3 } });
     expect(await code(alice.entity.link({ fromId: sheet.id, kind: 'owns', toId: secret.id }))).toBe('NOT_FOUND');
@@ -62,7 +63,11 @@ describe('features, spells and items linked to a character', () => {
     // And he may not change what is on it.
     const link = mine.find((l) => l.kind === 'has')!;
     expect(await code(bob.entity.unlink({ linkId: link.id }))).toBe('FORBIDDEN');
-    expect(await code(alice.entity.unlink({ linkId: link.id }))).toBe('OK');
+    // Nor may the owner take a feature off: that is the DM's.
+    expect(await code(alice.entity.unlink({ linkId: link.id }))).toBe('FORBIDDEN');
+    expect(await code(dm.entity.unlink({ linkId: link.id }))).toBe('OK');
+    // The owner still removes a spell of their own.
+    expect(await code(alice.entity.unlink({ linkId: mine.find((l) => l.kind === 'knows')!.id }))).toBe('OK');
   });
 });
 
@@ -154,8 +159,9 @@ describe('classes from the Rules section', () => {
     expect(info).toMatchObject({ found: true, name: 'Alternate Wizard', hitDie: 6, subclasses: ['Evoker', 'Diviner'] });
     if (!info?.found) throw new Error('class not found');
     expect(info.tableRow).toEqual([{ column: 'Features', value: 'Arcane Tradition' }, { column: 'Cantrips Known', value: '3' }]);
-    // Her own subclass up to her level: not the Diviner's feature, not the level 10 one.
-    expect(info.features.map((f) => f.name)).toEqual(['Spellcasting', 'Sculpt Spells']);
+    // The class gives no abilities by itself: she has only what the DM adds (class-abilities.test.ts).
+    expect(info).not.toHaveProperty('features');
+    expect(await alice.entity.links({ id: sheet.id })).toEqual([]);
 
     // A level-up keeps hand edits of what the first class filled in, and reads the table line below the level.
     await alice.entity.setField({ id: sheet.id, fieldId: 'prof_weapons_default', value: 'Daggers only' });
@@ -165,7 +171,6 @@ describe('classes from the Rules section', () => {
     const [atTen] = await alice.entity.classInfo({ id: sheet.id });
     if (!atTen?.found) throw new Error('class not found');
     expect(atTen.tableRow).toEqual([{ column: 'Cantrips Known', value: '4' }]);
-    expect(atTen.features.map((f) => f.name)).toEqual(['Spellcasting', 'Sculpt Spells', 'Empowered Evocation']);
 
     // A class the player may not see cannot be taken and gives nothing.
     await dm.entity.setVisibility({ id: ruleId!, audience: { all: false, players: [], parties: [] } });

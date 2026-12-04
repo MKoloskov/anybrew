@@ -299,6 +299,7 @@
     "description": {"k":"field","p":"feature","t":"richtext"},
     "feature": {"k":"group","p":null},
     "ftype": {"k":"field","p":"feature","t":"text"},
+    "levels": {"k":"field","p":"feature","t":"list"},
     "subclass": {"k":"field","p":"feature","t":"text"},
     "summary": {"k":"field","p":"feature","t":"longtext"},
     "tags": {"k":"field","p":"feature","t":"list"},
