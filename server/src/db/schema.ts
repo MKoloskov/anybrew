@@ -241,6 +241,8 @@ export const progression = sqliteTable(
     changeId: integer('change_id'),
     // Filled in by hand by the owner or the DM.
     session: integer('session'),
+    // True while the Session was filled by the app from the session logs (task U11); a hand edit clears it.
+    sessionFromLog: integer('session_from_log', { mode: 'boolean' }).notNull().default(false),
     note: text('note'),
     hiddenAt: integer('hidden_at'),
     // Set when the change was undone in History.
