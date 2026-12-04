@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Test plan
 
-Last updated: 2026-11-28 (wave 2 is in `main`; its checks wait for the owner).
+Last updated: 2026-12-04 (the owner closed every open check: the basics are checked, single faults are reported as they are met).
 The owner's checks of what is built: what to do in the app, and what should happen. Automated tests already cover each of these; this list is for the owner's own eyes and hands.
 
 ## How to use it
@@ -13,6 +13,12 @@ The owner's checks of what is built: what to do in the app, and what should happ
 - To test as a player you need a player account: People tab, invite link, open it in a private window.
 
 ## Open checks
+
+None. On 2026-12-04 the owner checked the basics of everything built so far and closed all checks; a fault met later becomes a task in `TODOs.md`. A new check is added here, above the closed ones.
+
+## Closed on 2026-12-04, steps kept for reference
+
+The steps below were not ticked one by one. They stay as a description of what each task should do, and the lists "Decided by…" under them are still decisions the owner may overrule.
 
 ### U4c — Player Requests, the threads (built 2026-11-18)
 
@@ -89,7 +95,19 @@ As the DM, on the Data tab:
 - [ ] `X:\Campaign Manager\backups\backup-log.txt` has a line for last night (or for the last time the PC was on at night).
 - [ ] The folder holds database copies with recent dates, and an `uploads` folder with pictures.
 
-## Wave 2 (in `main` since 2026-11-28)
+### T4 — The hosted site (F1, built 2026-11-28)
+
+At https://anybrew.quest, not on the PC's own address. On the day of the deployment the address may not open from the home network for about an hour; a phone on mobile data shows it at once.
+
+- [ ] The address opens with a padlock (HTTPS) and shows the login page, not the setup screen.
+- [ ] `www.anybrew.quest` leads to the same page.
+- [ ] Log in as DM with the name and password of the PC. The Systems, characters and pictures are the ones of the PC.
+- [ ] Reload a page deep in the app (a character sheet): it opens again, not an error page.
+- [ ] People tab: create an invite link. It starts with `https://anybrew.quest`.
+- [ ] Open the link in a private window, or on a phone: a new player account can be made and sees the System.
+- [ ] As that player: upload a picture where a player may (a portrait or a request message). It shows after a reload.
+
+## Wave 2 (in `main` since 2026-11-28; closed on 2026-12-04 like the checks above)
 
 The tasks of wave 2 are checked together. The wave is complete and in `main`; each task that needs the owner's eyes has its check here.
 
@@ -576,3 +594,5 @@ Decided by the coordinator and the flow:
 | V6 | Look after V2, V9 and V3: Read / Edit modes, tab icons, login page. | 2026-11-18 |
 | U3c | The focused character sheet, both steps. | 2026-11-18 |
 | V8 | Light / dark switch. | 2026-11-18 |
+| U4c, U4d, V10, T1, T2, T3, T4 | Player Requests with pictures, the DM-only style, both imports, the export with pictures, the nightly backup, the hosted site. Basics checked by the owner; closed without ticking each step. | 2026-12-04 |
+| Wave 2 | C3, S9, V7, S8, S11, W1, I1, S2, W3, S4 and U7, U8, W5, W2, W4, C1, S1, W7, I2 and I4, I3, S3, I5, C2. Basics checked by the owner; closed without ticking each step. | 2026-12-04 |

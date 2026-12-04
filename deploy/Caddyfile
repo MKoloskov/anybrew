@@ -1,0 +1,10 @@
+# Caddy gets and renews the HTTPS certificates by itself and passes every request to the app.
+# It sets no size limit of its own: the app has one per route (pictures, System archives).
+anybrew.quest {
+	encode zstd gzip
+	reverse_proxy app:3001
+}
+
+www.anybrew.quest {
+	redir https://anybrew.quest{uri} permanent
+}

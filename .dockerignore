@@ -1,0 +1,13 @@
+# Kept out of the image build. The data never goes into an image.
+.git
+.github
+**/node_modules
+server/data
+web/dist
+e2e
+test-results
+playwright-report
+website docs
+deploy
+scripts
+*.bat

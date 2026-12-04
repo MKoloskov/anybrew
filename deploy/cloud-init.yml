@@ -1,0 +1,43 @@
+#cloud-config
+# First boot of the server (task F1). scripts/create-server.ps1 puts the public key of the owner's PC
+# in place of the __PC_KEY__ mark and hands this file to Hetzner when it creates the server.
+#
+# What it sets up: Docker, the user `deploy` (SSH by key only, no root login, no passwords),
+# automatic security updates, and the folder /srv/anybrew with the data folder of the app.
+
+package_update: true
+package_upgrade: true
+packages:
+  - ca-certificates
+  - curl
+  - unattended-upgrades
+
+users:
+  - name: deploy
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    ssh_authorized_keys:
+      # The owner's PC: deployment, the copy of the data, repairs. The only key to the server.
+      - __PC_KEY__
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/10-anybrew.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+runcmd:
+  - curl -fsSL https://get.docker.com | sh
+  - usermod -aG docker deploy
+  # The app runs in its container as user 1000 (node), so the data folder belongs to that number.
+  - mkdir -p /srv/anybrew/data /srv/anybrew/incoming
+  - chown -R deploy:deploy /srv/anybrew
+  - chown 1000:1000 /srv/anybrew/data
+  - systemctl restart ssh
+  - touch /srv/anybrew/.server-ready

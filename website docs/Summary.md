@@ -14,7 +14,7 @@ Claude writes the code. The owner tests behaviour and does not read code, so aut
 | Place | What is in it |
 |---|---|
 | `X:\Campaign Manager\anybrew` | The app: `server\` (API, database, visibility filter), `web\` (browser app), `e2e\` (browser tests). |
-| `anybrew\website docs` | `PLAN.md`, this summary, `TODOs.md`, `Test-plan.md` (the owner's checks of what is built, with their steps), `Teuz_plan.md`, `multi-plan.md` (how a session runs a round of parallel cloud flows). |
+| `anybrew\website docs` | `PLAN.md`, this summary, `TODOs.md`, `Test-plan.md` (the owner's checks of what is built, with their steps), `Teuz_plan.md`. How a session runs a round of parallel cloud flows is `PLAN.md` section 14 (until 2026-12-04 the file `multi-plan.md`). |
 | `anybrew\server\data` | The database `anybrew.db`, uploaded pictures in `uploads`, backups in `backups` (database copies, their pictures in `backups\uploads`, and the copies made before a schema change, `before-schema-…`). Also the data copies of branches in `branches\<branch>` and the throwaway data of browser test runs in `e2e`. |
 | `X:\Campaign Manager\backups` | The nightly copy of the backups, outside the repository, with `backup-log.txt`. |
 | `X:\Campaign Manager\tools` | The GitHub CLI (`gh\bin\gh.exe`), signed in to the owner's GitHub account, with its settings in `gh-config`. Claude uses it to read CI runs and their logs. |
