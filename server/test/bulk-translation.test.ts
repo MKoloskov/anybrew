@@ -181,3 +181,105 @@ describe('importing a translated file', () => {
     expect(count()).toEqual(before);
   });
 });
+
+// Russian names in the translation file (task S12).
+
+const nameOf = (n: { entityId: string }) => n.entityId;
+
+describe('names in the translation file', () => {
+  it('lists the entries without a Russian name and leaves out the rest', async () => {
+    const { dm, systemId, alice, ids } = await scene();
+    const named = await dm.entity.create({ systemId, typeKey: 'item', name: 'Lantern' });
+    await dm.entity.setNameRu({ id: named.id, nameRu: 'Фонарь' });
+    const { id: mine } = await alice.entity.create({ systemId, typeKey: 'character', name: 'Alice Second' });
+    const file = await dm.translation.exportFile({ systemId });
+    const listed = file.names.map(nameOf);
+    expect(file.names.find((n) => n.entityId === ids.fireball)).toEqual({ entityId: ids.fireball, typeKey: 'spell', typeName: 'Spell', name: 'Fireball', ru: '' });
+    expect(listed).toEqual(expect.arrayContaining([ids.fireball, ids.rope]));
+    // A name with a Russian form, a deleted entry, a glossary term (it has its own form) and a player's own entries are not in it.
+    expect(listed).not.toContain(named.id);
+    expect(listed).not.toContain(ids.gone);
+    expect(listed).not.toContain(ids.term);
+    expect(listed).not.toContain(mine);
+    expect(listed).not.toContain(ids.hero); // Alice's own character
+    expect(file.instructions).toContain('transliterated');
+  });
+
+  it('stores a filled name through the same code, and logs it as a typed name is logged', async () => {
+    const { dm, db, systemId, ids } = await scene();
+    const file = await dm.translation.exportFile({ systemId });
+    file.names.find((n) => n.entityId === ids.fireball)!.ru = '  Огненный шар  ';
+    const answer = await dm.translation.importFile({ systemId, data: JSON.parse(JSON.stringify(file)) });
+    expect(answer.names.stored).toBe(1);
+    expect(answer.names.skipped.empty.count).toBe(file.names.length - 1);
+    expect(answer.stored).toBe(0);
+    expect((await dm.entity.get({ id: ids.fireball })).nameRu).toBe('Огненный шар');
+    const entry = db.select().from(changes).where(and(eq(changes.entityId, ids.fireball), eq(changes.target, 'nameRu'))).all().at(-1)!;
+    expect(entry).toMatchObject({ oldValue: null, newValue: 'Огненный шар', userId: dm.userId() });
+    // The next file no longer lists it.
+    expect((await dm.translation.exportFile({ systemId })).names.map(nameOf)).not.toContain(ids.fireball);
+
+  });
+
+  it('skips and counts each name it cannot store', async () => {
+    const { dm, systemId, ids } = await scene();
+    const other = await dm.system.create({ name: 'Other System' });
+    const { id: stranger } = await dm.entity.create({ systemId: other.systemId, typeKey: 'item', name: 'Stranger' });
+    await dm.entity.setNameRu({ id: ids.shield, nameRu: 'Щит' });
+    const entry = (entityId: string, name: string, ru: string) => ({ entityId, name, ru });
+    const answer = await dm.translation.importFile({
+      systemId,
+      data: {
+        format: 'anybrew-translation',
+        version: 1,
+        systemId,
+        texts: [],
+        names: [
+          entry(ids.fireball, 'Fireball', '   '),
+          entry(ids.gone, 'Gone', 'Удалено'),
+          entry('no-such-entity', 'Nobody', 'Нет'),
+          entry(stranger, 'Stranger', 'Чужой'),
+          entry(ids.shield, 'Shield', 'Другой щит'),
+          entry(ids.rope, 'Old Rope', 'Верёвка'),
+        ],
+      },
+    });
+    expect(answer.names.stored).toBe(0);
+    expect(answer.names.skipped).toEqual({
+      empty: { count: 1, names: ['Fireball'] },
+      gone: { count: 2, names: ['Gone', 'Nobody'] },
+      otherSystem: { count: 1, names: ['Stranger'] },
+      hasRussian: { count: 1, names: ['Shield'] },
+      changed: { count: 1, names: ['Old Rope'] },
+    });
+    expect((await dm.entity.get({ id: ids.shield })).nameRu).toBe('Щит');
+    expect((await dm.entity.get({ id: ids.rope })).nameRu).toBeNull();
+    expect((await dm.entity.get({ id: stranger })).nameRu).toBeNull();
+  });
+
+  it('still imports a file made before the names were added, and checks the names before writing anything', async () => {
+    const { dm, db, systemId, ids } = await scene();
+    const file = await dm.translation.exportFile({ systemId });
+    const { names: _names, ...old } = file;
+    old.texts.find((t) => t.entityId === ids.fireball && t.fieldId === 'summary')!.ru = 'Огненный шар.';
+    const answer = await dm.translation.importFile({ systemId, data: old });
+    expect(answer.stored).toBe(1);
+    expect(answer.names.stored).toBe(0);
+
+    const before = db.select().from(changes).all().length;
+    const bad = { ...file, names: [{ entityId: ids.rope, name: 'Rope', ru: 'Верёвка' }, { entityId: 5 }] };
+    expect(await code(dm.translation.importFile({ systemId, data: bad }))).toBe('BAD_REQUEST');
+    expect(await code(dm.translation.importFile({ systemId, data: { ...file, names: [{ entityId: ids.rope, name: 'Rope', ru: 'x'.repeat(201) }] } }))).toBe('BAD_REQUEST');
+    expect(db.select().from(changes).all().length).toBe(before);
+    expect((await dm.entity.get({ id: ids.rope })).nameRu).toBeNull();
+  });
+
+  it('refuses a player and someone outside the System', async () => {
+    const { dm, systemId, alice, ids } = await scene();
+    const data = { format: 'anybrew-translation', version: 1, systemId, texts: [], names: [{ entityId: ids.fireball, name: 'Fireball', ru: 'Шар' }] };
+    expect(await code(alice.translation.importFile({ systemId, data }))).toBe('FORBIDDEN');
+    expect((await dm.entity.get({ id: ids.fireball })).nameRu).toBeNull();
+    const other = await world(['carol']);
+    expect(await code(other.dm.translation.importFile({ systemId, data }))).toBe('NOT_FOUND');
+  });
+});
