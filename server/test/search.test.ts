@@ -88,6 +88,35 @@ describe('global search', () => {
     expect(await s.ids(s.bob, 'secret')).toEqual([]);
   });
 
+  it('finds the types that have no tab of their own, under their own type, and hides them like the rest (W8)', async () => {
+    const s = await searchWorld();
+    const { dm, systemId } = s;
+    const TYPES = ['spelllist', 'session', 'storybeat', 'component', 'quality'];
+    const open: Record<string, string> = {};
+    const closed: Record<string, string> = {};
+    for (const typeKey of TYPES) {
+      open[typeKey] = (await dm.entity.create({ systemId, typeKey, name: `Wyrmglass ${typeKey} open`, campaignIds: [] })).id;
+      await dm.entity.setVisibility({ id: open[typeKey]!, audience: ALL });
+      closed[typeKey] = (await dm.entity.create({ systemId, typeKey, name: `Wyrmglass ${typeKey} closed`, campaignIds: [] })).id;
+      await dm.entity.setVisibility({ id: closed[typeKey]!, audience: DM });
+    }
+    const everyone = TYPES.flatMap((k) => [open[k]!, closed[k]!]);
+    const dmFound = await s.find(dm, 'wyrmglass');
+    expect(dmFound.hits.map((h) => h.id).sort()).toEqual([...everyone].sort());
+    for (const k of TYPES) expect(dmFound.hits.filter((h) => h.typeKey === k)).toHaveLength(2);
+    // The counts by type add up to what is listed, and the filter by type gives that type alone.
+    expect(Object.values(dmFound.byType).reduce((n, c) => n + c, 0)).toBe(dmFound.hits.length);
+    expect((await s.ids(dm, 'wyrmglass', 'spelllist')).sort()).toEqual([open.spelllist!, closed.spelllist!].sort());
+    // A player finds the open ones only, and the counts do not show the closed ones.
+    for (const c of [s.alice, s.bob, s.carol]) {
+      const r = await s.find(c, 'wyrmglass');
+      expect(r.hits.map((h) => h.id).sort()).toEqual(TYPES.map((k) => open[k]!).sort());
+      expect(r.byType).toEqual(Object.fromEntries(TYPES.map((k) => [k, 1])));
+      expect(JSON.stringify(r)).not.toContain('closed');
+      expect(await s.ids(c, 'wyrmglass', 'spelllist')).toEqual([open.spelllist]);
+    }
+  });
+
   it('finds a Russian name, a Russian translation and a table cell', async () => {
     const s = await searchWorld();
     const { dm, systemId } = s;
