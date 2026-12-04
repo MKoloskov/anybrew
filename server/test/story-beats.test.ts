@@ -44,7 +44,7 @@ describe('story beats', () => {
     const c = await beat('C');
     const d = await beat('D');
     await open(a);
-    expect(await code(alice.story.move({ id: a, afterId: c }))).toBe('FORBIDDEN');
+    expect(await code(alice.story.move({ id: a, afterId: c }))).toBe('NOT_FOUND');
 
     const ordersBefore = await orders();
     expect(await dm.story.move({ id: a, afterId: c })).toEqual({ written: 1 });

@@ -102,7 +102,8 @@ export function toDto(db: DB, row: EntityRow, viewer: Viewer) {
     if (t.lang !== 'ru' || !visibleTypes.has(t.fieldId)) continue;
     const rich = visibleTypes.get(t.fieldId) === 'richtext';
     // A Russian text has secret blocks of its own. One of which nothing is left for this viewer is not sent.
-    const text = rich ? mentions(secrets(t.text)) : t.text;
+    // Cleaned on the way out like the English: an import stores a Russian text as its file holds it.
+    const text = rich ? mentions(secrets(cleanHtml(t.text))) : t.text;
     if (rich && text === '') continue;
     const english = String(row.values[t.fieldId] ?? '');
     // Outdated is told by the English this viewer may read, so a change inside a hidden block does not show.
@@ -445,7 +446,14 @@ export const entityRouter = router({
         .orderBy(entities.name)
         .all()
         .filter((row) => canSeeEntity(viewer, row))
-        .map((row) => ({ row, seen: filterValues(row.values, filterSchema(schemaOf(row), row, viewer).visibleFields, secretReader(viewer, false)) }))
+        .map((row) => {
+          const fields = filterSchema(schemaOf(row), row, viewer).visibleFields;
+          const seen = filterValues(row.values, fields, secretReader(viewer, false));
+          // No formatted text is read below as it is stored: a mention carries the id of its entry and the
+          // name it was written with, so each is resolved for this viewer first (mentions.ts).
+          for (const f of fields) if (f.type === 'richtext' && hasMention(seen[f.id])) seen[f.id] = resolver()(seen[f.id] as string);
+          return { row, seen };
+        })
         .map(({ row, seen }) => ({
           id: row.id,
           typeKey: row.typeKey,
@@ -805,8 +813,8 @@ export const entityRouter = router({
 
   restore: authedProcedure.input(z.object({ id: z.string() })).mutation(({ ctx, input }) => {
     const row = ctx.db.select().from(entities).where(eq(entities.id, input.id)).get();
-    if (!row) throw new TRPCError({ code: 'NOT_FOUND' });
-    requireDm(viewerFor(ctx.db, ctx.user.id, row.systemId));
+    // A player is not told whether a deleted entry exists: the same answer as for none.
+    if (!row || viewerFor(ctx.db, ctx.user.id, row.systemId).role !== 'dm') throw new TRPCError({ code: 'NOT_FOUND' });
     ctx.db.transaction((tx) => {
       tx.update(entities).set({ deletedAt: null }).where(eq(entities.id, row.id)).run();
       logChange(tx, row, ctx.user.id, 'restore', null, null, null);
@@ -855,10 +863,12 @@ export const entityRouter = router({
   /** Puts a field or the name back to what it was before the given change. Logged as a new change. */
   revert: authedProcedure.input(z.object({ changeId: z.number() })).mutation(({ ctx, input }) => {
     const change = ctx.db.select().from(changes).where(eq(changes.id, input.changeId)).get();
-    if (!change) throw new TRPCError({ code: 'NOT_FOUND' });
-    requireDm(viewerFor(ctx.db, ctx.user.id, change.systemId));
+    // The ids of changes are counted up, so a player is not told which of them exist: the same answer as for none.
+    if (!change || viewerFor(ctx.db, ctx.user.id, change.systemId).role !== 'dm') throw new TRPCError({ code: 'NOT_FOUND' });
     ctx.db.transaction((tx) => {
       const row = loadEntity(tx, change.entityId);
+      // A change of an import file may name an entry of another System: the DM of this one has no say there.
+      if (row.systemId !== change.systemId) throw new TRPCError({ code: 'NOT_FOUND' });
       if (change.target === 'field' && change.key) {
         if (!findField(schemaOf(row), change.key)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'This field no longer exists' });
         if (writeField(tx, row.id, change.key, change.oldValue ?? null, ctx.user.id)) recordUndo(tx, change, row.values[change.key], lastChangeId(tx, row.id));
@@ -867,7 +877,7 @@ export const entityRouter = router({
         logChange(tx, row, ctx.user.id, 'name', null, row.name, change.oldValue);
       } else if (change.target === 'link' && change.key && change.oldValue !== null && change.newValue !== null) {
         const link = tx.select().from(links).where(eq(links.id, change.key)).get();
-        if (!link) throw new TRPCError({ code: 'BAD_REQUEST', message: 'This link no longer exists' });
+        if (!link || link.fromId !== row.id) throw new TRPCError({ code: 'BAD_REQUEST', message: 'This link no longer exists' });
         writeLinkData(tx, row, link, (change.oldValue as { data?: Record<string, unknown> }).data ?? {}, ctx.user.id);
       } else {
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'This kind of change cannot be reverted' });
@@ -1220,14 +1230,15 @@ export const entityRouter = router({
     const rows = ctx.db
       .select()
       .from(links)
-      .where(or(eq(links.fromId, row.id), eq(links.toId, row.id)))
+      .where(and(eq(links.systemId, row.systemId), or(eq(links.fromId, row.id), eq(links.toId, row.id))))
       .all();
     const mentions = mentionResolver(ctx.db, row.systemId, viewer);
     const out = [];
     for (const l of rows) {
       const otherId = l.fromId === row.id ? l.toId : l.fromId;
       const other = ctx.db.select().from(entities).where(and(eq(entities.id, otherId), isNull(entities.deletedAt))).get();
-      if (!other || !canSeeEntity(viewer, other) || closedTo(viewer, other)) continue;
+      // The other end is an entry of the same System: the viewer's standing is told for this System alone.
+      if (!other || other.systemId !== row.systemId || !canSeeEntity(viewer, other) || closedTo(viewer, other)) continue;
       if (closed && (l.kind !== KNOWS || l.fromId !== row.id)) continue;
       const seen = toDto(ctx.db, other, viewer).values;
       const [from, item] = l.fromId === row.id ? [row, other] : [other, row];
@@ -1238,7 +1249,7 @@ export const entityRouter = router({
         kind: l.kind,
         direction: l.fromId === row.id ? ('out' as const) : ('in' as const),
         // The item is the end the link points to; an override of a field hidden on it stays on the server.
-        data: mapLinkSecrets(linkDataFor(l.kind, l.data, item, viewer), item, (html) => mentions(texts(html))),
+        data: mapLinkSecrets(linkDataFor(l.kind, l.data, item, viewer), item, (html) => mentions(texts(cleanHtml(html)))),
         other: {
           id: other.id,
           name: other.name,

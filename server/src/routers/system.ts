@@ -221,6 +221,10 @@ export const systemRouter = router({
       tx.delete(members)
         .where(and(eq(members.systemId, input.systemId), eq(members.userId, input.userId)))
         .run();
+      // The invite links they made and nobody used end with them: a removed DM does not come back through one.
+      tx.delete(invites)
+        .where(and(eq(invites.systemId, input.systemId), eq(invites.createdBy, input.userId), isNull(invites.usedBy)))
+        .run();
     });
     return { ok: true };
   }),
@@ -238,7 +242,20 @@ export const systemRouter = router({
       // Never another DM: a DM changes their own password themselves. The one exception is a DM
       // whose account a restore made again: it has no password, so nobody could log in to change it.
       const account = target && ctx.db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, input.userId)).get();
-      if (!target || (target.role !== 'player' && account?.passwordHash !== NO_PASSWORD)) throw new TRPCError({ code: 'FORBIDDEN' });
+      // An account is one person in every System they are in, and whoever sets its password can log in as
+      // them. So the caller must run every System the account belongs to: a DM's word ends where another
+      // DM's System begins (an import can add any account to a new System, so being its DM here proves little).
+      const theirs = ctx.db.select({ systemId: members.systemId, role: members.role }).from(members).where(eq(members.userId, input.userId)).all();
+      const mine = new Set(
+        ctx.db
+          .select({ systemId: members.systemId })
+          .from(members)
+          .where(and(eq(members.userId, ctx.user.id), eq(members.role, 'dm')))
+          .all()
+          .map((m) => m.systemId),
+      );
+      const passwordless = account?.passwordHash === NO_PASSWORD;
+      if (!target || theirs.some((m) => !mine.has(m.systemId) || (m.role !== 'player' && !passwordless))) throw new TRPCError({ code: 'FORBIDDEN' });
       const passwordHash = await hashPassword(input.newPassword);
       ctx.db.update(users).set({ passwordHash }).where(eq(users.id, input.userId)).run();
       destroyUserSessions(ctx.db, input.userId);
@@ -624,6 +641,9 @@ export function importSystem(
   mode: ImportMode = 'copy',
 ): string {
   const restore = mode === 'restore';
+  // The file as it came, for the check of a restore, which looks at every id the file names.
+  const asSent = source;
+  source = ownOnly(source);
   // Both kinds of import are for someone who already runs a System (same rule as system.create).
   if (!runsASystem(db, importerId))
     throw new TRPCError({ code: 'FORBIDDEN', message: restore ? 'Only a DM can restore a System' : 'Only a DM can import a System' });
@@ -656,7 +676,7 @@ export function importSystem(
   if (restore) {
     if (new Set(oldIds).size !== oldIds.length || !oldIds.every((id) => PLAIN_ID.test(id)))
       throw new TRPCError({ code: 'BAD_REQUEST', message: 'This export file cannot be restored: its ids are damaged' });
-    assertNotHere(db, source, [...picturesIn.map((f) => f.id), ...requestPictureIds]);
+    assertNotHere(db, asSent, [...asSent.files.filter(hasBytes).map((f) => f.id), ...requestPictureIds]);
     accounts = matchPeople(db, source, newIds);
   } else {
     for (const oldId of oldIds) newIds.set(oldId, nanoid());
@@ -732,6 +752,31 @@ export function importSystem(
 }
 
 /**
+ * An export file can be edited by hand. Whatever in it points at an entry the file itself does not
+ * hold (a link, a Russian text, a picture, a logged change) is left out, so that nothing of another
+ * System on this server can be reached or written through an import. The recorded progression names
+ * its change by its place in the list, so the places follow.
+ */
+function ownOnly(source: SystemExport): SystemExport {
+  const own = new Set(source.entities.map((e) => e.id));
+  const place = new Map<number, number>();
+  const kept: SystemExport['changes'] = [];
+  source.changes.forEach((c, i) => {
+    if (!own.has(c.entityId)) return;
+    place.set(i, kept.length);
+    kept.push(c);
+  });
+  return {
+    ...source,
+    links: source.links.filter((l) => own.has(l.fromId) && own.has(l.toId)),
+    translations: source.translations.filter((t) => own.has(t.entityId)),
+    files: source.files.filter((f) => own.has(f.entityId)),
+    changes: kept,
+    progression: source.progression?.map((p) => ({ ...p, change: p.change === null ? null : (place.get(p.change) ?? null) })),
+  };
+}
+
+/**
  * The requests of an import file that come in. A request belongs to a player's account: it comes in
  * when that account is on this server (or is made by this restore) and is not a DM of the new System
  * (the importer is one); otherwise it is left out, like the membership. `data` is the rewritten document.
@@ -742,7 +787,7 @@ function requestsComingIn(db: Reader, data: SystemExport, importerId: string, ac
   return new Set(data.requests.filter((r) => knownUsers.has(r.playerId) && !dms.has(r.playerId)).map((r) => r.id));
 }
 
-function runsASystem(db: Reader, userId: string) {
+export function runsASystem(db: Reader, userId: string) {
   return !!db
     .select({ systemId: members.systemId })
     .from(members)

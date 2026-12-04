@@ -10,6 +10,7 @@ import { registerArchiveRoutes } from './archive';
 import { registerFileRoutes } from './files';
 import { LOGIN_PICTURES_FOLDER, registerLoginPictureRoutes } from './login-pictures';
 import { appRouter, type AppRouter } from './router';
+import { registerSecurityHeaders } from './security-headers';
 import type { Ctx } from './trpc';
 
 const PORT = Number(process.env.PORT ?? 3001);
@@ -27,6 +28,7 @@ const app = Fastify({
   routerOptions: { maxParamLength: 5000 },
 });
 await app.register(cookie);
+registerSecurityHeaders(app);
 
 await app.register(fastifyTRPCPlugin, {
   prefix: '/trpc',
