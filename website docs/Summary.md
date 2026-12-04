@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Summary
 
-Last updated: 2026-12-04. The app is hosted at https://anybrew.quest and people use it; since this day the site is the master of the data and the owner's PC holds nightly copies. All of wave 2 and the deployment are in `main`. The owner closed every open check. Round A of wave 3 is built and in the branch `wave-3`, not in `main` and not on the site: the security review with its fixes, class abilities taken by hand, live updates, the DM summary table and three small tasks; the owner's checks are in `Test-plan.md`. The security fixes also wait on their own branch to go to the site ahead of the wave. A commit is offered after each Summary update.
+Last updated: 2026-12-04. The app is hosted at https://anybrew.quest and people use it; since this day the site is the master of the data and the owner's PC holds nightly copies. All of wave 2 and the deployment are in `main`. The owner closed every open check. Round A of wave 3 is built and in the branch `wave-3`, not in `main` and not on the site: the security review with its fixes, class abilities taken by hand, live updates, the DM summary table and three small tasks; the owner's checks are in `Test-plan.md`. The security fixes also wait on their own branch to go to the site ahead of the wave. The sheet pages Preview, Home, Spells Known with Memorization, Combat and Progression History are designed with the owner and planned (`PLAN.md` section 15), not built. A commit is offered after each Summary update.
 A short picture of the project as it stands. The full plan and every decision are in `PLAN.md`; open work is in `TODOs.md`; the full plan of class abilities and handbooks is in `Class-abilities-plan.md`; the decisions on process and infrastructure are in `Teuz_plan.md`; how to run the app is in `..\README.md`.
 
 ## What it is
@@ -196,7 +196,13 @@ Missing: a backup to storage off both the server and the PC (F2, put off by the 
 
 **Order of work — as it stands on 2026-12-04** (`PLAN.md` section 7, `TODOs.md` section F). Hosting is done and the site is the master of the data, earlier than first planned: the owner invited people to the tech demo. So the steps that were to come "before the site becomes the master" come now: the security review (F6, done in round A) and the release workflow (F16). The off-server backup (F2) is put off on the owner's word; the nightly copy of the site to the PC stands in for it.
 
-**Waiting for the owner's design, made in a separate chat:** the Preview page (U5), Home (U6), the Combat page (U9), spells per day by class (U12).
+**Sheet pages by the owner's design — decided 2026-12-04, not built** (`PLAN.md` section 15, tasks U5, U6, U9, U12 and U13; mock-ups at https://claude.ai/artifact/3BBBXkAZNgCJirbXCrbmVV).
+- **Preview (U5):** new public fields (Public title, Gender, Status, Player name, up to 3 extra pictures, Class and level). The DM ticks under "Preview fields…" which of them other players receive, one choice for the whole System; a field that is not ticked is not sent.
+- **Home (U6):** no abilities; a stripe of the six saving throws and a stripe of six skills chosen per character by its owner or the DM; counters at hand, today's state, attacks, carrying and the latest progression entry.
+- **Spells (U12):** two pages. Spells Known is the full list with a "Today" tick. Memorization, a new 17th page, is today's list and the slots: casting puts a spell into a free slot of its own or a higher circle, and the slot shows what it was used on. The limit of the list comes from a "Spells prepared" formula in the class document, which the DM can change (classic 5E as the start); a tick over the limit is refused.
+- **Combat (U9):** conditions, exhaustion, concentration, defences, damage and heal buttons. An active combat modifier is added into its stat, or replaces its base value (Mage Armor), and the changed stat is shown in a colour of its own with the base beside it. This changes "no automatic bonuses" for combat modifiers only.
+- **Progression History (U13):** the session of an entry worked out by date from the session logs each time it is shown, in place of the number that U11 stores; it needs the Date of a session log as a real date.
+- **Order:** U5, U9, U12 and U13 can run side by side (U13 after U11 is merged); U6 after U9, U12 and C8. They are not placed in a round of wave 3 yet.
 
 **Class abilities taken by hand, and handbooks — decided 2026-11-28, in wave 3** (`PLAN.md` section 13, `Class-abilities-plan.md`, tasks C6 to C10 and M4).
 - A character will have a class ability only when the DM added it: an Add panel on Class Abilities and Subclass Abilities offers, per class of the character, the abilities up to its level that are not taken yet, one at a time or all at once (C6). The automatic "from class" rows of today go away. Only the DM adds and removes features on a character.
@@ -214,7 +220,7 @@ Missing: a backup to storage off both the server and the PC (F2, put off by the 
 | Phase | Content |
 |---|---|
 | 2 | Items and inventory: built in wave 2. |
-| 3 | Spellbook: built in wave 2. Open: the Obsidian re-import (S6), the spell conflict list (S7), spells per day by class (U12). |
+| 3 | Spellbook: built in wave 2. Open: the Obsidian re-import (S6), the spell conflict list (S7), the Memorization page and spells per day by class (U12, designed). |
 | 4 | Wiki and campaign: built in wave 2. Open: the Obsidian import (W6). |
 | 5 | DM summary table with inline edits, bulk actions and live updates: in wave 3. |
 | 6 | Import screen for JSON and CSV with field mapping. |
@@ -231,7 +237,7 @@ Missing: a backup to storage off both the server and the PC (F2, put off by the 
 
 - Schema changes cannot yet remove or rename a whole entity type; the schema check refuses it until that is built (F10).
 - Login page pictures are not part of the export of a System (V11), and Russian names of entries are not in the translation file (S12).
-- The Session of a recorded progression entry is typed by hand (U11), and memorizing spells has no rules per class yet (U12).
+- The Session of a recorded progression entry is typed by hand until U11 is merged; U11 stores the newest log's number, which is the session before when a log is written after its session (U13 replaces it). Memorizing spells has no rules per class yet (U12, designed).
 - Component and Quality have no screen yet (L5), and the global search lists no result for types without a tab, such as spell lists (W8).
 - Decisions the coordinator or a flow took in wave 2 that the owner may overrule are listed under each task in `Test-plan.md` ("Decided by…"): among them the encumbrance thresholds, spell lists without a tab of their own, "Story" as a twelfth tab, and class values of several classes being added up.
 - Branch protection on `main` (A12) is not switched on yet.
@@ -240,6 +246,6 @@ Missing: a backup to storage off both the server and the PC (F2, put off by the 
 - A flow cannot run the browser tests; a browser test written by a flow is first run by CI on GitHub.
 - Imported characters have no owners and are visible to the DM only, because the export has no player names.
 - Picture files that were replaced or removed stay on disk (task F7); they are no longer served. The same goes for the pictures of deleted requests. The backup picture folders are never pruned either. Some of the files in the live uploads folder may be pictures from earlier browser test runs.
-- Home and Preview are first versions; their final design waits for the owner (U5, U6). On Home, empty values show as "–".
+- Home and Preview are first versions; their final design is decided and not built (U5, U6). On Home, empty values show as "–".
 - A new message in a request shows up within 10 seconds, with the regular refresh; there is no other notice, and inside a character sheet the count is not shown.
 - Frozen: generating images on the site. It needs a paid OpenAI API key.
