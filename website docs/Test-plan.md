@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Test plan
 
-Last updated: 2026-12-04 (the owner closed every open check: the basics are checked, single faults are reported as they are met).
+Last updated: 2026-12-04 (the owner closed every older check; the checks of wave 3, round A, added).
 The owner's checks of what is built: what to do in the app, and what should happen. Automated tests already cover each of these; this list is for the owner's own eyes and hands.
 
 ## How to use it
@@ -14,7 +14,65 @@ The owner's checks of what is built: what to do in the app, and what should happ
 
 ## Open checks
 
-None. On 2026-12-04 the owner checked the basics of everything built so far and closed all checks; a fault met later becomes a task in `TODOs.md`. A new check is added here, above the closed ones.
+The checks of wave 3 are below. Everything older was closed by the owner on 2026-12-04; a fault met later becomes a task in `TODOs.md`.
+
+## Wave 3, round A (in `wave-3` since 2026-12-04, not in `main` and not on the site)
+
+Wave 3 is checked as a whole when its rounds are built; these are the checks of round A. To open the wave: stop the app, `git switch wave-3`, `npm install`, `npm run dev:copy -- --fresh`, open http://localhost:5174. The copy is made from the PC's own data, which is older than the site's.
+
+Decisions that were put into the prompts, or taken at a merge, and that the owner may overrule, are listed under each check. The flows' own reports are on their run pages at claude.ai/code.
+
+### C6 — class abilities taken by hand
+
+- [ ] Open a character that has a class and a level (Calissa). Class Abilities shows no automatic "from class" rows any more: only what was added.
+- [ ] Press Edit. An Add panel lists, per class, the abilities up to the character's level that she does not have, in level order. Nothing above her level is offered.
+- [ ] "+ Add" on one ability: it appears on the sheet and leaves the panel.
+- [ ] "Add all up to level N": the rest appear.
+- [ ] Subclass Abilities: a block appears only when a subclass is chosen.
+- [ ] Progression History has an entry for each added ability, with the class and the level gained.
+- [ ] History (Sheet settings): the adding of an ability can be undone; the ability leaves the sheet.
+- [ ] As the character's player: the abilities are there; there is no Add panel, no "+ Add feature" and no "×" on a feature. Counters, spells and items work as before.
+
+Decided: only the DM adds and removes every feature, not only class abilities (`PLAN.md` 13.3). An ability given at several levels needs a class file with `levels`; Alternate Wizard gets it with C9, so today its Ability Score Improvement is offered once.
+
+### D2 — the DM summary table
+
+- [ ] As the DM on the Characters page: a switch "Cards / Table". "Table" shows the same characters as the cards, after the same filters.
+- [ ] "Columns…": tick Hit Dice and a spell slot field, quickly one after the other. Both columns appear and stay after a reload.
+- [ ] Change a number (hit points) and a pool in a cell; Enter or leaving the cell saves. The character's sheet shows the same value, and its History has the change.
+- [ ] A character without the module of a column (no Spellcasting) has an empty cell there.
+- [ ] Scroll a wide table: the names and the header stay in place.
+- [ ] As a player: no switch; the address `/characters/table` shows the cards.
+
+Decided: the table is on the Characters page because the tab bar is full; default columns are level, hit points, armor class and the six abilities; the table is a desktop screen and only scrolls sideways on a phone.
+
+### D1 — live updates
+
+- [ ] Open the same character sheet as the DM in one browser and as its player in another (a private window). Change a number as one of them: the other sees it within about three seconds, without a reload.
+- [ ] While typing in a field, a change by the other person does not move the cursor or wipe what is half typed.
+- [ ] As the DM open a wiki page to players: it appears in the player's Wiki list by itself; close it again: it disappears.
+- [ ] A player writes a request: the DM's Requests count rises by itself.
+- [ ] Stop and start the app (`Ctrl+C`, then the same command): the open pages keep working and catch up after a few seconds.
+
+Decided: the connection carries no content, only "ask again for this entry / this list / the requests", and only to people who may see it. Without a connection the app refreshes every 10 seconds as before; with one, every 60 seconds as a safety net. One account may have 8 live tabs; a ninth takes the place of the one that was silent longest, which goes back to the 10-second refresh.
+
+### F6 — security review
+
+- [ ] Read the first section ("In short") and the findings of `website docs/Security-review.md`.
+- [ ] Decide points A (limits), B and C (accounts and imports): they are tasks F27 and F28 in `TODOs.md`.
+- [ ] Say whether the fixes go to the site now, ahead of the wave (the branch `f6-security-fixes`).
+- [ ] People tab: "set password" still works for a player of your System.
+
+Nothing else to check by hand: the fixes are proven by 69 server tests.
+
+### S12, W8, U11 — small tasks
+
+- [ ] S12. Data tab, Translation card: it says how many names wait. Download the file: it has a list `names`. Fill one `ru`, import the file: the entry has that Russian name, and the summary says "1 name stored".
+- [ ] W8. Search for the name of a spell list in the header: it is listed under Spells and opens a page that shows the list.
+- [ ] U11. Write a session log with a number in a campaign, then add a feature to a character of that campaign: the new entry of its Progression History has that session number, marked "from the session log". Type another number: the mark goes.
+
+Decided: S12 leaves out names of entries that a player owns; U11 takes the number also from a log players cannot see yet. U11's rule is replaced by the owner's design of the same day (U13: by the date of the log).
+
 
 ## Closed on 2026-12-04, steps kept for reference
 
