@@ -1,0 +1,115 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-3:refs/remotes/origin/wave-3 &&
+git checkout -b u14-give-character origin/wave-3` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` sections 3 (roles and visibility), 10.2, 10.5 and 15.8; the rows U1, U2, U3a and F6 of the "Done" table; `setOwner` in `server/src/routers/entity.ts`, the invites in `server/src/routers/system.ts`, `server/src/routers/auth.ts` and `server/src/db/schema.ts`, `web/src/pages/People.tsx`, `web/src/components/CharacterList.tsx`, the controls block, "Sheet settings" and `ReadMeta` in `web/src/components/EntityEditor.tsx`, `SheetViews.tsx`, how a new character is made in `web/src/pages/System.tsx`, `server/test/character-ux.test.ts`, `server/test/security-accounts.test.ts` and `e2e/u2-character-list.spec.ts`.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks built, with their file names). The
+app is live at a public address with real accounts, so treat every rule about who may see what
+as a rule that real players will test.
+
+## Task U14: giving a character to a player
+The DM of the live site could not find how to give characters to the players. The choice
+exists (`entity.setOwner`), but only at the bottom of the Basic Info page, in Edit, under
+"Sheet settings". It moves to where the DM looks for it (`PLAN.md` 15.8).
+
+What to build, all for the DM only, all through `entity.setOwner` (logged, as today):
+1. **On the sheet:** Owner is the topmost field of the pages Home, Basic Info and Stats, above
+   everything else on the page (the owner's words: "so that I would see it immediately"). For
+   the DM it is a choice of the System's members and "Nobody (DM)" that works in Read mode
+   too, without pressing Edit. The character's own player reads the name as text. It leaves
+   "Sheet settings" and the quiet line under the header. Other players never get these pages.
+2. **People tab:** under each player the list of the characters they own (name, kind, a link
+   to the sheet), with "Give a character…": a search over the System's characters, those
+   without an owner first, the ones owned by someone else marked with that name; and "Take
+   back" on each owned character (the owner becomes nobody). Giving a character that someone
+   else owns asks once before it moves.
+3. **Characters page:** a filter "No owner" next to the other filters, for the DM, and "Give
+   to…" on a card (a small menu or button that does not open the sheet), in the cards and,
+   if it fits simply, as a column the DM table can show.
+4. **A new character:** the form that makes a character lets the DM choose its owner.
+5. **Invite link:** a player invite may carry one character (chosen from those without an
+   owner when the link is made, shown on the link's row); whoever joins with the link owns it
+   at once. If the character has an owner by then or is gone, the join still works and gives
+   nothing. A new column on the invites (a table migration). The invite page shown to the
+   visitor before they join must not name the character.
+6. Giving a character does not change who else may see it. Check what an owner needs in order
+   to see their own character at all (campaign, audience) and, if a character given to a
+   member would stay invisible to them, say so to the DM at that moment with the one button
+   that fixes it, rather than changing visibility silently.
+Nothing changes in the rules: an owner sees and edits their sheet as today, a former owner
+loses it at once (their open page must lose it too: live updates send the notice already;
+check it), only the DM gives and takes back, and only to members of the System.
+
+## Tests
+Server tests: only the DM gives and takes back, only to a member; a former owner gets "not
+found" on the closed pages at once and the new one gets them; the People list holds only what
+the DM may see and is refused to a player; the invite with a character (joined, already
+owned, gone), and the visitor's view of the invite without the name; the "No owner" filter.
+Browser test: the DM gives a character from the People tab, changes the owner on top of Home
+in Read mode, takes it back; both players on phones see the sheet come and go; an invite link
+with a character.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w3-u14-give-character.spec.ts`: it must sort after the `w2-…` files and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-w4-story-beats.spec.ts` or `e2e/w2-i1-inventory.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+
+## Rules
+- Work only on the branch `u14-give-character`. Never commit or push to `main` or `wave-3`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, Class-abilities-plan.md, the mock-ups) or CLAUDE.md.
+- Database: one table migration is expected (the invites' character column): the next file is 0012. Another flow of this round also takes 0012; use it, and the coordinator renumbers at the merge. No schema change entry is expected.
+- Five other flows work at the same time, all on the character sheet: U5 (the Preview page and
+  what other players receive of a character; a "Preview fields" choice on the System), U9 (the
+  Combat page: conditions, defences, combat modifiers that change a shown stat), U12 (Spells
+  Known and a new page Memorization; `server/src/spells-known.ts`, `SpellsKnown.tsx`), U13
+  (Progression History by the date of the session log; `server/src/progression.ts`,
+  `Progression.tsx`, the Date of a session log), U14 (giving a character to a player: the
+  People tab, the Characters page, an Owner field on top of Home, Basic Info and Stats, invite
+  links) and C8 (limited uses of a feature and the buttons "Short rest" and "Long rest";
+  `ClassAbilities.tsx`, `LinksPanel.tsx`, the class file). You are U14: you meet every other flow at the top of a sheet page: keep the Owner field one small component that the pages place first, and touch the pages themselves in one line each. Keep your changes in shared
+  files (`server/src/schemas/character.ts`, `server/src/routers/entity.ts`,
+  `web/src/components/EntityEditor.tsx`, `SheetPages.tsx`, `SheetViews.tsx`, `snapshot.json`,
+  `server/src/db/schema.ts`) small and local, and put new code into new files where you can
+  (a new component per page, a new server file per mechanism), so the merge stays simple.
+- Live updates exist (`server/src/live-updates.ts`, `web/src/live.ts`): a new query of yours
+  takes `refetchInterval: liveInterval` like its neighbours, and a new area of data is added to
+  `touches()` in `web/src/live.ts` so that open pages hear of its changes. Never send content
+  over the socket.
+- The security tests keep lists of every procedure and route (`server/test/security-*.test.ts`,
+  `server/test/security-world.ts`): a new procedure must be put on them, with its test as a
+  player who may not see or do the thing, or `npm test` fails.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`, `server/src/secrets.ts`, `server/src/mentions.ts`), not by hiding
+  things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm run lint`,
+  `npm test`, `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `U14:`, then `git push -u origin u14-give-character`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.
