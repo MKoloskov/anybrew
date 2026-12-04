@@ -4,6 +4,7 @@ import { featureHeading, featurePart, type SheetPart } from '../features';
 import { useBilingual } from '../lang';
 import { tabOfType } from '../tabs';
 import { trpc, type Out, type System } from '../trpc';
+import { liveInterval } from '../live';
 import { entityMark, VisChip } from './Visibility';
 
 type LinkRow = Out['entity']['links'][number];
@@ -42,7 +43,7 @@ const PART_SECTION: Record<SheetPart, { typeKey: string; title: string }> = {
  */
 export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, canAddHolders, part }: Props) {
   const utils = trpc.useUtils();
-  const links = trpc.entity.links.useQuery({ id: entityId }, { refetchInterval: 10_000 });
+  const links = trpc.entity.links.useQuery({ id: entityId }, { refetchInterval: liveInterval });
   const refresh = () => {
     void utils.entity.links.invalidate();
     // The lists show who has what.
@@ -52,7 +53,7 @@ export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, canAd
   const unlink = trpc.entity.unlink.useMutation({ onSuccess: refresh });
   const bilingual = useBilingual();
   // Class features up to the character's level in each class come with the class; they are not links.
-  const classInfo = trpc.entity.classInfo.useQuery({ id: entityId }, { enabled: typeKey === 'character', refetchInterval: 10_000 });
+  const classInfo = trpc.entity.classInfo.useQuery({ id: entityId }, { enabled: typeKey === 'character', refetchInterval: liveInterval });
   const linked = links.data ?? [];
   const fromClasses: LinkRow[] = (classInfo.data ?? [])
     .flatMap((c) => (c.found ? c.features : []))

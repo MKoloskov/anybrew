@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import type { DB } from './db';
 import { campaignMembers, campaigns, members, partyMembers, parties } from './db/schema';
 import type { SessionUser } from './auth';
+import { afterMutation, beforeMutation } from './live-updates';
 import type { Viewer } from './visibility';
 
 export type Ctx = {
@@ -18,9 +19,22 @@ export type Ctx = {
 const t = initTRPC.context<Ctx>().create({ isDev: false });
 
 export const router = t.router;
-export const publicProcedure = t.procedure;
 
-export const authedProcedure = t.procedure.use(({ ctx, next }) => {
+/**
+ * Live updates (task D1): every mutation passes here, so what it committed is told to the open
+ * connections that may know (live-updates.ts). Nothing of it can fail or change the mutation.
+ */
+const base = t.procedure.use(async ({ ctx, type, path, getRawInput, next }) => {
+  if (type !== 'mutation') return next();
+  const was = await beforeMutation(ctx.db, path, getRawInput);
+  const result = await next();
+  afterMutation(ctx.db, path, was, result.ok ? result.data : undefined);
+  return result;
+});
+
+export const publicProcedure = base;
+
+export const authedProcedure = base.use(({ ctx, next }) => {
   if (!ctx.user) throw new TRPCError({ code: 'UNAUTHORIZED' });
   return next({ ctx: { ...ctx, user: ctx.user } });
 });

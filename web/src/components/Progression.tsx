@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { trpc, type Out } from '../trpc';
+import { liveInterval } from '../live';
 
 type Entry = Out['progression']['list']['entries'][number];
 
@@ -39,7 +40,7 @@ type Props = { entityId: string; systemId: string; isDm: boolean; editing: boole
 
 export function Progression({ entityId, systemId, isDm, editing }: Props) {
   const utils = trpc.useUtils();
-  const page = trpc.progression.list.useQuery({ id: entityId }, { refetchInterval: 10_000 });
+  const page = trpc.progression.list.useQuery({ id: entityId }, { refetchInterval: liveInterval });
   const refresh = () => void utils.progression.list.invalidate({ id: entityId });
   const setSession = trpc.progression.setSession.useMutation({ onSuccess: refresh });
   const setNote = trpc.progression.setNote.useMutation({ onSuccess: refresh });

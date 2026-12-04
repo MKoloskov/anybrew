@@ -1,5 +1,6 @@
 import { useBilingual } from '../lang';
 import { trpc, type Entity, type Out, type System } from '../trpc';
+import { liveInterval } from '../live';
 import { AddLink } from './LinksPanel';
 import { PanelLink, SidePanel } from './SidePanel';
 import { entityMark, VisChip } from './Visibility';
@@ -55,7 +56,7 @@ export function SpellsKnown<N extends Node>({ system, entity: e, editing, groups
 
 function SpellList({ system, entity: e, editing }: { system: System; entity: Entity; editing: boolean }) {
   const utils = trpc.useUtils();
-  const links = trpc.entity.links.useQuery({ id: e.id }, { refetchInterval: 10_000 });
+  const links = trpc.entity.links.useQuery({ id: e.id }, { refetchInterval: liveInterval });
   const classInfo = trpc.entity.classInfo.useQuery({ id: e.id }, { enabled: e.canEdit && editing });
   const refresh = () => {
     void utils.entity.links.invalidate();

@@ -4,6 +4,7 @@ import { PictureViewer } from '../components/Gallery';
 import { EmptyState } from '../components/Icons';
 import { RichTextEditor, RichTextView } from '../components/RichText';
 import { trpc, type Out, type System } from '../trpc';
+import { liveInterval } from '../live';
 
 // Player Requests (PLAN.md 10.4): a player writes to the DM in a thread, the DM answers and resolves it.
 // Two folders for both sides: Open and Archive. The server sends a player only their own requests.
@@ -188,7 +189,7 @@ function Composer({
 
 export function RequestsTab({ system, requestId }: { system: System; requestId?: string }) {
   const isDm = system.role === 'dm';
-  const list = trpc.request.list.useQuery({ systemId: system.id }, { refetchInterval: 10_000 });
+  const list = trpc.request.list.useQuery({ systemId: system.id }, { refetchInterval: liveInterval });
   const [folder, setFolder] = useState<Folder>('open');
   const rows = list.data ?? [];
   const selected = rows.find((r) => r.id === requestId);
@@ -347,7 +348,7 @@ function NewRequest({ system }: { system: System }) {
 function Thread({ requestId, system }: { requestId: string; system: System }) {
   const utils = trpc.useUtils();
   const [, navigate] = useLocation();
-  const request = trpc.request.get.useQuery({ id: requestId }, { refetchInterval: 10_000, retry: false });
+  const request = trpc.request.get.useQuery({ id: requestId }, { refetchInterval: liveInterval, retry: false });
   const refresh = () => Promise.all([utils.request.get.invalidate({ id: requestId }), utils.request.list.invalidate(), utils.request.waiting.invalidate()]);
   const reply = trpc.request.reply.useMutation();
   // The picture opened large: the pictures of its message, and which of them.

@@ -16,6 +16,7 @@ import { LangProvider, useBilingual, type Lang } from '../lang';
 import { ENTITY_TABS, type EntityTabDef } from '../tabs';
 import { useTheme, type ThemeChoice } from '../theme';
 import { trpc, type System } from '../trpc';
+import { liveInterval, useLive } from '../live';
 import { DataTab } from './Data';
 import { PeopleTab } from './People';
 import { RequestsTab } from './Requests';
@@ -26,11 +27,13 @@ export function SystemPage({ systemId, tab, entityId, page, user }: Props) {
   const utils = trpc.useUtils();
   const [, navigate] = useLocation();
   const [theme, setTheme] = useTheme();
-  // Polling stands in for live updates until phase 5: other people's changes appear within 10 seconds.
-  const system = trpc.system.get.useQuery({ systemId }, { refetchInterval: 10_000 });
+  // Live updates (task D1): the server tells this page what to ask for again; the queries marked
+  // `liveInterval` are asked slowly besides, and every 10 seconds while the connection is down.
+  useLive(systemId);
+  const system = trpc.system.get.useQuery({ systemId }, { refetchInterval: liveInterval });
   const systems = trpc.system.list.useQuery();
   // Open requests whose last message is from the other side.
-  const waiting = trpc.request.waiting.useQuery({ systemId }, { refetchInterval: 10_000 });
+  const waiting = trpc.request.waiting.useQuery({ systemId }, { refetchInterval: liveInterval });
   const createSystem = trpc.system.create.useMutation({
     onSuccess: async ({ systemId: id }) => {
       await utils.system.list.invalidate();
@@ -206,7 +209,7 @@ function EntityTab({ system, entityId, def }: EntityTabProps) {
   const { key: tab, typeKey, noun, plural } = def;
   const utils = trpc.useUtils();
   const [, navigate] = useLocation();
-  const list = trpc.entity.list.useQuery({ systemId: system.id, typeKey }, { refetchInterval: 10_000 });
+  const list = trpc.entity.list.useQuery({ systemId: system.id, typeKey }, { refetchInterval: liveInterval });
   const [name, setName] = useState('');
   const create = trpc.entity.create.useMutation({
     onSuccess: async ({ id }) => {

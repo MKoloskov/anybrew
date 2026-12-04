@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useBilingual } from '../lang';
 import { trpc, type Out } from '../trpc';
+import { liveInterval } from '../live';
 import { FillFromTables } from './ClassFills';
 
 export type ClassPick = { classId: string; subclass: string | null; level: number };
@@ -24,7 +25,7 @@ export function ClassesInput({ entityId, systemId, value, disabled, onSave: save
     save(next);
   };
   const rules = trpc.entity.list.useQuery({ systemId, typeKey: 'rule' });
-  const info = trpc.entity.classInfo.useQuery({ id: entityId }, { refetchInterval: 10_000 });
+  const info = trpc.entity.classInfo.useQuery({ id: entityId }, { refetchInterval: liveInterval });
   const bilingual = useBilingual();
   const classes = (rules.data ?? []).filter((r) => r.isClass);
   const free = classes.filter((c) => !picks.some((p) => p.classId === c.id));
