@@ -279,34 +279,33 @@ describe('who can see it, for the DM-only style (V4)', () => {
     await dm.entity.link({ fromId: hero.id, kind: 'owns', toId: secretItem.id, data: {} });
     await dm.entity.link({ fromId: hero.id, kind: 'owns', toId: sharedItem.id, data: {} });
 
-    // A class with one feature, taken by the hero: class features travel through classInfo.
+    // A class with one feature, taken by the hero and given the feature by the DM.
     const cls = await dm.entity.create({ systemId, typeKey: 'rule', name: 'Wizard' });
     await dm.entity.setModules({ id: cls.id, modules: [CLASS_MODULE] });
     const feature = await dm.entity.create({ systemId, typeKey: 'feature', name: 'Arcane Recovery' });
     await dm.entity.setField({ id: feature.id, fieldId: 'ftype', value: 'Class feature' });
     await dm.entity.setField({ id: feature.id, fieldId: 'class', value: 'Wizard' });
     await dm.entity.setField({ id: hero.id, fieldId: 'classes', value: [{ classId: cls.id, subclass: null, level: 1 }] });
+    await dm.classAbility.add({ id: hero.id, classId: cls.id, part: 'class' });
 
     // The DM: every row says who can see it.
     const dmRows = await dm.entity.list({ systemId });
     expect(dmRows.find((r) => r.id === secretItem.id)!.visibility).toEqual({ all: false, players: [], parties: [] });
     expect(dmRows.find((r) => r.id === sharedItem.id)!.visibility).toEqual(chosen);
     const dmLinks = await dm.entity.links({ id: hero.id });
-    expect(dmLinks).toHaveLength(2);
+    expect(dmLinks).toHaveLength(3);
     expect(dmLinks.find((l) => l.other.id === sharedItem.id)!.other.seenBy).toEqual({ ownerId: null, visibility: chosen });
-    const dmClass = await dm.entity.classInfo({ id: hero.id });
-    expect(dmClass[0]!.found && dmClass[0]!.features[0]!.seenBy).toEqual({ ownerId: null, visibility: all });
+    expect(dmLinks.find((l) => l.other.id === feature.id)!.other.seenBy).toEqual({ ownerId: null, visibility: all });
 
     // A player: no audience anywhere, so no name of another player leaks through a row.
     const rows = await alice.entity.list({ systemId });
     expect(rows.length).toBeGreaterThan(0);
     for (const r of rows) expect(r.visibility).toBeUndefined();
     const links = await alice.entity.links({ id: hero.id });
-    expect(links.map((l) => l.other.name)).toEqual(['Rope']);
+    expect(links.map((l) => l.other.name).sort()).toEqual(['Arcane Recovery', 'Rope']);
     for (const l of links) expect(l.other.seenBy).toBeUndefined();
     const info = await alice.entity.classInfo({ id: hero.id });
-    expect(info[0]!.found && info[0]!.features).toHaveLength(1);
-    for (const c of info) if (c.found) for (const f of c.features) expect(f.seenBy).toBeUndefined();
+    expect(info[0]!.found).toBe(true);
     expect(JSON.stringify([rows, links, info])).not.toContain(bob.userId());
   });
 });

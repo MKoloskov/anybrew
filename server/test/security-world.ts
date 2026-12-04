@@ -272,7 +272,7 @@ export async function securityWorld() {
     data: { overrides: { name: mark('BORIN-COPY-NAME', 'bob'), values: { itype: mark('BORIN-COPY-TYPE'), description: '<p>Frayed.</p>' + block('dm', mark('BORIN-COPY-BLOCK')) } } },
   });
   await dm.entity.link({ fromId: borin, kind: 'owns', toId: hiddenItem, data: { note: mark('BORIN-HIDDEN-ITEM-NOTE') } });
-  await bob.entity.link({ fromId: borin, kind: 'has', toId: wind });
+  await dm.entity.link({ fromId: borin, kind: 'has', toId: wind });
   await dm.entity.link({ fromId: borin, kind: 'has', toId: hiddenFeature });
   await bob.entity.link({ fromId: borin, kind: 'knows', toId: fireball, data: { note: mark('BORIN-SPELL-NOTE', 'bob') } });
   await dm.entity.link({ fromId: borin, kind: 'knows', toId: hiddenSpell, data: { note: mark('BORIN-HIDDEN-SPELL-NOTE') } });

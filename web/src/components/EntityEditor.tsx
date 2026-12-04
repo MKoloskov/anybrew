@@ -116,6 +116,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
     void utils.entity.links.invalidate();
     // A class, a level or a class feature may have changed what the classes give.
     void utils.entity.classInfo.invalidate();
+    // And what the Add panel of the class abilities offers (C6).
+    void utils.classAbility.offered.invalidate();
     // The mapping of a class table, and what it proposes, may have just been saved or the table edited.
     void utils.entity.classFillOptions.invalidate();
     // A glossary term may have just been edited; labels everywhere read from the glossary.
@@ -747,6 +749,7 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
               systemId={e.systemId}
               typeKey={e.typeKey}
               canEdit={e.canEdit && editing}
+              isDm={isDm}
               canAddHolders={false}
               part={sheet.current.part}
             />
@@ -804,7 +807,7 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
       {e.typeKey === 'item' && e.values.oneoff === true && <OneOffNote id={e.id} isDm={isDm} onChanged={refresh} />}
 
       {['character', 'feature', 'spell', 'item'].includes(e.typeKey) && (
-        <LinksPanel system={system} entityId={e.id} systemId={e.systemId} typeKey={e.typeKey} canEdit={e.canEdit && editing} canAddHolders={isDm && editing} />
+        <LinksPanel system={system} entityId={e.id} systemId={e.systemId} typeKey={e.typeKey} canEdit={e.canEdit && editing} isDm={isDm} canAddHolders={isDm && editing} />
       )}
 
       {e.typeKey === 'spell' && <SpellInLists system={system} spellId={e.id} canEdit={isDm && editing} />}

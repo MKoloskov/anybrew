@@ -82,7 +82,7 @@ describe('progression history is recorded', () => {
     const spell = await make('spell', 'Prog Firebolt');
     const item = await make('item', 'Prog Rope');
 
-    const featLink = (await alice.entity.link({ fromId: sheet, kind: 'has', toId: feat })).id;
+    const featLink = (await dm.entity.link({ fromId: sheet, kind: 'has', toId: feat })).id;
     const spellLink = (await alice.entity.link({ fromId: sheet, kind: 'knows', toId: spell })).id;
     // An item is not progression, nor is changing the data of a link.
     await alice.entity.link({ fromId: sheet, kind: 'owns', toId: item });
@@ -114,7 +114,7 @@ describe('progression history is recorded', () => {
   it('keeps the name as it was after a rename and a delete', async () => {
     const { dm, alice, sheet, make } = await setup();
     const feat = await make('feature', 'Prog Old Name');
-    await alice.entity.link({ fromId: sheet, kind: 'has', toId: feat });
+    await dm.entity.link({ fromId: sheet, kind: 'has', toId: feat });
     await dm.entity.rename({ id: feat, name: 'Prog New Name' });
     let [entry] = (await alice.progression.list({ id: sheet })).entries;
     expect(entry).toMatchObject({ name: 'Prog Old Name', subjectId: feat, level: 0 });
@@ -155,7 +155,7 @@ describe('progression history is recorded', () => {
     const { dm, alice, bob, fighter, sheet, make } = await setup();
     await alice.entity.setField({ id: sheet, fieldId: 'classes', value: [{ classId: fighter, subclass: null, level: 1 }] });
     const feat = await make('feature', 'Prog Open Feat');
-    await alice.entity.link({ fromId: sheet, kind: 'has', toId: feat });
+    await dm.entity.link({ fromId: sheet, kind: 'has', toId: feat });
     expect((await alice.progression.list({ id: sheet })).entries).toHaveLength(2);
 
     // Bob cannot see the character at all, then sees it without the page.
@@ -215,8 +215,8 @@ describe('progression history is recorded', () => {
 
   it('the Session value, a note and the hidden mark are set by the owner and the DM', async () => {
     const { dm, alice, sheet, make } = await setup();
-    await alice.entity.link({ fromId: sheet, kind: 'has', toId: await make('feature', 'Prog One') });
-    await alice.entity.link({ fromId: sheet, kind: 'has', toId: await make('feature', 'Prog Two') });
+    await dm.entity.link({ fromId: sheet, kind: 'has', toId: await make('feature', 'Prog One') });
+    await dm.entity.link({ fromId: sheet, kind: 'has', toId: await make('feature', 'Prog Two') });
     const [two, one] = (await alice.progression.list({ id: sheet })).entries.map((e) => e.id) as [number, number];
 
     await alice.progression.setSession({ id: one, session: 4 });
@@ -270,7 +270,7 @@ describe('progression history is recorded', () => {
     const feat = await make('feature', 'Prog Travels');
     await alice.entity.setField({ id: sheet, fieldId: 'classes', value: [{ classId: fighter, subclass: null, level: 1 }] });
     await alice.entity.setField({ id: sheet, fieldId: 'classes', value: [{ classId: fighter, subclass: null, level: 2 }] });
-    await alice.entity.link({ fromId: sheet, kind: 'has', toId: feat });
+    await dm.entity.link({ fromId: sheet, kind: 'has', toId: feat });
     const before = (await dm.progression.list({ id: sheet })).entries;
     await dm.progression.setSession({ id: before[0]!.id, session: 7 });
     expect(before.map((e) => e.sessionFromLog)).toEqual([false, false, false]);

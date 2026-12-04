@@ -64,27 +64,32 @@ test('classes: a class file is reviewed and imported, then taken on a character 
   await expect(dm.locator('.sheet-row', { hasText: 'Save – INT' }).getByRole('checkbox')).toBeChecked();
   await expect(dm.locator('.sheet-row', { hasText: 'Save – STR' }).getByRole('checkbox')).not.toBeChecked();
 
-  // Class features up to level 2 on Class Abilities; the Evoker's on Subclass Abilities, without the
-  // Diviner's; nothing of level 4 yet.
+  // The class gives no abilities by itself (C6): the DM adds them, which w3-c6-class-abilities.spec.ts
+  // follows. In Edit the Add panel offers the class features up to level 2, and nothing of level 4 yet.
   await openPage(dm, 'Class Abilities');
   const features = dm.locator('[data-links="Class features"]');
-  await expect(features.locator('[data-link="Spellcasting"]')).toContainText('from class');
-  await expect(features.locator('[data-link="Sculpt Spells"]')).toHaveCount(0);
-  await expect(features.locator('[data-link="Ability Score Improvement"]')).toHaveCount(0);
-  await expect(features.getByText('Alternate Wizard features')).toBeVisible();
-  await openPage(dm, 'Subclass Abilities');
-  const subclass = dm.locator('[data-links="Subclass features"]');
-  await expect(subclass.locator('[data-link="Sculpt Spells"]')).toContainText('from class');
-  await expect(subclass.locator('[data-link="Portent"]')).toHaveCount(0);
-  await expect(subclass.locator('[data-link="Spellcasting"]')).toHaveCount(0);
+  await expect(features.locator('[data-link="Spellcasting"]')).toHaveCount(0);
+  await openPage(dm, 'Class Abilities', true);
+  const offered = features.locator('[data-ability-block="Alternate Wizard"]');
+  await expect(offered.locator('li[data-ability="Spellcasting"]')).toBeVisible();
+  await expect(offered.locator('li[data-ability="Sculpt Spells"]')).toHaveCount(0);
+  await expect(offered.locator('li[data-ability="Ability Score Improvement"]')).toHaveCount(0);
+  await expect(features.locator('[data-link="Spellcasting"]')).toHaveCount(0);
+  // The Evoker's on Subclass Abilities, without the Diviner's.
+  await openPage(dm, 'Subclass Abilities', true);
+  const subclass = dm.locator('[data-links="Subclass features"]').locator('[data-ability-block="Alternate Wizard"]');
+  await expect(subclass.locator('li[data-ability="Sculpt Spells"]')).toBeVisible();
+  await expect(subclass.locator('li[data-ability="Portent"]')).toHaveCount(0);
+  await expect(subclass.locator('li[data-ability="Spellcasting"]')).toHaveCount(0);
 
-  // Level 4 brings the next feature in by itself.
+  // Level 4 puts the next feature into the panel; still nothing is added by itself.
   await openPage(dm, 'Basic Info', true);
   await level.fill('4');
   await level.blur();
   await expect(wizard).toContainText('Cantrips Known: 4');
-  await openPage(dm, 'Class Abilities');
-  await expect(features.locator('[data-link="Ability Score Improvement"]')).toBeVisible();
+  await openPage(dm, 'Class Abilities', true);
+  await expect(offered.locator('li[data-ability="Ability Score Improvement"]')).toBeVisible();
+  await expect(features.locator('[data-link="Ability Score Improvement"]')).toHaveCount(0);
   await openPage(dm, 'Basic Info');
   await classes.scrollIntoViewIfNeeded();
   await dm.screenshot({ path: path.join(shots, 'class-on-sheet.png'), fullPage: true });
