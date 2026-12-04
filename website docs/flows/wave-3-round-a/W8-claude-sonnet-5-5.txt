@@ -1,0 +1,88 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-3:refs/remotes/origin/wave-3 &&
+git checkout -b w8-search-types origin/wave-3` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` section 4.8; `server/src/search.ts`, `server/src/routers/search.ts`, `web/src/components/GlobalSearch.tsx`, `web/src/tabs.ts` (`tabOfType`), `server/test/search.test.ts`, `e2e/w2-w7-global-search.spec.ts`; how a spell list is opened today (`web/src/components/SpellLists.tsx`, the Spells tab) and a session log and a story beat (`StoryTab.tsx`, `StorySessions.tsx`).
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks built, with their file names). The
+app is live at a public address with real accounts, so treat every rule about who may see what
+as a rule that real players will test.
+
+## Task W8: global search results for types without a tab
+What exists today: the search field in the header finds entries the caller may see and groups
+the results by type. A result of a type that has no tab of its own (a spell list; possibly
+others: check every entry type in `server/src/schemas`, such as `session`, `storybeat`,
+`component`, `quality`) is counted under "All" but not listed, and would open under Notes.
+
+What to build:
+1. Every result is listed. A type without its own tab is shown under the tab that shows it: a
+   spell list under Spells, a session log and a story beat under Story (check what they do
+   today and fix only what is wrong). Types with no screen at all (`component`, `quality`:
+   crafting data without a tab) are listed under a last group "Other".
+2. A result opens where the entry is shown: a spell list opens the Spells tab filtered or
+   filed by that list, or its own page there, whichever exists; a type with no screen opens the
+   plain entry page.
+3. The filter by type and the counts agree with what is listed: the count of "All" is the sum
+   of the groups.
+4. Nothing changes in who may find what: the search still reads only through the visibility
+   filter.
+
+Out of scope: new screens for crafting data (task L5), ranking, searching requests.
+
+## Tests
+Server test: a spell list (and each other type you fixed) is found, with the right group, by a
+DM and by a player who may see it, and not by one who may not. Browser test: as the DM search
+for a spell list by name, see it listed under Spells, open it and land on a page that shows it.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w3-w8-search-types.spec.ts`: it must sort after the `w2-…` files and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-w4-story-beats.spec.ts` or `e2e/w2-i1-inventory.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+
+## Rules
+- Work only on the branch `w8-search-types`. Never commit or push to `main` or `wave-3`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, Class-abilities-plan.md) or CLAUDE.md.
+- Database: no database change.
+- Six other flows work at the same time: F6 (a security review that adds server tests and small
+  fixes anywhere on the server), C6 (class abilities added by hand: the feature panels of the
+  character sheet, `entity.link` and `unlink`, the class file import), D1 (live updates over
+  WebSocket: `server/src/server.ts`, the `refetchInterval` options of the web queries), D2 (a DM
+  table on the Characters page), S12 (`server/src/routers/translation.ts`), W8 (`server/src/search.ts`,
+  `GlobalSearch.tsx`), U11 (`server/src/progression.ts`). You are W8: nobody else changes your files, except F6, which may add a check in `search.ts`. Keep your changes in shared
+  files (`server/src/routers/entity.ts`, `web/src/components/EntityEditor.tsx`, `snapshot.json`,
+  `server/src/db/schema.ts`) small and local, and put new code into new files where you can, so
+  the merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`, `server/src/secrets.ts`, `server/src/mentions.ts`), not by hiding
+  things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm run lint`,
+  `npm test`, `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `W8:`, then `git push -u origin w8-search-types`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

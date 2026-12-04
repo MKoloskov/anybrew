@@ -1,0 +1,92 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-3:refs/remotes/origin/wave-3 &&
+git checkout -b u11-progression-session origin/wave-3` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` section 10.2 (page 11) and 4.5; `server/src/progression.ts`, `server/src/routers/progression.ts`, `web/src/components/Progression.tsx`, `server/src/schemas/session.ts`, `server/src/sessions.ts`, `server/test/progression.test.ts`, `server/test/sessions.test.ts`, `e2e/w2-u8-progression.spec.ts`.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks built, with their file names). The
+app is live at a public address with real accounts, so treat every rule about who may see what
+as a rule that real players will test.
+
+## Task U11: the Session of a progression entry comes from the session logs
+What exists today: the app records an entry in a character's Progression History when a level,
+class, feature, spell or talent changes. The owner and the DM type its Session number by hand.
+Session logs exist as entries with a Session number, filed under campaigns.
+
+What to build:
+1. When an entry is recorded and the character is filed under at least one campaign, its
+   Session is filled with the highest Session number among the session logs (not deleted)
+   filed under any of the character's campaigns at that moment. Without such a log it stays
+   empty, as today.
+2. Decided: only the number is taken, also from a log the player cannot see yet. A number is
+   all that is stored; no link to the log and no name.
+3. A Session typed by hand always wins and is never overwritten. The page shows quietly which
+   numbers were filled by the app ("from the session log"), for example by storing how the
+   Session was set; choose the smallest change to the `progression` table that does it, or
+   none if a hand edit can be told apart without it.
+4. A button for the DM on the page, "Fill empty sessions", is NOT wanted: entries recorded
+   before this change keep their empty Session.
+
+Out of scope: linking an entry to a log, changing entries when a log's number changes later,
+the session number of story beats.
+
+## Tests
+Server tests: an entry gets the number of the newest log of the character's campaign; a
+character of two campaigns takes the highest; a character without a campaign and a campaign
+without logs give an empty Session; a deleted log is not counted; a hand-typed Session stays;
+a copy and a restore keep what was stored. Browser test: as the DM make a session log with a
+number in a campaign, add a feature to a character of that campaign, and see that number on
+the new entry of its Progression History.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w3-u11-progression-session.spec.ts`: it must sort after the `w2-…` files and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-w4-story-beats.spec.ts` or `e2e/w2-i1-inventory.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+
+## Rules
+- Work only on the branch `u11-progression-session`. Never commit or push to `main` or `wave-3`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, Class-abilities-plan.md) or CLAUDE.md.
+- Database: at most one small table migration on `progression` (use `npm run db:generate -w server`; the next file is 0011, and the coordinator renumbers it at the merge if another flow took that number). None if you can do without.
+- Six other flows work at the same time: F6 (a security review that adds server tests and small
+  fixes anywhere on the server), C6 (class abilities added by hand: the feature panels of the
+  character sheet, `entity.link` and `unlink`, the class file import), D1 (live updates over
+  WebSocket: `server/src/server.ts`, the `refetchInterval` options of the web queries), D2 (a DM
+  table on the Characters page), S12 (`server/src/routers/translation.ts`), W8 (`server/src/search.ts`,
+  `GlobalSearch.tsx`), U11 (`server/src/progression.ts`). You are U11: you meet C6 in `server/src/progression.ts` (it adds the class and level gained to the entry of an added feature); keep to the part that sets the Session. Keep your changes in shared
+  files (`server/src/routers/entity.ts`, `web/src/components/EntityEditor.tsx`, `snapshot.json`,
+  `server/src/db/schema.ts`) small and local, and put new code into new files where you can, so
+  the merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`, `server/src/secrets.ts`, `server/src/mentions.ts`), not by hiding
+  things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm run lint`,
+  `npm test`, `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `U11:`, then `git push -u origin u11-progression-session`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

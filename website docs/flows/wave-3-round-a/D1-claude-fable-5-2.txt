@@ -1,0 +1,114 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-3:refs/remotes/origin/wave-3 &&
+git checkout -b d1-live-updates origin/wave-3` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` section 2 ("Change log"), section 3 (the hard rule), 4.6 and the "Live updates" row of section 8; `server/src/server.ts`, `server/src/trpc.ts`, `server/src/auth.ts` (sessions), `server/src/visibility.ts`, `logChange` and the mutations of `server/src/routers/entity.ts`, `server/src/routers/request.ts`, `web/src/trpc.ts`, `web/src/main.tsx`, every use of `refetchInterval` in `web/src`, `web/vite.config.ts` (the dev proxy), `deploy/Caddyfile` and `Dockerfile`.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks built, with their file names). The
+app is live at a public address with real accounts, so treat every rule about who may see what
+as a rule that real players will test.
+
+## Task D1: live updates over WebSocket
+What exists today: the web app asks the server again every 10 seconds (`refetchInterval: 10_000`
+on about a dozen queries), so another person's change shows up within 10 seconds.
+
+What to build:
+1. One WebSocket endpoint on the same Fastify server (`/api/live`; the package
+   `@fastify/websocket` is the expected choice), open only to a logged-in session (the same
+   cookie as the API; an unauthenticated or cross-site connection is refused, check the Origin),
+   for one System the person is a member of.
+2. Decided, for safety: the socket carries NO content. After a change is committed, the server
+   sends a short notice of what to ask for again: which entry (its id and type), or which
+   list, or "requests". The browser then invalidates the matching tRPC queries, and the values
+   travel through the existing filtered procedures. So the visibility filter stays the only
+   place where content is decided.
+3. A notice itself must not reveal a hidden entry: a notice about an entry goes only to
+   connections whose person may see that entry at all (DM: all of the System; a player: by the
+   same rule the list uses). A change to who may see an entry reaches both those who gain and
+   those who lose it, so that it appears or disappears. A request notice goes to its player and
+   the DMs only. When in doubt, send the coarser notice ("the list of this type changed") to
+   the people who may see that list, never the finer one to more people.
+4. Every mutation that changes what someone else sees sends its notice: field edits, undo,
+   links and link data (inventory, spells, features), create, delete, restore, visibility and
+   owner changes, class changes with their fills, progression entries, story order, request
+   messages and status, System settings such as card fields and saved views. Find one place to
+   hook (the change log write, plus the few mutations that do not log) rather than a call in
+   every mutation.
+5. In the browser: one connection per open System, reconnecting with a growing delay; while it
+   is connected the 10-second refresh of each query is replaced by the notices plus a slow
+   safety refresh (60 seconds); while it is not connected the app falls back to the 10 seconds
+   of today, and after a reconnect everything is asked for once. A person's own change does
+   not make their open editor lose the cursor or a half-typed value: look at how the editors
+   handle a refetch today (the table editor guards against an older answer, task F24) and keep
+   that behaviour.
+6. A session that ends (logout, password reset by the DM, removal from the System) closes its
+   connections. Limit the connections per account and the size of a message; ignore anything
+   the browser sends except a ping.
+7. It must work in development (`web/vite.config.ts` proxy with WebSocket), in the browser
+   tests, and behind Caddy on the site (Caddy passes WebSockets without settings; check that
+   nothing in `deploy/` needs a change and say so).
+
+Out of scope: sending values over the socket, presence ("who is looking"), the DM summary
+table (D2, another flow of this round), the VTT.
+
+## Tests
+Server tests with a real socket against the test server: refused without a session and for a
+System the person is not in; a DM and the owner get a notice for a field edit; a player who may
+not see the entry gets nothing, also for its links, deletion and restore; opening an entry to a
+player sends them a notice, closing it too; a request notice reaches only its player and the
+DMs; a removed player's socket is closed; no notice carries a name or a value. Browser test:
+two people in two contexts, one changes a number on a sheet, the other sees it within three
+seconds without a reload; a player sees a newly opened page appear.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w3-d1-live-updates.spec.ts`: it must sort after the `w2-…` files and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-w4-story-beats.spec.ts` or `e2e/w2-i1-inventory.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+
+## Rules
+- Work only on the branch `d1-live-updates`. Never commit or push to `main` or `wave-3`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, Class-abilities-plan.md) or CLAUDE.md.
+- Database: no database change.
+- Six other flows work at the same time: F6 (a security review that adds server tests and small
+  fixes anywhere on the server), C6 (class abilities added by hand: the feature panels of the
+  character sheet, `entity.link` and `unlink`, the class file import), D1 (live updates over
+  WebSocket: `server/src/server.ts`, the `refetchInterval` options of the web queries), D2 (a DM
+  table on the Characters page), S12 (`server/src/routers/translation.ts`), W8 (`server/src/search.ts`,
+  `GlobalSearch.tsx`), U11 (`server/src/progression.ts`). You are D1: you touch one line in many web components (`refetchInterval`); change only that option there, through one shared helper, so the other flows' edits to the same files merge cleanly. You are merged last in the round. Keep your changes in shared
+  files (`server/src/routers/entity.ts`, `web/src/components/EntityEditor.tsx`, `snapshot.json`,
+  `server/src/db/schema.ts`) small and local, and put new code into new files where you can, so
+  the merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`, `server/src/secrets.ts`, `server/src/mentions.ts`), not by hiding
+  things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm run lint`,
+  `npm test`, `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `D1:`, then `git push -u origin d1-live-updates`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

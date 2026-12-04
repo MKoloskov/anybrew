@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — TODOs
 
-Last updated: 2026-12-04 (F1 merged into `main`; all owner checks closed; `multi-plan.md` became `PLAN.md` section 14; wave 3 planned; F26 added; F22 done; F6 and F16 raised, because the site now has accounts the PC does not have).
+Last updated: 2026-12-04 (F1 merged into `main`; all owner checks closed; `multi-plan.md` became `PLAN.md` section 14; the site is the master of the data; F26 done; wave 3 planned and round A started: F6, C6, D1, D2, S12, W8, U11; F22 and L4 done; A2 approved).
 The single list of open work for this project. Every new task goes here, not into other files.
 One exception (owner, 2026-11-27): the owner's checks of what is built are in `Test-plan.md`, with their steps. A new owner check goes there, not here; a fault found by a check becomes a task here.
 First filled from `PLAN.md`, the README and the Chronica import documents; the code itself was not audited, so a task marked "check" may turn out to be done.
@@ -31,9 +31,9 @@ A new task gets the next free number in its section. A finished task is moved to
 
 ## Wave 3: class abilities, the security review, the DM table (planned 2026-12-04)
 
-Planned on the owner's word of 2026-12-04 ("the next wave, several tasks at once"). Not started: the owner says when. The wave branch is `wave-3`, made from `main`. Each task is one cloud flow on its own branch from `wave-3`, squash-merged back by the coordinator (`CLAUDE.md` Rule 6; how a round is run: `PLAN.md` section 14). The tasks keep their rows and ratings in their sections below; this is only the order. A round starts when the round before it is merged. The owner looks at the whole wave at the end; the wave reaches `main`, and then the site, on the owner's word.
+Planned on the owner's word of 2026-12-04 ("the next wave, several tasks at once"). Round A was started the same day, on the owner's word. The wave branch is `wave-3`, made from `main`. Each task is one cloud flow on its own branch from `wave-3`, squash-merged back by the coordinator (`CLAUDE.md` Rule 6; how a round is run: `PLAN.md` section 14). The tasks keep their rows and ratings in their sections below; this is only the order. A round starts when the round before it is merged. The owner looks at the whole wave at the end; the wave reaches `main`, and then the site, on the owner's word.
 
-**Round A — eight flows side by side:**
+**Round A — seven flows side by side, started 2026-12-04** (prompts in `website docs/flows/wave-3-round-a`):
 
 | Task | What | Model | Meets others in |
 |---|---|---|---|
@@ -44,7 +44,6 @@ Planned on the owner's word of 2026-12-04 ("the next wave, several tasks at once
 | S12 | Russian names of entries in the translation file. | Sonnet 5.5 | `routers/translation.ts`. |
 | W8 | Global search lists results of types without a tab. | Sonnet 5.5 | `search.ts`, `GlobalSearch.tsx`. |
 | U11 | Session of a progression entry filled from the session logs. | Sonnet 5.5 | `progression.ts`. |
-| L4 | Convert an NPC to a player character and back: check whether it exists, build what is missing. | Sonnet 5.5 | Sheet settings. |
 
 **Round B — three flows, after round A:**
 
@@ -63,13 +62,12 @@ C7 and C8 both change the feature schema, the class file and the ability row on 
 | M4 | Handbooks: the handbook page, the handbook file and its import. | Fable 5.2 | C6 to C8 |
 
 **On the PC, by the coordinator, next to the wave:**
-- F26 before anything else: the site's data is copied to the PC, so the accounts made on the site exist in two places.
+- F26, done 2026-12-04: the site's data is copied to the PC.
 - F16 before the wave is put on the site: wave 3 brings table migrations, and the site's database now holds accounts that are nowhere else.
-- C9 after round B (Alternate Wizard again, in the version 2 class file), C10 at any time. Both write live data: where they run depends on which copy is the master (see F26).
+- C9 after round B (Alternate Wizard again, in the version 2 class file), C10 at any time. Both write live data, and so does C4 (the item names of A2, approved): the site is the master, so they are done on the site, after a copy with `scripts\pull-data.ps1`.
 
 **Before the first flow starts:**
-- `Class-abilities-plan.md` is only on the branch `c6-class-abilities`. It is brought into `wave-3` with the first commit, so the flows of C6, C7, C8 and M4 can read it; that branch is then deleted.
-- The prompts are written into `website docs/flows/wave-3-round-a` and committed, as in round B of wave 2.
+- Done 2026-12-04: `Class-abilities-plan.md` is in `wave-3` (it was only on a local branch `c6-class-abilities`, which the flow of C6 now replaces), and the prompts are committed.
 
 **What to expect:**
 - Round A is about as large as round A of wave 2 (eight flows, pushed within fifteen minutes, merged in about an hour), but with three Fable flows it uses more of the account's 5-hour limit, which the flows and the coordinator share.
@@ -90,7 +88,6 @@ Wave 2 (26 tasks in three rounds) is finished and in `main` since 2026-11-28; it
 
 | ID | Task | Priority | Complexity | Model |
 |---|---|---|---|---|
-| A2 | Approve or correct the 12 item names in `Chronica Exports\English names - added at import.md` (3 are marked "?"). | P2 | 1 | Owner |
 | A3 | Set the owner of each imported character once players have accounts (the player numbers are in `Import report.md`). | P2 | 1 | Owner |
 | A4 | Look through the differences listed in `Import report.md` (for example Calissa's Armor Class has no number) and correct the sheets where needed. | P3 | 1 | Owner |
 | A5 | Upload character portraits, item pictures and the 2 maps by hand: the Chronica export held no picture files. | P4 | 1 | Owner |
@@ -101,21 +98,20 @@ Wave 2 (26 tasks in three rounds) is finished and in `main` since 2026-11-28; it
 
 ## F. Foundation (phase 0 leftovers and upkeep)
 
-Order of work (owner, 2026-11-18): structure first, hosting after, players last. Changed by the owner on 2026-11-27: hosting moves ahead. F1 and F2 follow A1 at once; the owner's PC stays the master of the live data and the server holds a restored copy until the structure is built. F16 is needed only when the live data moves to the server. F6 still comes before players are invited. Changed by the owner on 2026-11-28: the first deployment is a tech demo. The server holds an exact copy of the PC's data files (database and pictures), not a Restore import; its data may be overwritten from the PC, on the owner's word each time. The owner may invite people to the demo before F6, and F2 may wait, since nothing lives only on the site. F6, F2 and F16 come before the site becomes the master of the data. Changed on 2026-12-04: the owner invited people, so the site has accounts the PC does not have. `scripts\push-data.ps1` would now delete them: do not run it before F26. F2 stays put off on the owner's word (the content is the same on both sides). F6 and F16 are in wave 3.
+Order of work (owner, 2026-11-18): structure first, hosting after, players last. Changed by the owner on 2026-11-27: hosting moves ahead. F1 and F2 follow A1 at once; the owner's PC stays the master of the live data and the server holds a restored copy until the structure is built. F16 is needed only when the live data moves to the server. F6 still comes before players are invited. Changed by the owner on 2026-11-28: the first deployment is a tech demo. The server holds an exact copy of the PC's data files (database and pictures), not a Restore import; its data may be overwritten from the PC, on the owner's word each time. The owner may invite people to the demo before F6, and F2 may wait, since nothing lives only on the site. F6, F2 and F16 come before the site becomes the master of the data. Changed on 2026-12-04: the owner invited people, so the site has accounts the PC does not have. `scripts\push-data.ps1` would now delete them: F26 guards it since 2026-12-04, and on the owner's word of that day the site is the master of the data: content is entered on the site, and the PC holds copies. F2 stays put off on the owner's word (the content is the same on both sides). F6 and F16 are in wave 3.
 
 Order of the F tasks (owner, 2026-11-27):
 1. Wave 1, done: F8, F13, F11, F14.
 2. F17, done 2026-11-27. U4b followed, built 2026-11-27; its pictures go into both kinds of import (copy and restore).
 3. Between feature tasks: nothing left (F12, F9, F15, F19, F20, F18 and F21 done).
-4. Hosting: F1 done 2026-11-28, in `main` since 2026-12-04. Next: F26, then F6 (wave 3) and F16 (before wave 3 is put on the site). F2 put off; F25 with F16 or later.
+4. Hosting: F1 done 2026-11-28, in `main` since 2026-12-04. F26 done 2026-12-04. Next: F6 (wave 3) and F16 (before wave 3 is put on the site). F2 put off; F25 with F16 or later.
 5. Before the site becomes the master of the data (owner, 2026-11-28; before that: "before players are invited"): F6.
 6. Only when needed: F10, and F7 after U4b.
 
 | ID | Task | Priority | Complexity | Model |
 |---|---|---|---|---|
-| F26 | Copy the site's data to the PC: `scripts\pull-data.ps1` brings a consistent copy of the site's database and its picture folders into a dated folder in `X:\Campaign Manager\backups\site`, changing nothing on the site and nothing in the live data of the PC. Since 2026-12-04 the site holds accounts made there, and everything a player types there, which exist nowhere else. `push-data.ps1` gets a guard: it refuses when the site has accounts or changes the PC does not have, unless told so on purpose. With it the owner decides which copy is the master from now on: the PC (people on the site are a demo and may be overwritten), or the site (then the PC takes the site's data, content is edited on the site, and this script, run nightly, is the first backup off the server until F2). On the PC: it needs the key to the server. | P1 | 2 | Sonnet 5.5 |
 | F25 | Deployment from GitHub: a workflow, started by hand, that builds the image and restarts the site, so a deploy does not need the owner's PC. It needs a second key to the server stored in the repository's GitHub secrets, which the owner has put off (2026-11-28: "from this PC only for now"). Can be built together with F16. | P4 | 2 | Sonnet 5.5 |
-| F2 | Scheduled nightly backup (`npm run backup`) and a copy of the result to storage off the server, an S3-type object storage: the database copies and the shared `backups\uploads` picture folder (copy only new files). Put off by the owner on 2026-12-04: not needed while the content on the PC and on the site is the same; F26 covers the accounts meanwhile. | P3 | 2 | Sonnet 5.5 |
+| F2 | Scheduled nightly backup (`npm run backup`) and a copy of the result to storage off the server, an S3-type object storage: the database copies and the shared `backups\uploads` picture folder (copy only new files). Put off by the owner on 2026-12-04: not needed while the content on the PC and on the site is the same; The nightly copy of the site to the PC (F26) is the backup off the server meanwhile; this task adds storage off both. | P3 | 2 | Sonnet 5.5 |
 | F16 | Release workflow: a `release` branch that only moves forward to a checked commit of `main`; the workflow copies the database, runs the migrations as its own step, validates (`schema:audit`, a short smoke test), switches to the new version, and returns to the copy and the previous version on failure. Deployment runs from the PC only (owner, 2026-11-28), so the workflow is a script on the PC and its part on the server, not a GitHub workflow, until F25. Before wave 3 is put on the site (owner, 2026-12-04). On the PC: it needs the key to the server. | P2 | 4 | Fable 5.2 |
 | F10 | Schema migrations for removing or renaming a whole entity type. The schema check refuses such a change until this exists; build it when a type first has to go or change its key. | P4 | 3 | Fable 5.2 |
 | F6 | Security review of the visibility filter before the first real players join the live server: every endpoint, search, links, images, imports, the ZIP export and import routes (`/api/export`, `/api/import`), the request pictures, secret blocks, mentions and the global search. People are on the site since 2026-12-04, so it no longer waits: round A of wave 3 (owner, 2026-12-04). The flow reads the code, writes a test as a player for every way out of the server, fixes what is small and lists the rest. | P1 | 4 | Fable 5.2 |
@@ -125,7 +121,7 @@ Order of the F tasks (owner, 2026-11-27):
 
 | ID | Task | Priority | Complexity | Model |
 |---|---|---|---|---|
-| C4 | Rename the items of A2 in the app after approval. | P3 | 1 | Haiku 5.5 |
+| C4 | Rename the 12 items of `Chronica Exports\English names - added at import.md` in the app: approved by the owner as written on 2026-12-04 (A2), the three marked "?" too. On the site, which is the master of the data, after a copy with `scripts\pull-data.ps1`. | P3 | 1 | Haiku 5.5 |
 | C5 | Convert further class handbooks from PDF to class files and import them (one PDF per session). After C9, in the version 2 format. | P3 | 2 | Opus 5.5 (medium) |
 | C6 | Class abilities taken by hand (`PLAN.md` section 13). The automatic "from class" rows go; a character has an ability only as a link, with the class and the level gained in the link data. A feature gets "Levels gained" (a list); an ability given at several levels is offered once per level up to the character's level. Add panel on Class Abilities and Subclass Abilities in Edit: per class of the character its abilities not taken yet, "+ Add" each and "Add all up to level N"; nothing above the level. Only the DM adds and removes features on a character, every feature and not only class abilities (server rule; the general "+ Add feature" too). The class file and its import take `levels`. Progression History (U8, built) records an added feature already, so an added class ability gets its entry; check it with the class and the level gained. The full plan is `Class-abilities-plan.md`. Not built; round A of wave 3. | P2 | 3 | Fable 5.2 |
 | C7 | Choices inside an ability (`PLAN.md` 13.2): options as features of their own tied to the parent by a link `option_of`; the parent says how many to pick and at which levels; adding asks for the choice; chosen options listed under the parent; a choice of a spell or a feat is a real link to the library entry, shown under the ability (the parent says which type is chosen from); a typed "Choice" text on the character's copy only for what has no library entry, such as the ability score raised. Class file and import take `options`. After C6. | P2 | 4 | Fable 5.2 |
@@ -204,7 +200,6 @@ Also in other tasks: portrait frames (cards in U2, sheet header in U3b), d20 div
 | L1 | Schema builder: fields and groups defined in the app instead of in code. | P4 | 5 | Fable 5.2 |
 | L2 | Crafting: recipes as entities linking inputs to outputs; the screen for it. | P4 | 4 | Opus 5.5 (medium) |
 | L3 | VTT for online combat: tokens linked to sheets, real-time sync. To be planned separately. | P4 | 5 | Fable 5.2 |
-| L4 | Convert an NPC to a player character and back. Check whether it exists. | P4 | 2 | Sonnet 5.5 |
 | L5 | A screen for crafting Components and Qualities: the two entity types exist since S1 (with the links `has_quality` and `opposed_to`) but have no tab and no page list, because the tab bar is full. Decide where they are shown (with L2, crafting), then build the lists and the linking. | P4 | 3 | Opus 5.5 (medium) |
 
 ## Frozen
@@ -220,6 +215,9 @@ Not tasks until the owner asks:
 
 | ID | Task | Finished |
 |---|---|---|
+| F26 | The site is the master of the data (owner, 2026-12-04), and its data is copied to the PC. `scripts\pull-data.ps1` runs the app's own backup on the server (a consistent database copy; the server keeps the newest 30) and brings that copy and the folders `uploads` and `login-pictures` to `X:\Campaign Manager\backups\site`: the database as `anybrew-site-<time>.db` (the newest 30 kept), every picture, and a line per run in `site-backup-log.txt`. It changes nothing on the site and nothing in the data of the PC. First run: 5 accounts on the site against 1 on the PC, the copy passes SQLite's integrity check, 76 pictures. `-Install` sets up the scheduled task "AnyBrew nightly site copy" at 03:30; the owner runs that once, because the session's permission check refused it. `scripts\push-data.ps1` now refuses without `-OverwriteTheMaster` and first pulls what it would replace; the guard was read and parsed, not run. The README says all of it. In `wave-3`. | 2026-12-04 |
+| A2 | The 12 English item names of the Chronica import: approved by the owner as written, the three marked "?" included. The renaming is C4. | 2026-12-04 |
+| L4 | Convert an NPC to a player character and back: it exists. The kind (PC, NPC, Aux) and the owner of a character are both set under "Sheet settings" on Basic Info (`setOwner` in `server/src/routers/entity.ts`; built with U1 and U3). Nothing was built. | 2026-12-04 |
 | F1 (merge) | The branch `f1-deploy` squash-merged into `main` and pushed on the owner's word; the owner's check T4 closed with all other checks the same day. | 2026-12-04 |
 | F22 | Parallel flows in the cloud, collected in a wave (`CLAUDE.md` Rule 6): a session on the PC starts each flow as a cloud routine, the flow builds on its own branch from the wave branch and pushes it, CI checks it, the coordinator reviews it on the PC and squash-merges it into the wave. Wave 2 ran this way in three rounds, 26 tasks, and came to `main` on the owner's word of 2026-11-28; the owner closed its checks on 2026-12-04. The runbook is `PLAN.md` section 14. | 2026-12-04 |
 | F1 | The app is hosted at https://anybrew.quest (`www` redirects there): one Hetzner Cloud server (`cx23`, Nuremberg, Ubuntu 24.04, €6.49 a month by the API's price list) with the app and Caddy as two Docker containers (`Dockerfile`, `deploy\compose.yml`, `deploy\Caddyfile`), HTTPS certificates by Caddy. The server, its firewall (SSH, HTTP, HTTPS, ping), the SSH key and the DNS records (A and AAAA for the domain and `www`) were made through the Hetzner API by `scripts\create-server.ps1` with the first-boot setup `deploy\cloud-init.yml`: Docker, the user `deploy`, login by key only, no root login, automatic security updates. On the owner's word of 2026-11-28 the first deployment is a tech demo and the server holds an exact copy of the PC's data, not a Restore import: `scripts\push-data.ps1 -Yes` sends a consistent copy of the database and the picture folders and puts them in place of the server's data, keeping the replaced data once; after the first run the database on the server had the checksum of the copy made on the PC. The data went to the server before the app first started, so the open setup screen was never on the internet. Deployment runs from the PC only (owner, 2026-11-28): `scripts\deploy.ps1` sends the last commit, builds the image on the server and restarts the site; a workflow on GitHub was written and taken out again, since it needs a key to the server in GitHub's secrets (new task F25). The key, the SSH settings and the server's address are in `X:\Campaign Manager\misc`. The commands are in the README, "The hosted site". The owner's check is T4 in `Test-plan.md`. | 2026-11-28 |
