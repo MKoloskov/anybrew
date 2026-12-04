@@ -1,0 +1,119 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-3:refs/remotes/origin/wave-3 &&
+git checkout -b u5-preview origin/wave-3` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` sections 3 (roles and visibility), 10.2, 10.5 and 15.1 to 15.2; the rows U1, U3b and U2 of the "Done" table; `server/src/schemas/character.ts` (the pages, `shows`, the card fields), `server/src/visibility.ts` and how the Preview is the only page another player receives, `server/src/files.ts` (a picture is served only while a visible field holds it), `setCardFields` in `server/src/routers/system.ts` with the "Card fields…" panel in `web/src/components/CharacterList.tsx`, the Preview view in `web/src/components/SheetViews.tsx`, `Gallery.tsx`, `server/test/character-ux.test.ts` and `e2e/u3-sheet-pages.spec.ts`.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks built, with their file names). The
+app is live at a public address with real accounts, so treat every rule about who may see what
+as a rule that real players will test.
+
+## Task U5: the Preview page by the owner's design
+The Preview is what another player of the campaign sees of a character, and the first thing
+anyone sees. Today it shows the main portrait, Allegiance, Race and Open Character History.
+
+What to build (`PLAN.md` 15.2 is the specification):
+1. New fields on the character where they do not exist yet: Public title (one line, written by
+   the character's player or the DM, shown under the name), Gender, Status (check first: a
+   Status may exist already; reuse it), and a mark "Show on Preview" on up to 3 pictures of the
+   gallery, set by the owner or the DM in the gallery's large view. The marked pictures are a
+   field of their own, so that the rule "a picture is served only while a field the viewer may
+   see holds it" covers them. A fourth mark is refused by the server.
+2. "Preview fields…" for the DM, stored on the System, one choice for every character, built
+   like "Card fields…" (use `useSavedChoice` and `useInOrder` from `web/src/saved-choice.ts`
+   for the ticks). The fields: Allegiance, Race, Open Character History (ticked at the start:
+   they are today's Preview), Public title, Gender, Status, Player name (the display name of
+   the owner's account), extra pictures (ticked at the start), Class and level (not ticked at
+   the start). Put the panel where the DM finds it: on the Preview page of any character, for
+   the DM only.
+3. The server sends another player only the main portrait, the name, the kind and the ticked
+   fields; an unticked field is not in the answer at all, and a marked picture is served to
+   them only while "extra pictures" is ticked. The owner and the DM receive everything as
+   today, and on their Preview page they see what others see (with a quiet line saying so).
+   The DM's opening of a single section or field on one character (`PLAN.md` 10.5) keeps
+   working and is independent of this choice.
+4. "Class and level" for another player is the text only (for example "Wizard 5"), never the
+   class details, the links or the level-ups.
+5. The page as in the mock-up, for every viewer.
+The choice travels with the export, the copy and the restore of a System.
+
+## Tests
+Server tests as another player of the campaign: each field arrives only while ticked (try each
+one ticked alone), a marked picture is served only while "extra pictures" is ticked and never
+an unmarked one, "Class and level" brings no class data, Player name brings only the display
+name; a player outside the campaign still gets nothing; a fourth mark is refused; only the DM
+sets the choice; the choice survives export and import. Browser test: the DM ticks fields, the
+owner writes a Public title and marks a picture, another player on a phone sees exactly those.
+
+About the mock-up: `website docs/mockups/U5-preview.html` is the owner's design of the page as one HTML
+file (read its markup and its styles; `<x-dc>` and `support.js` belong to the drawing tool and
+are not part of the app; `notes.json` in the same folder holds the notes of the canvas). It is
+drawn in light mode with sample values; what the app did not have is marked "NEW". Build the
+page to look and be arranged like it, with the app's own components, colour tokens and both
+light and dark mode (`web/src/index.css`); do not copy its colours as numbers. Where the
+mock-up and `PLAN.md` section 15 differ, the plan wins; name the difference in the report.
+On a phone (390 px) the page must stay usable: tiles wrap, tables scroll sideways.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w3-u5-preview.spec.ts`: it must sort after the `w2-…` files and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-w4-story-beats.spec.ts` or `e2e/w2-i1-inventory.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+
+## Rules
+- Work only on the branch `u5-preview`. Never commit or push to `main` or `wave-3`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, Class-abilities-plan.md, the mock-ups) or CLAUDE.md.
+- Database: the next table migration file is 0012 and the next schema version is 2. Other flows of this round also take them; use these numbers, and the coordinator renumbers at the merge. New fields on the character that need no conversion are an addition: `npm run schema:accept -w server` and the committed `snapshot.json`, no schema change entry. A conversion of stored values is a schema change entry in `server/src/schemas/versions.ts`, following the rules at its top, with its test in `server/test/schema-versioning.test.ts`.
+- Five other flows work at the same time, all on the character sheet: U5 (the Preview page and
+  what other players receive of a character; a "Preview fields" choice on the System), U9 (the
+  Combat page: conditions, defences, combat modifiers that change a shown stat), U12 (Spells
+  Known and a new page Memorization; `server/src/spells-known.ts`, `SpellsKnown.tsx`), U13
+  (Progression History by the date of the session log; `server/src/progression.ts`,
+  `Progression.tsx`, the Date of a session log), U14 (giving a character to a player: the
+  People tab, the Characters page, an Owner field on top of Home, Basic Info and Stats, invite
+  links) and C8 (limited uses of a feature and the buttons "Short rest" and "Long rest";
+  `ClassAbilities.tsx`, `LinksPanel.tsx`, the class file). You are U5: you meet U14 on the People tab's neighbours in `system.ts` and at the top of sheet pages, and U9 and U12 in `character.ts`. Keep your changes in shared
+  files (`server/src/schemas/character.ts`, `server/src/routers/entity.ts`,
+  `web/src/components/EntityEditor.tsx`, `SheetPages.tsx`, `SheetViews.tsx`, `snapshot.json`,
+  `server/src/db/schema.ts`) small and local, and put new code into new files where you can
+  (a new component per page, a new server file per mechanism), so the merge stays simple.
+- Live updates exist (`server/src/live-updates.ts`, `web/src/live.ts`): a new query of yours
+  takes `refetchInterval: liveInterval` like its neighbours, and a new area of data is added to
+  `touches()` in `web/src/live.ts` so that open pages hear of its changes. Never send content
+  over the socket.
+- The security tests keep lists of every procedure and route (`server/test/security-*.test.ts`,
+  `server/test/security-world.ts`): a new procedure must be put on them, with its test as a
+  player who may not see or do the thing, or `npm test` fails.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`, `server/src/secrets.ts`, `server/src/mentions.ts`), not by hiding
+  things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm run lint`,
+  `npm test`, `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `U5:`, then `git push -u origin u5-preview`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

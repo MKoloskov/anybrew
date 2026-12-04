@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>U6 Home page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus+SC&family=Source+Sans+3:wght@400;600;700&family=Spectral+SC:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#96681f}a:hover{color:#6f4c14}
+.rt{container-type:inline-size;font-family:'Source Sans 3',system-ui,sans-serif;color:#1f2430;background:#eff1f4;font-size:16px;line-height:1.45}
+.sc{font-family:'Marcellus SC','Spectral SC',serif;letter-spacing:.02em}
+.card{background:#fff;border:1px solid #cfd4dc;border-top:2px solid #96681f;border-radius:4px;padding:16px}
+.lbl{font-size:13px;color:#5b6273}
+.chip{display:inline-block;font-size:13px;padding:2px 8px;border:1px solid #cfd4dc;border-radius:3px;color:#5b6273;background:#fff}
+.new{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border:1px solid #2f5fa8;border-radius:3px;color:#2f5fa8;background:#fff;vertical-align:middle}
+.btn{font:inherit;font-size:14px;min-height:44px;padding:0 14px;border:1px solid #cfd4dc;border-radius:3px;background:#fff;color:#1f2430;cursor:pointer}
+.btn.pri{background:#96681f;border-color:#96681f;color:#fff}
+.tile{background:#fff;border:1px solid #cfd4dc;border-radius:4px;padding:10px 12px;min-width:0}
+.num{font-size:26px;font-weight:700;line-height:1.1}
+.row{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:10px 0;border-top:1px solid #e7eaef}
+.pip{display:inline-block;width:14px;height:14px;border:1px solid #96681f;border-radius:2px;margin-right:3px;vertical-align:middle}
+.pip.on{background:#96681f}
+.menu a{display:block;padding:8px 12px;color:#1f2430;text-decoration:none;border-left:2px solid transparent;font-size:15px}
+.menu a.on{border-left-color:#96681f;background:#e7eaef;font-weight:600}
+.pick{display:none}
+@container (max-width:760px){.menu{display:none}.pick{display:block}}
+</style>
+</helmet>
+<div class="rt">
+<nav aria-label="Mock-ups" style="background:#fff;border-bottom:1px solid #cfd4dc;padding:4px 16px;display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;font-size:14px">
+<a href="Main.dc.html" style="padding:10px 0">U5 Preview</a>
+<strong>Mock-up U6 · Home</strong>
+<a href="U12.dc.html" style="padding:10px 0">U12 Spells Known</a>
+<a href="U11.dc.html" style="padding:10px 0">U11 Progression</a>
+<a href="U9.dc.html" style="padding:10px 0">U9 Combat</a>
+<span><span class="new">NEW</span> <span class="lbl">not in the app today</span></span>
+</nav>
+<header style="background:#1f2430;border-bottom:2px solid #96681f;padding:4px 16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center">
+<button class="btn" style="background:transparent;border-color:#4a5162;color:#e6e8ee">← Characters</button>
+<input aria-label="Search the sheet" placeholder="Search the sheet" style="flex:1 1 160px;min-width:0;min-height:44px;box-sizing:border-box;padding:0 12px;border:1px solid #4a5162;border-radius:3px;background:#2a303d;color:#e6e8ee;font:inherit">
+</header>
+<div style="max-width:1180px;margin:0 auto;padding:16px;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">
+<main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;gap:14px;align-items:center">
+<div class="sc" aria-hidden="true" style="width:64px;height:64px;flex:none;display:grid;place-items:center;background:#262b36;color:#d4a656;font-size:32px;outline:1px solid #d4a656;outline-offset:-4px;border-radius:2px">C</div>
+<div style="min-width:0">
+<h1 class="sc" style="margin:0;font-size:28px;line-height:1.1">Calissa</h1>
+<div class="lbl">PC · Heart of Anauroch · Owner: Anna</div>
+</div>
+</div>
+<label class="pick lbl">Page
+<select style="display:block;width:100%;min-height:44px;font:inherit;margin-top:4px"><option selected>Home</option><option>Preview</option><option>Basic Info</option><option>Stats</option><option>Skills</option><option>Class Abilities</option><option>Subclass Abilities</option><option>Hero Abilities</option><option>Inventory</option><option>Spells Known</option><option>Progression History</option><option>Open Character History</option><option>Character Secrets</option><option>DM Secrets</option><option>Char Notes</option><option>Combat</option></select>
+</label>
+<div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center">
+<h2 class="sc" style="margin:0;font-size:22px">Home</h2>
+<span>Wizard 7 · Human · Cormyr</span>
+<span class="chip">Cormyr</span><span class="chip">War Wizards</span>
+<span class="lbl">Home stores nothing: every value is shown from its own page.</span>
+</div>
+
+<section aria-label="Main numbers" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px">
+<div class="tile"><div class="lbl">Level</div><div class="num">7</div></div>
+<div class="tile" style="border-color:#0b6b6b;background:#eef7f6"><div class="lbl">Armor Class</div><div class="num" style="color:#0b6b6b">15</div><div class="lbl">base 13 · modified</div></div>
+<div class="tile"><div class="lbl">Hit Points</div><div class="num">38 <span style="font-size:16px;font-weight:400;color:#5b6273">/ 44</span></div></div>
+<div class="tile"><div class="lbl">Initiative</div><div class="num">+2</div></div>
+<div class="tile"><div class="lbl">Proficiency</div><div class="num">+3</div></div>
+<div class="tile"><div class="lbl">Speed <span class="new">NEW</span></div><div class="num">30 <span style="font-size:16px;font-weight:400;color:#5b6273">ft</span></div></div>
+<div class="tile"><div class="lbl">Passive Perception <span class="new">NEW</span></div><div class="num">13</div></div>
+<div class="tile"><div class="lbl">Spell save DC <span class="new">NEW</span></div><div class="num">15</div></div>
+</section>
+
+<section class="card">
+<div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline;margin-bottom:10px">
+<h3 class="sc" style="margin:0;font-size:18px">Saving throws</h3>
+<span class="new">NEW</span>
+<span class="lbl">Shown from Stats (● = proficient)</span>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px">
+<div class="tile" style="text-align:center"><div class="sc" style="font-size:15px">STR</div><div class="num">−1</div></div>
+<div class="tile" style="text-align:center"><div class="sc" style="font-size:15px">DEX</div><div class="num">+2</div></div>
+<div class="tile" style="text-align:center"><div class="sc" style="font-size:15px">CON</div><div class="num">+1</div></div>
+<div class="tile" style="text-align:center"><div class="sc" style="font-size:15px">INT ●</div><div class="num">+7</div></div>
+<div class="tile" style="text-align:center"><div class="sc" style="font-size:15px">WIS ●</div><div class="num">+5</div></div>
+<div class="tile" style="text-align:center"><div class="sc" style="font-size:15px">CHA</div><div class="num">+0</div></div>
+</div>
+</section>
+
+<section class="card">
+<div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px">
+<h3 class="sc" style="margin:0;font-size:18px">Most used skills</h3>
+<span class="new">NEW</span>
+<span class="lbl">Six skills chosen for this character by its owner or the DM; values shown from Skills (● = proficient)</span>
+<button class="btn" style="margin-left:auto">Choose skills…</button>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px">
+<div class="tile" style="text-align:center"><div class="sc" style="font-size:15px">Arcana ●</div><div class="num">+7</div></div>
+<div class="tile" style="text-align:center"><div class="sc" style="font-size:15px">History ●</div><div class="num">+7</div></div>
+<div class="tile" style="text-align:center"><div class="sc" style="font-size:15px">Investigation ●</div><div class="num">+7</div></div>
+<div class="tile" style="text-align:center"><div class="sc" style="font-size:15px">Insight ●</div><div class="num">+5</div></div>
+<div class="tile" style="text-align:center"><div class="sc" style="font-size:15px">Perception</div><div class="num">+2</div></div>
+<div class="tile" style="text-align:center"><div class="sc" style="font-size:15px">Stealth</div><div class="num">+2</div></div>
+</div>
+</section>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+<section class="card">
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:4px">
+<h3 class="sc" style="margin:0;font-size:18px">At hand</h3><span class="new">NEW</span>
+<span class="lbl">Counters that work without Edit</span>
+</div>
+<div class="row" style="border-top:0">
+<span style="flex:1 1 110px">Hit Points <strong>38 / 44</strong> <span class="lbl">temp 0</span></span>
+<button class="btn" aria-label="Take damage">− Damage</button><button class="btn" aria-label="Heal">+ Heal</button>
+</div>
+<div class="row"><span style="flex:1 1 110px">1st circle</span><span aria-hidden="true"><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span><span class="pip"></span></span><span class="lbl">3 of 4 left</span></div>
+<div class="row"><span style="flex:1 1 110px">2nd circle</span><span aria-hidden="true"><span class="pip on"></span><span class="pip on"></span><span class="pip"></span></span><span class="lbl">2 of 3 left</span></div>
+<div class="row"><span style="flex:1 1 110px">3rd circle</span><span aria-hidden="true"><span class="pip on"></span><span class="pip"></span><span class="pip"></span></span><span class="lbl">1 of 3 left</span></div>
+<div class="row"><span style="flex:1 1 110px">4th circle</span><span aria-hidden="true"><span class="pip on"></span></span><span class="lbl">1 of 1 left</span></div>
+<div class="row"><span style="flex:1 1 110px">Hit dice (d6)</span><span class="lbl">5 of 7 left</span></div>
+<div class="row"><span style="flex:1 1 110px">Arcane Recovery</span><span aria-hidden="true"><span class="pip on"></span></span><span class="lbl">1 of 1 · long rest · after C8</span></div>
+<div class="row"><label style="display:flex;gap:10px;align-items:center;min-height:44px;flex:1"><input type="checkbox" style="width:20px;height:20px"> Inspiration</label></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+<button class="btn">Short rest</button><button class="btn">Long rest</button><button class="btn">New day</button>
+</div>
+</section>
+
+<div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+<section class="card">
+<div style="display:flex;gap:8px;align-items:baseline;margin-bottom:4px"><h3 class="sc" style="margin:0;font-size:18px">Today</h3><span class="new">NEW</span></div>
+<div class="row" style="border-top:0"><span class="lbl" style="flex:0 0 120px">Memorized</span><span>9 of 11</span><a href="U12b.dc.html" style="margin-left:auto;padding:10px 0">Memorization →</a></div>
+<div class="row"><span class="lbl" style="flex:0 0 120px">Conditions</span><span>None</span></div>
+<div class="row"><span class="lbl" style="flex:0 0 120px">Concentration</span><span>Not concentrating</span></div>
+</section>
+<section class="card">
+<div style="display:flex;gap:8px;align-items:baseline;margin-bottom:4px"><h3 class="sc" style="margin:0;font-size:18px">Attacks</h3><span class="new">NEW</span><a href="U9.dc.html" style="margin-left:auto;padding:10px 0">Combat →</a></div>
+<div class="row" style="border-top:0"><strong style="flex:1 1 110px">Fire Bolt</strong><span>+7</span><span>2d10 fire</span><span class="lbl">120 ft</span></div>
+<div class="row"><strong style="flex:1 1 110px">Dagger</strong><span>+5</span><span>1d4+2 piercing</span><span class="lbl">20/60 ft</span></div>
+</section>
+<section class="card">
+<div style="display:flex;gap:8px;align-items:baseline;margin-bottom:4px"><h3 class="sc" style="margin:0;font-size:18px">Carrying</h3><span class="new">NEW</span></div>
+<div class="row" style="border-top:0"><span class="lbl" style="flex:0 0 120px">Weight</span><span>46 lb · Not encumbered</span></div>
+<div class="row"><span class="lbl" style="flex:0 0 120px">Money</span><span>$1,240</span></div>
+</section>
+</div>
+</div>
+
+<section class="card">
+<div style="display:flex;gap:8px;align-items:baseline;margin-bottom:4px"><h3 class="sc" style="margin:0;font-size:18px">Latest progression</h3><span class="new">NEW</span><a href="U11.dc.html" style="margin-left:auto;padding:10px 0">Progression History →</a></div>
+<div class="row" style="border-top:0"><span class="chip">Level 7</span><span class="chip">Session 14</span><span>Level-up: Wizard 6 → 7 · Feature added: Signature Spell · Spell added: Dimension Door</span></div>
+</section>
+</main>
+<nav class="menu" aria-label="Sheet pages" style="flex:1 1 200px;max-width:240px;background:#fff;border:1px solid #cfd4dc;border-radius:4px;padding:6px 0">
+<a href="#" class="on">Home</a><a href="#">Preview</a><a href="#">Basic Info</a><a href="#">Stats</a><a href="#">Skills</a><a href="#">Class Abilities</a><a href="#">Subclass Abilities</a><a href="#">Hero Abilities</a><a href="#">Inventory</a><a href="#">Spells Known</a><a href="#">Progression History</a><a href="#">Open Character History</a><a href="#">Character Secrets</a><a href="#">DM Secrets</a><a href="#">Char Notes</a><a href="#">Combat</a>
+</nav>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1580}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

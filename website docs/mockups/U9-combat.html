@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>U9 Combat page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus+SC&family=Source+Sans+3:wght@400;600;700&family=Spectral+SC:wght@500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#96681f}a:hover{color:#6f4c14}
+.rt{container-type:inline-size;font-family:'Source Sans 3',system-ui,sans-serif;color:#1f2430;background:#eff1f4;font-size:16px;line-height:1.45}
+.sc{font-family:'Marcellus SC','Spectral SC',serif;letter-spacing:.02em}
+.card{background:#fff;border:1px solid #cfd4dc;border-top:2px solid #96681f;border-radius:4px;padding:16px}
+.lbl{font-size:13px;color:#5b6273}
+.chip{display:inline-block;font-size:13px;padding:2px 8px;border:1px solid #cfd4dc;border-radius:3px;color:#5b6273;background:#fff}
+.new{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border:1px solid #2f5fa8;border-radius:3px;color:#2f5fa8;background:#fff;vertical-align:middle}
+.btn{font:inherit;font-size:14px;min-height:44px;padding:0 14px;border:1px solid #cfd4dc;border-radius:3px;background:#fff;color:#1f2430;cursor:pointer}
+.btn.pri{background:#96681f;border-color:#96681f;color:#fff}
+.tile{background:#fff;border:1px solid #cfd4dc;border-radius:4px;padding:10px 12px;min-width:0}
+.num{font-size:26px;font-weight:700;line-height:1.1}
+.row{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:10px 0;border-top:1px solid #e7eaef}
+.mod{color:#0b6b6b;font-weight:700}
+.tile.mod{border-color:#0b6b6b;background:#eef7f6;font-weight:400}
+.tile.mod .num{color:#0b6b6b}
+.hd{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline;margin-bottom:4px}
+.ck{display:flex;gap:8px;align-items:center;min-height:44px}
+.ck input{width:20px;height:20px}
+.menu a{display:block;padding:8px 12px;color:#1f2430;text-decoration:none;border-left:2px solid transparent;font-size:15px}
+.menu a.on{border-left-color:#96681f;background:#e7eaef;font-weight:600}
+.pick{display:none}
+@container (max-width:760px){.menu{display:none}.pick{display:block}}
+</style>
+</helmet>
+<div class="rt">
+<nav aria-label="Mock-ups" style="background:#fff;border-bottom:1px solid #cfd4dc;padding:4px 16px;display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;font-size:14px">
+<a href="Main.dc.html" style="padding:10px 0">U5 Preview</a>
+<a href="U6.dc.html" style="padding:10px 0">U6 Home</a>
+<a href="U12.dc.html" style="padding:10px 0">U12 Spells Known</a>
+<a href="U11.dc.html" style="padding:10px 0">U11 Progression</a>
+<strong>Mock-up U9 · Combat</strong>
+<span><span class="new">NEW</span> <span class="lbl">not in the app today</span></span>
+</nav>
+<header style="background:#1f2430;border-bottom:2px solid #96681f;padding:4px 16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center">
+<button class="btn" style="background:transparent;border-color:#4a5162;color:#e6e8ee">← Characters</button>
+<input aria-label="Search the sheet" placeholder="Search the sheet" style="flex:1 1 160px;min-width:0;min-height:44px;box-sizing:border-box;padding:0 12px;border:1px solid #4a5162;border-radius:3px;background:#2a303d;color:#e6e8ee;font:inherit">
+<button class="btn pri">Edit</button>
+</header>
+<div style="max-width:1180px;margin:0 auto;padding:16px;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">
+<main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;gap:14px;align-items:center">
+<div class="sc" aria-hidden="true" style="width:64px;height:64px;flex:none;display:grid;place-items:center;background:#262b36;color:#d4a656;font-size:32px;outline:1px solid #d4a656;outline-offset:-4px;border-radius:2px">C</div>
+<div style="min-width:0">
+<h1 class="sc" style="margin:0;font-size:28px;line-height:1.1">Calissa</h1>
+<div class="lbl">PC · Heart of Anauroch · Owner: Anna</div>
+</div>
+</div>
+<label class="pick lbl">Page
+<select style="display:block;width:100%;min-height:44px;font:inherit;margin-top:4px"><option>Home</option><option>Preview</option><option>Basic Info</option><option>Stats</option><option>Skills</option><option>Class Abilities</option><option>Subclass Abilities</option><option>Hero Abilities</option><option>Inventory</option><option>Spells Known</option><option>Progression History</option><option>Open Character History</option><option>Character Secrets</option><option>DM Secrets</option><option>Char Notes</option><option selected>Combat</option></select>
+</label>
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+<h2 class="sc" style="margin:0;font-size:22px">Combat</h2>
+<span class="lbl" style="margin-right:auto"><span class="mod">Teal</span> = changed by an active modifier; the base value stands beside it <span class="new">NEW</span></span>
+<button class="btn">Short rest</button><button class="btn">Long rest</button>
+</div>
+
+<section aria-label="Main combat numbers" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px">
+<div class="tile mod"><div class="lbl">Armor Class</div><div class="num">15</div><div class="lbl">base 13 · <span class="mod">+2 Cover, half</span></div></div>
+<div class="tile"><div class="lbl">Initiative</div><div class="num">+2</div></div>
+<div class="tile"><div class="lbl">Proficiency</div><div class="num">+3</div></div>
+<div class="tile"><div class="lbl">Speed <span class="new">NEW</span></div><div class="num">30 <span style="font-size:16px;font-weight:400;color:#5b6273">ft</span></div></div>
+<div class="tile"><div class="lbl">Passive Perception <span class="new">NEW</span></div><div class="num">13</div></div>
+<div class="tile"><div class="lbl">Spell attack <span class="new">NEW</span></div><div class="num">+7</div></div>
+<div class="tile"><div class="lbl">Spell save DC <span class="new">NEW</span></div><div class="num">15</div></div>
+</section>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+<section class="card">
+<div class="hd"><h3 class="sc" style="margin:0;font-size:18px">Hit Points</h3><span class="lbl">Stored in Secondary Stats, shown here</span></div>
+<div style="display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline">
+<div class="num" style="font-size:36px">38 <span style="font-size:18px;font-weight:400;color:#5b6273">/ 44</span></div>
+<div><span class="lbl">Temporary</span> <strong>0</strong></div>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px">
+<input aria-label="Amount" inputmode="numeric" placeholder="Amount" style="flex:1 1 90px;min-width:0;min-height:44px;box-sizing:border-box;padding:0 12px;border:1px solid #cfd4dc;border-radius:3px;font:inherit">
+<button class="btn">Damage</button><button class="btn">Heal</button><button class="btn">Temp</button><span class="new">NEW</span>
+</div>
+<div class="row" style="margin-top:10px"><span style="flex:1 1 120px">Hit dice (d6)</span><span>5 of 7 left</span><button class="btn" aria-label="Spend a hit die">Spend</button></div>
+</section>
+
+<section class="card">
+<div class="hd"><h3 class="sc" style="margin:0;font-size:18px">Death saves</h3></div>
+<div class="row" style="border-top:0"><span style="flex:0 0 90px">Successes</span><label class="ck"><input type="checkbox" aria-label="Success 1"></label><label class="ck"><input type="checkbox" aria-label="Success 2"></label><label class="ck"><input type="checkbox" aria-label="Success 3"></label></div>
+<div class="row"><span style="flex:0 0 90px">Failures</span><label class="ck"><input type="checkbox" aria-label="Failure 1"></label><label class="ck"><input type="checkbox" aria-label="Failure 2"></label><label class="ck"><input type="checkbox" aria-label="Failure 3"></label></div>
+<div class="hd" style="margin-top:12px"><h3 class="sc" style="margin:0;font-size:18px">State</h3><span class="new">NEW</span></div>
+<div class="row" style="border-top:0"><span class="lbl" style="flex:0 0 110px">Conditions</span><span class="chip" style="color:#1f2430">Prone</span><button class="btn">+ Add</button></div>
+<div class="row"><span class="lbl" style="flex:0 0 110px">Exhaustion</span><span>0 of 6</span><button class="btn" aria-label="Less exhaustion">−</button><button class="btn" aria-label="More exhaustion">+</button></div>
+<div class="row"><span class="lbl" style="flex:0 0 110px">Concentration</span><span>Not concentrating</span></div>
+<div class="row"><label class="ck"><input type="checkbox"> Inspiration</label></div>
+</section>
+</div>
+
+<section class="card">
+<div class="hd"><h3 class="sc" style="margin:0;font-size:18px">Saving throws</h3><span class="new">NEW</span><span class="lbl">Shown from Stats (● = proficient). A die cannot be added into a number, so it stands under it.</span></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px">
+<div class="tile mod" style="text-align:center"><div class="sc" style="font-size:15px">STR</div><div class="num">−1</div><div class="mod" style="font-size:13px">+1d4 Bless</div></div>
+<div class="tile mod" style="text-align:center"><div class="sc" style="font-size:15px">DEX</div><div class="num">+2</div><div class="mod" style="font-size:13px">+1d4 Bless</div></div>
+<div class="tile mod" style="text-align:center"><div class="sc" style="font-size:15px">CON</div><div class="num">+1</div><div class="mod" style="font-size:13px">+1d4 Bless</div></div>
+<div class="tile mod" style="text-align:center"><div class="sc" style="font-size:15px">INT ●</div><div class="num">+7</div><div class="mod" style="font-size:13px">+1d4 Bless</div></div>
+<div class="tile mod" style="text-align:center"><div class="sc" style="font-size:15px">WIS ●</div><div class="num">+5</div><div class="mod" style="font-size:13px">+1d4 Bless</div></div>
+<div class="tile mod" style="text-align:center"><div class="sc" style="font-size:15px">CHA</div><div class="num">+0</div><div class="mod" style="font-size:13px">+1d4 Bless</div></div>
+</div>
+</section>
+
+<section class="card">
+<div class="hd"><h3 class="sc" style="margin:0;font-size:18px">Attacks</h3><span class="lbl">Name · Bonus · Damage · Range · Notes</span></div>
+<div class="row" style="border-top:0"><strong style="flex:1 1 130px">Fire Bolt</strong><span style="flex:0 0 96px">+7 <span class="mod">+1d4</span></span><span style="flex:1 1 120px">2d10 fire</span><span class="lbl" style="flex:0 0 70px">120 ft</span><span class="lbl" style="flex:2 1 160px">Cantrip, spell attack</span></div>
+<div class="row"><strong style="flex:1 1 130px">Dagger</strong><span style="flex:0 0 96px">+5 <span class="mod">+1d4</span></span><span style="flex:1 1 120px">1d4+2 piercing</span><span class="lbl" style="flex:0 0 70px">20/60 ft</span><span class="lbl" style="flex:2 1 160px">Finesse, light, thrown</span></div>
+<div class="row"><strong style="flex:1 1 130px">Quarterstaff</strong><span style="flex:0 0 96px">+2 <span class="mod">+1d4</span></span><span style="flex:1 1 120px">1d6−1 bludgeoning</span><span class="lbl" style="flex:0 0 70px">Melee</span><span class="lbl" style="flex:2 1 160px">Versatile (1d8)</span></div>
+</section>
+
+<section class="card">
+<div class="hd"><h3 class="sc" style="margin:0;font-size:18px">Combat modifiers</h3><span class="new">NEW</span><span class="lbl">Each has a target and a value. While Active is ticked it is added into its target, and the target turns teal. Ticking works without Edit.</span></div>
+<div class="row" style="border-top:0"><strong style="flex:1 1 130px">Cover, half</strong><select aria-label="Applies to" style="min-height:44px;font:inherit;border:1px solid #cfd4dc;border-radius:3px;background:#fff"><option>Armor Class</option><option>Armor Class</option><option>Attack rolls</option><option>Saving throws</option><option>Attacks and saves</option><option>Initiative</option><option>Speed</option></select><span style="flex:1 1 90px" class="mod">+2</span><label class="ck"><input type="checkbox" checked> Active</label></div>
+<div class="row"><strong style="flex:1 1 130px">Bless</strong><select aria-label="Applies to" style="min-height:44px;font:inherit;border:1px solid #cfd4dc;border-radius:3px;background:#fff"><option>Attacks and saves</option><option>Armor Class</option><option>Attack rolls</option><option>Saving throws</option><option>Attacks and saves</option><option>Initiative</option><option>Speed</option></select><span style="flex:1 1 90px" class="mod">+1d4</span><label class="ck"><input type="checkbox" checked> Active</label></div>
+<div class="row"><strong style="flex:1 1 130px">Mage Armor</strong><select aria-label="Applies to" style="min-height:44px;font:inherit;border:1px solid #cfd4dc;border-radius:3px;background:#fff"><option>Armor Class</option><option>Armor Class</option><option>Attack rolls</option><option>Saving throws</option><option>Attacks and saves</option><option>Initiative</option><option>Speed</option></select><span style="flex:1 1 90px">sets base to 13 + DEX</span><label class="ck"><input type="checkbox"> Active</label></div>
+</section>
+
+<section class="card">
+<div class="hd"><h3 class="sc" style="margin:0;font-size:18px">Defences</h3><span class="new">NEW</span></div>
+<div class="row" style="border-top:0"><span class="lbl" style="flex:0 0 160px">Resistances</span><span>Fire</span></div>
+<div class="row"><span class="lbl" style="flex:0 0 160px">Immunities</span><span style="color:#5b6273">None</span></div>
+<div class="row"><span class="lbl" style="flex:0 0 160px">Vulnerabilities</span><span style="color:#5b6273">None</span></div>
+<div class="row"><span class="lbl" style="flex:0 0 160px">Condition immunities</span><span style="color:#5b6273">None</span></div>
+</section>
+</main>
+<nav class="menu" aria-label="Sheet pages" style="flex:1 1 200px;max-width:240px;background:#fff;border:1px solid #cfd4dc;border-radius:4px;padding:6px 0">
+<a href="#">Home</a><a href="#">Preview</a><a href="#">Basic Info</a><a href="#">Stats</a><a href="#">Skills</a><a href="#">Class Abilities</a><a href="#">Subclass Abilities</a><a href="#">Hero Abilities</a><a href="#">Inventory</a><a href="#">Spells Known</a><a href="#">Progression History</a><a href="#">Open Character History</a><a href="#">Character Secrets</a><a href="#">DM Secrets</a><a href="#">Char Notes</a><a href="#" class="on">Combat</a>
+</nav>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1960}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
