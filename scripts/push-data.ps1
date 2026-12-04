@@ -9,15 +9,25 @@
 # site. The data it replaces is kept once, in /srv/anybrew/data-previous, until the next run.
 # So it runs only with -Yes, and only after the owner has said so for this one run.
 #
+# Since 2026-12-04 the site is the master of the data (task F26): it holds accounts and entries that
+# this PC does not have, and this script would delete them. It therefore also needs
+# -OverwriteTheMaster, and it first copies the site's data to this PC with pull-data.ps1.
+#
 # The server must run the same version of the app as this PC, or a newer one: an older version
 # refuses data from a newer one.
 param(
   [switch]$Yes,
+  [switch]$OverwriteTheMaster,
   [string]$Secrets = 'X:\Campaign Manager\misc',
   [string]$Tmp = 'X:\Campaign Manager\tmp'
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Yes) { throw 'This replaces all data on the server with the data of this PC. Run it again with -Yes to do that.' }
+if (-not $OverwriteTheMaster) {
+  throw 'The site is the master of the data since 2026-12-04: it holds accounts and entries this PC does not have, and this would delete them. To copy the site to this PC, run scripts\pull-data.ps1. To replace the site all the same, on the owner''s word for this one run, add -OverwriteTheMaster.'
+}
+# What is about to be replaced is first copied to this PC. If that fails, nothing is replaced.
+& (Join-Path $PSScriptRoot 'pull-data.ps1') -Secrets $Secrets -Tmp $Tmp
 
 $repo = Resolve-Path (Join-Path $PSScriptRoot '..')
 $data = Join-Path $repo 'server\data'
