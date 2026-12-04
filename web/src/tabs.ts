@@ -17,3 +17,25 @@ export const ENTITY_TABS: EntityTabDef[] = [
 export const SESSION_TAB: EntityTabDef = { key: 'story', label: 'Sessions', typeKey: 'session', noun: 'session log', plural: 'session logs' };
 
 export const tabOfType = (typeKey: string) => [...ENTITY_TABS, SESSION_TAB].find((t) => t.typeKey === typeKey);
+
+// Types that have no list of their own but are shown inside a tab (task W8): a spell list is opened as an
+// entry page of the Spells tab, where its spells are shown. Other types have no screen at all (crafting data, task L5).
+const TYPES_IN_TAB: Record<string, { tabKey: string; label: string }> = { spelllist: { tabKey: 'spells', label: 'Spell lists' } };
+const OTHER_LABELS: Record<string, string> = { component: 'Components', quality: 'Qualities' };
+
+/** The tab key where a search result of this type opens; null when the type has no screen (the plain entry page opens under Notes). */
+export const tabKeyOfType = (typeKey: string): string | null => tabOfType(typeKey)?.key ?? TYPES_IN_TAB[typeKey]?.tabKey ?? null;
+
+/** The label of a type in the search filter. */
+export const labelOfType = (typeKey: string): string =>
+  tabOfType(typeKey)?.label ?? TYPES_IN_TAB[typeKey]?.label ?? OTHER_LABELS[typeKey] ?? typeKey;
+
+/** The groups of the search results, in order: one per tab (a type shown inside a tab joins it), then "Other". */
+export const SEARCH_GROUPS: { key: string; label: string; typeKeys: (typeKey: string) => boolean }[] = [
+  ...[...ENTITY_TABS, SESSION_TAB].map((t) => ({
+    key: t.typeKey,
+    label: t.label,
+    typeKeys: (k: string) => k === t.typeKey || (TYPES_IN_TAB[k]?.tabKey === t.key && t.typeKey === ENTITY_TABS.find((x) => x.key === t.key)?.typeKey),
+  })),
+  { key: 'other', label: 'Other', typeKeys: (k) => !tabOfType(k) && !TYPES_IN_TAB[k] },
+];

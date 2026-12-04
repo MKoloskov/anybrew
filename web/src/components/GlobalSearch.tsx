@@ -3,7 +3,7 @@ import { Search, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { useBilingual, useLang } from '../lang';
-import { ENTITY_TABS, SESSION_TAB, tabOfType } from '../tabs';
+import { labelOfType, SEARCH_GROUPS, tabKeyOfType } from '../tabs';
 import { trpc, type Out, type System } from '../trpc';
 
 // The search of the whole System, in the header of every page (task W7, PLAN 4.8).
@@ -15,7 +15,7 @@ const MIN = 2;
 
 /** Where a result leads: the entry's page; a character on the sheet page that holds the field. */
 function hrefOf(systemId: string, hit: Hit): string {
-  const tab = tabOfType(hit.typeKey)?.key ?? 'notes';
+  const tab = tabKeyOfType(hit.typeKey) ?? 'notes';
   const base = `/s/${systemId}/${tab}/${hit.id}`;
   return hit.typeKey === 'character' && hit.page ? `${base}/${hit.page}` : base;
 }
@@ -100,7 +100,7 @@ export function GlobalSearch({ system }: { system: System }) {
 
   const data = enabled ? result.data : undefined;
   // Grouped by type, in the order of the tabs; inside a group the server's order (name matches first).
-  const groups = [...ENTITY_TABS, SESSION_TAB].map((t) => ({ tab: t, hits: data?.hits.filter((h) => h.typeKey === t.typeKey) ?? [] })).filter((g) => g.hits.length);
+  const groups = SEARCH_GROUPS.map((g) => ({ tab: g, hits: data?.hits.filter((h) => g.typeKeys(h.typeKey)) ?? [] })).filter((g) => g.hits.length);
   const total = data ? Object.values(data.byType).reduce((n, c) => n + c, 0) : 0;
   const where = (hit: Hit) => {
     if (hit.where.kind === 'name') return 'name';
@@ -161,15 +161,15 @@ export function GlobalSearch({ system }: { system: System }) {
               >
                 All {total}
               </button>
-              {[...ENTITY_TABS, SESSION_TAB].filter((t) => data.byType[t.typeKey]).map((t) => (
+              {SEARCH_GROUPS.flatMap((g) => Object.keys(data.byType).filter(g.typeKeys)).map((k) => (
                 <button
-                  key={t.typeKey}
-                  className={`chip cursor-pointer ${typeKey === t.typeKey ? 'border-accent text-fg' : ''}`}
-                  aria-pressed={typeKey === t.typeKey}
-                  data-search-type={t.typeKey}
-                  onClick={() => setTypeKey(t.typeKey)}
+                  key={k}
+                  className={`chip cursor-pointer ${typeKey === k ? 'border-accent text-fg' : ''}`}
+                  aria-pressed={typeKey === k}
+                  data-search-type={k}
+                  onClick={() => setTypeKey(k)}
                 >
-                  {t.label} {data.byType[t.typeKey]}
+                  {labelOfType(k)} {data.byType[k]}
                 </button>
               ))}
             </div>
@@ -182,7 +182,7 @@ export function GlobalSearch({ system }: { system: System }) {
             </p>
           ) : (
             groups.map((g) => (
-              <section key={g.tab.typeKey} data-search-group={g.tab.typeKey} className="mb-2">
+              <section key={g.tab.key} data-search-group={g.tab.key} className="mb-2">
                 <h3 className="label px-2">{g.tab.label}</h3>
                 <ul>
                   {g.hits.map((hit) => (
