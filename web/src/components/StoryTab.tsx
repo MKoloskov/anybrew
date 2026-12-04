@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useBilingual } from '../lang';
 import { trpc, type Out, type System } from '../trpc';
+import { liveInterval } from '../live';
 import { EntityEditor, markNew } from './EntityEditor';
 import { EmptyState } from './Icons';
 import { BEAT_STATUSES, InvolvedPanel, inStoryOrder, STORYBEAT, StatusMark } from './StoryBeats';
@@ -31,11 +32,11 @@ export function StoryTab({ system, entityId: routeId, page }: { system: System; 
   const [, navigate] = useLocation();
   const bilingual = useBilingual();
   const isDm = system.role === 'dm';
-  const list = trpc.entity.list.useQuery({ systemId: system.id, typeKey: STORYBEAT }, { refetchInterval: 10_000 });
+  const list = trpc.entity.list.useQuery({ systemId: system.id, typeKey: STORYBEAT }, { refetchInterval: liveInterval });
   const types = trpc.entity.types.useQuery({ systemId: system.id });
   const canCreate = types.data?.find((t) => t.key === STORYBEAT)?.canCreate ?? false;
   const canLog = types.data?.find((t) => t.key === SESSION)?.canCreate ?? false;
-  const logs = trpc.entity.list.useQuery({ systemId: system.id, typeKey: SESSION }, { refetchInterval: 10_000 });
+  const logs = trpc.entity.list.useQuery({ systemId: system.id, typeKey: SESSION }, { refetchInterval: liveInterval });
   const createLog = trpc.entity.create.useMutation({
     onSuccess: async ({ id }) => {
       markNew(id);

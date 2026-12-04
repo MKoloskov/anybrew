@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useBilingual } from '../lang';
 import { trpc, type Out, type System } from '../trpc';
+import { liveInterval } from '../live';
 import { STANDARD, standardState, stateOf, viewStore, ViewBar, type SortKey, type TableState } from './SpellTable';
 import { entityMark, VisChip } from './Visibility';
 
@@ -165,7 +166,7 @@ type LibraryBrowserProps = { system: System; library: LibraryConfig; rows: ListR
 export function LibraryBrowser({ system, library, rows, selectedId, href }: LibraryBrowserProps) {
   const [, navigate] = useLocation();
   const bilingual = useBilingual();
-  const characters = trpc.entity.list.useQuery({ systemId: system.id, typeKey: 'character' }, { refetchInterval: 10_000 });
+  const characters = trpc.entity.list.useQuery({ systemId: system.id, typeKey: 'character' }, { refetchInterval: liveInterval });
   const [view, setView] = useState<'table' | 'folders'>(() => (localStorage.getItem(library.viewKey) === 'folders' ? 'folders' : 'table'));
   const groupingKey = `${library.viewKey}:folders`;
   const [grouping, setGrouping] = useState(() => localStorage.getItem(groupingKey) ?? '');
@@ -190,7 +191,7 @@ export function LibraryBrowser({ system, library, rows, selectedId, href }: Libr
   const allFilters = [...library.filters, ...(extra?.filters ?? [])];
   const columns = table.columns ? table.columns.map((k) => allColumns.find((c) => c.key === k)).filter((c): c is LibraryColumn => !!c) : library.columns;
 
-  const spellLists = trpc.entity.list.useQuery({ systemId: system.id, typeKey: 'spelllist' }, { enabled: library.noun === 'spell', refetchInterval: 10_000 });
+  const spellLists = trpc.entity.list.useQuery({ systemId: system.id, typeKey: 'spelllist' }, { enabled: library.noun === 'spell', refetchInterval: liveInterval });
   const characterName = useMemo(() => new Map((characters.data ?? []).map((c) => [c.id, c.name])), [characters.data]);
   const ctx: LibraryContext = {
     holders: (e) =>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { trpc, type System } from '../trpc';
+import { liveInterval } from '../live';
 
 type Campaign = System['campaigns'][number];
 type Party = System['parties'][number];
@@ -263,7 +264,7 @@ function PartyRow({ system, party, candidates }: { system: System; party: Party;
 
 function Invites({ system }: { system: System }) {
   const utils = trpc.useUtils();
-  const invites = trpc.system.listInvites.useQuery({ systemId: system.id }, { refetchInterval: 10_000 });
+  const invites = trpc.system.listInvites.useQuery({ systemId: system.id }, { refetchInterval: liveInterval });
   const refresh = () => utils.system.listInvites.invalidate();
   const create = trpc.system.createInvite.useMutation({ onSuccess: refresh });
   const revoke = trpc.system.revokeInvite.useMutation({ onSuccess: refresh });

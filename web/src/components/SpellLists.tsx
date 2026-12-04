@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'wouter';
 import { useBilingual } from '../lang';
 import { trpc, type Out, type System } from '../trpc';
+import { liveInterval } from '../live';
 
 // Spell lists (task S3): the DM's panel on the Spells tab, the "In lists" section of a spell and the
 // page of a list. A spell is in a list through a link of kind `lists` from the list to the spell.
@@ -27,7 +28,7 @@ export function SpellListsPanel({ system }: { system: System }) {
   const [name, setName] = useState('');
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const refresh = useRefresh();
-  const lists = trpc.entity.list.useQuery({ systemId: system.id, typeKey: 'spelllist' }, { enabled: open, refetchInterval: 10_000 });
+  const lists = trpc.entity.list.useQuery({ systemId: system.id, typeKey: 'spelllist' }, { enabled: open, refetchInterval: liveInterval });
   const create = trpc.entity.create.useMutation({
     onSuccess: () => {
       setName('');
@@ -158,7 +159,7 @@ function Adder(props: { systemId: string; typeKey: string; noun: string; taken: 
 
 /** On a spell: the lists it is in. The DM adds it to a list or takes it out while editing. */
 export function SpellInLists({ system, spellId, canEdit }: { system: System; spellId: string; canEdit: boolean }) {
-  const links = trpc.entity.links.useQuery({ id: spellId }, { refetchInterval: 10_000 });
+  const links = trpc.entity.links.useQuery({ id: spellId }, { refetchInterval: liveInterval });
   const refresh = useRefresh(spellId);
   const link = trpc.entity.link.useMutation({ onSuccess: refresh });
   const unlink = trpc.entity.unlink.useMutation({ onSuccess: refresh });
@@ -208,7 +209,7 @@ export function SpellInLists({ system, spellId, canEdit }: { system: System; spe
 
 /** On a list: its spells by circle. The DM adds and takes out spells while editing. */
 export function SpellsOfList({ system, listId, canEdit }: { system: System; listId: string; canEdit: boolean }) {
-  const links = trpc.entity.links.useQuery({ id: listId }, { refetchInterval: 10_000 });
+  const links = trpc.entity.links.useQuery({ id: listId }, { refetchInterval: liveInterval });
   const refresh = useRefresh(listId);
   const link = trpc.entity.link.useMutation({ onSuccess: refresh });
   const unlink = trpc.entity.unlink.useMutation({ onSuccess: refresh });

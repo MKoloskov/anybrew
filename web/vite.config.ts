@@ -9,6 +9,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
-    proxy: { '/trpc': api, '/api': api },
+    // The live updates are a WebSocket (task D1); its entry stands before '/api', which would take it as a plain request.
+    proxy: { '/trpc': api, '/api/live': { target: api, ws: true }, '/api': api },
   },
 });

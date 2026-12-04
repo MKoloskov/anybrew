@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useBilingual } from '../lang';
 import { trpc, type System } from '../trpc';
+import { liveInterval } from '../live';
 import { EntityEditor, markNew } from './EntityEditor';
 import { EmptyState } from './Icons';
 import type { ListRow } from './Lists';
@@ -57,7 +58,7 @@ export function WikiTab({ system, entityId }: { system: System; entityId?: strin
   const [, navigate] = useLocation();
   const bilingual = useBilingual();
   const isDm = system.role === 'dm';
-  const list = trpc.entity.list.useQuery({ systemId: system.id, typeKey: TYPE }, { refetchInterval: 10_000 });
+  const list = trpc.entity.list.useQuery({ systemId: system.id, typeKey: TYPE }, { refetchInterval: liveInterval });
   const types = trpc.entity.types.useQuery({ systemId: system.id });
   const canCreate = types.data?.find((t) => t.key === TYPE)?.canCreate ?? false;
   const create = trpc.entity.create.useMutation();

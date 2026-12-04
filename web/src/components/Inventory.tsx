@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useBilingual } from '../lang';
 import { trpc, type Out, type SchemaNode, type System } from '../trpc';
+import { liveInterval } from '../live';
 import { CarriedWeight, ColumnChooser, fieldColumns, PhoneColumns, Subtotal } from './InventoryColumns';
 import { AddLink } from './LinksPanel';
 import { AddOneOff } from './OneOff';
@@ -64,7 +65,7 @@ type Props = {
 /** The Inventory page of a character: its items grouped by container, with counters, notes and per-copy changes. */
 export function Inventory({ system, entityId, systemId, canChange, editing }: Props) {
   const utils = trpc.useUtils();
-  const links = trpc.entity.links.useQuery({ id: entityId }, { refetchInterval: 10_000 });
+  const links = trpc.entity.links.useQuery({ id: entityId }, { refetchInterval: liveInterval });
   const refresh = () => {
     void utils.entity.links.invalidate();
     void utils.entity.list.invalidate();

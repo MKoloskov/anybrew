@@ -3,6 +3,8 @@ import { Link, useLocation } from 'wouter';
 import { useBilingual } from '../lang';
 import { trpc, type System } from '../trpc';
 import { DmTable } from './DmTable';
+import { useSavedChoice } from '../saved-choice';
+import { liveInterval } from '../live';
 import { markNew } from './EntityEditor';
 import { EmptyState } from './Icons';
 import type { ListRow } from './Lists';
@@ -72,7 +74,7 @@ export function CharacterList({ system, view = 'cards' }: { system: System; view
   const [, navigate] = useLocation();
   const bilingual = useBilingual();
   const isDm = system.role === 'dm';
-  const list = trpc.entity.list.useQuery({ systemId: system.id, typeKey: 'character' }, { refetchInterval: 10_000 });
+  const list = trpc.entity.list.useQuery({ systemId: system.id, typeKey: 'character' }, { refetchInterval: liveInterval });
   const types = trpc.entity.types.useQuery({ systemId: system.id });
   const canCreate = types.data?.find((t) => t.key === 'character')?.canCreate ?? false;
   const [filters, setFilters] = useFilters(system.id);
@@ -342,9 +344,8 @@ function CardFieldChooser({ system }: { system: System }) {
   });
   // The tick shows at once; the saved choice from the server replaces it when it arrives.
   const saved = system.cardFields as string[];
-  const [chosen, setChosen] = useState(saved);
-  const savedKey = saved.join(',');
-  useEffect(() => setChosen(savedKey ? savedKey.split(',') : []), [savedKey]);
+  // An older answer of the server does not undo a newer tick (saved-choice.ts).
+  const [chosen, setChosen] = useSavedChoice(saved);
   const toggle = (key: string) => {
     const next = chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key];
     setChosen(next);

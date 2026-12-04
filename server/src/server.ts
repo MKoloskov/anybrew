@@ -8,6 +8,7 @@ import { SESSION_MAX_AGE_SECONDS, userFromToken } from './auth';
 import { openDb } from './db';
 import { registerArchiveRoutes } from './archive';
 import { registerFileRoutes } from './files';
+import { registerLive } from './live-updates';
 import { LOGIN_PICTURES_FOLDER, registerLoginPictureRoutes } from './login-pictures';
 import { appRouter, type AppRouter } from './router';
 import { registerSecurityHeaders } from './security-headers';
@@ -28,6 +29,9 @@ const app = Fastify({
   routerOptions: { maxParamLength: 5000 },
 });
 await app.register(cookie);
+// Live updates: a WebSocket at /api/live that tells the open pages what to ask for again (task D1).
+// Registered before the routes, so that it sees every one of them.
+await registerLive(app, db, COOKIE);
 registerSecurityHeaders(app);
 
 await app.register(fastifyTRPCPlugin, {
