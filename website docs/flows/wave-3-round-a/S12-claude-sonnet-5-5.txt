@@ -1,0 +1,93 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-3:refs/remotes/origin/wave-3 &&
+git checkout -b s12-translate-names origin/wave-3` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` section 4.10; `server/src/routers/translation.ts`, `web/src/components/TranslationCard.tsx`, `server/test/bulk-translation.test.ts`, `e2e/w2-s9-bulk-translation.spec.ts`, and how the Russian name of an entry (`nameRu`) is stored, edited, logged and filtered in `server/src/routers/entity.ts`.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks built, with their file names). The
+app is live at a public address with real accounts, so treat every rule about who may see what
+as a rule that real players will test.
+
+## Task S12: Russian names in the translation file
+What exists today: the Data tab downloads one JSON file with every long text that has no
+current Russian translation, plus the Glossary, and imports the translated file back. Names of
+entries are not in it: each has an English name and a Russian name (`nameRu`) typed by hand.
+
+What to build:
+1. The export file gets a second list, `names`: every entry that is not deleted and has an
+   empty Russian name, with its id, type, English name and an empty `ru` to fill in. Entries
+   whose name a player wrote (a player's own character, a one-off item made by a player) are
+   left out, like player-written texts today; names are otherwise for every type that shows
+   names in the app. The line of instructions for the translator mentions the names, and that
+   proper names of people and places are transliterated, not translated.
+2. The import stores each filled name through the same code as a Russian name typed on the
+   page (same cleaning, same change log entry, undoable). Skipped and counted: left empty, the
+   entry is gone or of another System, the entry already has a Russian name by now (not
+   overwritten), the English name changed since the export (skipped, and counted apart).
+3. The format version stays 1 and `names` is optional, so a file exported before this change
+   still imports; the whole file is still checked before anything is written.
+4. The Translation card says how many names wait next to how many texts, and the import
+   summary counts names apart from texts.
+5. DM only, as today: a player gets FORBIDDEN, an outsider NOT_FOUND.
+
+Out of scope: labels of fields and groups, select options, glossary terms (they have their own
+Russian form), translating anything automatically.
+
+## Tests
+Server tests in the style of `bulk-translation.test.ts`: what is exported and what is left out;
+a filled name arrives and is logged; each skipped case; an old file without `names` imports;
+a player is refused. Browser test: extend the idea of `w2-s9-bulk-translation.spec.ts` in your own file:
+export, fill one name in the file, import, see the Russian name on the entry.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w3-s12-translate-names.spec.ts`: it must sort after the `w2-…` files and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-w4-story-beats.spec.ts` or `e2e/w2-i1-inventory.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+
+## Rules
+- Work only on the branch `s12-translate-names`. Never commit or push to `main` or `wave-3`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, Class-abilities-plan.md) or CLAUDE.md.
+- Database: no database change.
+- Six other flows work at the same time: F6 (a security review that adds server tests and small
+  fixes anywhere on the server), C6 (class abilities added by hand: the feature panels of the
+  character sheet, `entity.link` and `unlink`, the class file import), D1 (live updates over
+  WebSocket: `server/src/server.ts`, the `refetchInterval` options of the web queries), D2 (a DM
+  table on the Characters page), S12 (`server/src/routers/translation.ts`), W8 (`server/src/search.ts`,
+  `GlobalSearch.tsx`), U11 (`server/src/progression.ts`). You are S12: nobody else changes your files. Keep your changes in shared
+  files (`server/src/routers/entity.ts`, `web/src/components/EntityEditor.tsx`, `snapshot.json`,
+  `server/src/db/schema.ts`) small and local, and put new code into new files where you can, so
+  the merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`, `server/src/secrets.ts`, `server/src/mentions.ts`), not by hiding
+  things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm run lint`,
+  `npm test`, `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `S12:`, then `git push -u origin s12-translate-names`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

@@ -1,0 +1,112 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-3:refs/remotes/origin/wave-3 &&
+git checkout -b c6-class-abilities origin/wave-3` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: all of `website docs/Class-abilities-plan.md` (your task is its sections 4.1, 5, 6 and 7 as far as they concern C6, and the first open point of section 9) and `PLAN.md` section 13; `server/src/classes.ts` (the class file and what a class gives), `classInfo` and `link` / `unlink` in `server/src/routers/entity.ts`, `server/src/progression.ts`, the feature schema in `server/src/schemas`, `web/src/components/LinksPanel.tsx` and `Classes.tsx` (the feature panels of the sheet and the "from class" rows), the class file import on the Rules tab, `server/test/library.test.ts`, `e2e/phase3-classes.spec.ts` and `e2e/u3-sheet-pages.spec.ts`.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks built, with their file names). The
+app is live at a public address with real accounts, so treat every rule about who may see what
+as a rule that real players will test.
+
+## Task C6: class abilities taken by hand
+What exists today: a character has a list of classes with subclass and level. The pages Class
+Abilities and Subclass Abilities of the sheet list every feature of those classes up to the
+character's level automatically, marked "from class"; these rows are not the character's own.
+Features added by hand are `has` links from the character to a library feature, and the owner
+of a character can add and remove them.
+
+What to build (the plan document is the specification; where it and this prompt differ, the
+plan document wins):
+1. The automatic "from class" rows go away. A character has a class ability only as a `has`
+   link, whose link data names the class it came from and the level it was gained at. The same
+   feature can be linked several times, once per level it is given at; check that nothing in
+   the code assumes one link per pair (unlink, the "who has this" list, Progression History,
+   export and both imports).
+2. A feature gets "Levels gained": a list of levels. The existing Level stays and is the first
+   of them. It is an addition to the schema (a new snapshot with `npm run schema:accept -w
+   server`, no schema change entry).
+3. The Add panel on Class Abilities and on Subclass Abilities, in Edit, for the DM only: one
+   block per class of the character (on Subclass Abilities per chosen subclass; no block while
+   no subclass is chosen), listing that class's abilities up to the character's level in that
+   class that it does not have yet, in level order, each with "+ Add"; an ability given at
+   several levels has one line per level ("Ability Score Improvement · level 4", "· level 8").
+   "Add all up to level N" adds everything in the block. Nothing above the level is offered.
+   The list is worked out on the server and sent to the DM only.
+4. Only the DM adds and removes features on a character: every feature, not only class
+   abilities, checked on the server. The general "+ Add feature" stays, for the DM. A player
+   keeps everything else they can do today (counters, spells, items). Adjust the existing
+   tests that add a feature as a player.
+5. Each added ability is a logged change that can be undone in History and gets its entry in
+   Progression History (U8 records an added feature already): the entry should name the class
+   and the level gained.
+6. The class file and its import take `levels` (a list) next to `level`; a file without it
+   imports as before. Importing the same file again updates and does not double.
+7. Level, hit dice, proficiencies, the Class text and the fields filled from class tables keep
+   working exactly as they do.
+
+Out of scope, built by later flows on top of yours (leave room, build nothing): choices and
+options inside an ability (C7), limited uses and rest buttons (C8), handbooks (M4). Do not
+convert any class file; `Rules imports` is not in the repository.
+
+## Tests
+Server tests: what the Add panel offers (levels, several classes, a repeated ability, nothing
+above the level, nothing already taken, subclass only when chosen); it is refused to a player
+and not sent to them; a player cannot link or unlink a feature on their own character, the DM
+can; "add all"; the same feature twice at two levels, and removing one of them; undo; the
+Progression History entry; a class file with `levels`; a copy and a restore keep the links and
+their data. Browser test: as the DM give a character a class and level, see no abilities, add
+one, add all, see them on the sheet; as the character's player see the abilities and no Add
+panel and no way to remove one.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w3-c6-class-abilities.spec.ts`: it must sort after the `w2-…` files and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-w4-story-beats.spec.ts` or `e2e/w2-i1-inventory.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+
+## Rules
+- Work only on the branch `c6-class-abilities`. Never commit or push to `main` or `wave-3`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, Class-abilities-plan.md) or CLAUDE.md.
+- Database: no table migration is expected. The new feature field needs `npm run schema:accept -w server` and the committed `snapshot.json`; D2 or F6 may also touch the snapshot, and the coordinator joins them at the merge.
+- Six other flows work at the same time: F6 (a security review that adds server tests and small
+  fixes anywhere on the server), C6 (class abilities added by hand: the feature panels of the
+  character sheet, `entity.link` and `unlink`, the class file import), D1 (live updates over
+  WebSocket: `server/src/server.ts`, the `refetchInterval` options of the web queries), D2 (a DM
+  table on the Characters page), S12 (`server/src/routers/translation.ts`), W8 (`server/src/search.ts`,
+  `GlobalSearch.tsx`), U11 (`server/src/progression.ts`). You are C6: you meet D1 where it replaces `refetchInterval` in `LinksPanel.tsx` and `Classes.tsx`, and D2 in `EntityEditor.tsx`. Keep your changes in shared
+  files (`server/src/routers/entity.ts`, `web/src/components/EntityEditor.tsx`, `snapshot.json`,
+  `server/src/db/schema.ts`) small and local, and put new code into new files where you can, so
+  the merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`, `server/src/secrets.ts`, `server/src/mentions.ts`), not by hiding
+  things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm run lint`,
+  `npm test`, `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `C6:`, then `git push -u origin c6-class-abilities`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

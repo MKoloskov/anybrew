@@ -1,0 +1,107 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-3:refs/remotes/origin/wave-3 &&
+git checkout -b d2-dm-table origin/wave-3` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` sections 4.6, 2 ("Sheet modules": an empty cell where a character lacks the field) and 10.1; `web/src/components/CharacterList.tsx` and the card field choice of the System (`system.setCardFields` or its like in `server/src/routers/system.ts`, and how `entity.list` sends card values); `server/src/inventory-columns.ts` and `web/src/components/InventoryColumns.tsx` (a DM's choice of columns stored in the System's settings and exported with it); the field editors inside `web/src/components/EntityEditor.tsx` (how one field is drawn and saved, Read and Edit, pools, tick boxes, computed fields) and `entity.update` in `server/src/routers/entity.ts`; `e2e/u2-character-list.spec.ts`.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks built, with their file names). The
+app is live at a public address with real accounts, so treat every rule about who may see what
+as a rule that real players will test.
+
+## Task D2: the DM summary table
+What exists today: the Characters page shows cards with tabs (All / PC / NPC / Aux), tag chips,
+a campaign filter and a name search. To change the hit points of five characters the DM opens
+five sheets.
+
+What to build:
+1. On the Characters page, for the DM only, a switch "Cards / Table" (kept in the address, for
+   example `/characters/table`, and remembered per browser). The tab bar has no room for a new
+   tab. A player gets no switch and no table, and the server refuses its data to a player.
+2. Rows: the characters left by the page's own filters (tab, tags, campaign, search), in the
+   same order, with the portrait small and the name as a link to the sheet.
+3. Columns: chosen by the DM with a "Columns…" panel from the fields of the character sheet
+   and of its modules: numbers, short texts, choices, tick boxes, pools (current / maximum) and
+   computed fields. The choice and its order are stored in the System's settings, like the
+   inventory columns, and travel with the export. Start with a sensible default (level, hit
+   points, armor class, the six abilities). Long formatted texts, tables, galleries and lists
+   are not offered as columns.
+4. Each cell is the real field editor bound to the character: an edit in the table is the same
+   `entity.update` as on the sheet, with the same checks, the same change log entry and undo.
+   There is no copy of the data. A computed field is read-only. A character that lacks the
+   field (a module it does not have) shows an empty, inactive cell.
+5. The table always edits (no Read / Edit switch): a click or Tab into a cell edits it, Enter
+   or leaving saves, Escape gives the old value back; Tab and the arrow keys with a modifier
+   move between cells. Show that a save is under way and when it failed. Do not lose values
+   typed quickly one after another (see how F24 fixed that for table fields in `EntityEditor.tsx`).
+6. The first column (names) and the header stay in place while the table scrolls. The table may
+   stay a desktop screen: on a phone it scrolls sideways and nothing else breaks.
+7. Other people's changes arrive with the regular refresh of today (another flow, D1, replaces
+   that with live updates; write `refetchInterval` the way the other components do so its
+   change applies to your query too).
+8. Leave room for the next flow, which adds named saved views (D3) and bulk actions on
+   selected rows (D4): keep "which columns" as one value that can later become a list of
+   named views, and give rows a stable selection hook. Build neither.
+
+Out of scope: saved views, bulk actions, NPCs chosen one by one as rows, sorting by a column
+(build it only if it is cheap), columns from other entry types.
+
+## Tests
+Server tests: the column choice is set by the DM only, is in the export and a copy import; the
+table data is refused to a player; the values match the sheet; an edit through the table's path
+is logged like a sheet edit. Browser test: as the DM switch to the table, choose columns,
+change a number and a pool, open the sheet and see the same values and the History entry; a
+character without a module shows an empty cell; as a player there is no switch and the table
+address shows the cards.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- Name your file `e2e/w3-d2-dm-table.spec.ts`: it must sort after the `w2-…` files and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w2-w4-story-beats.spec.ts` or `e2e/w2-i1-inventory.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+
+## Rules
+- Work only on the branch `d2-dm-table`. Never commit or push to `main` or `wave-3`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, Class-abilities-plan.md) or CLAUDE.md.
+- Database: no table migration is expected (the choice goes into the System's settings like the inventory columns).
+- Six other flows work at the same time: F6 (a security review that adds server tests and small
+  fixes anywhere on the server), C6 (class abilities added by hand: the feature panels of the
+  character sheet, `entity.link` and `unlink`, the class file import), D1 (live updates over
+  WebSocket: `server/src/server.ts`, the `refetchInterval` options of the web queries), D2 (a DM
+  table on the Characters page), S12 (`server/src/routers/translation.ts`), W8 (`server/src/search.ts`,
+  `GlobalSearch.tsx`), U11 (`server/src/progression.ts`). You are D2: you meet C6 and D1 in `EntityEditor.tsx` (export the field editors you need with as few changed lines as possible) and D1 in `CharacterList.tsx`. Keep your changes in shared
+  files (`server/src/routers/entity.ts`, `web/src/components/EntityEditor.tsx`, `snapshot.json`,
+  `server/src/db/schema.ts`) small and local, and put new code into new files where you can, so
+  the merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`, `server/src/secrets.ts`, `server/src/mentions.ts`), not by hiding
+  things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm run lint`,
+  `npm test`, `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `D2:`, then `git push -u origin d2-dm-table`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

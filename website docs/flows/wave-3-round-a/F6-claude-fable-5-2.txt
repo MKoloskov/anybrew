@@ -1,0 +1,100 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-3:refs/remotes/origin/wave-3 &&
+git checkout -b f6-security-review origin/wave-3` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` section 3 (roles and visibility: the hard rule) and sections 10.4, 10.5 and 11.9; `server/src/visibility.ts`, `server/src/secrets.ts`, `server/src/mentions.ts`, `server/src/trpc.ts`, `server/src/auth.ts`, `server/src/server.ts`, `server/src/files.ts`, `server/src/archive.ts`, `server/src/login-pictures.ts`, every file in `server/src/routers`, and `server/test/visibility.test.ts` with `server/test/helpers.ts`.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks built, with their file names). The
+app is live at a public address with real accounts, so treat every rule about who may see what
+as a rule that real players will test.
+
+## Task F6: security review of the visibility filter
+The app's one hard rule: a person never receives data they may not see. A DM sees everything in
+their System; a player sees their own characters, the Preview of other characters of their
+campaigns, and what the DM opened; nobody sees anything of a System they are not a member of or
+of a campaign they are not in; someone without a login sees only the login page pictures. The
+owner does not read code, so tests are the proof. People now use the live site.
+
+What to do:
+1. Make the list of every way data leaves the server: every tRPC procedure of every router
+   (queries AND the return values and error messages of mutations), and every plain HTTP route
+   (uploads, pictures, request pictures, login pictures, `/api/export`, `/api/import`, static
+   files). For each, work out who may call it and what it returns, and read the code path to the
+   point where the visibility filter is applied.
+2. For each, try to break it as: a visitor without a login; a member of another System; a player
+   of another campaign; a player of the same campaign who does not own the character; the owner
+   of a character (DM Secrets, talent balance notes, DM-narrowed fields); a player removed from
+   the System; a player whose session is still open after the DM reset the password or removed
+   them. Think of: ids guessed or taken from elsewhere (entities, links, files, requests,
+   campaigns, parties, invites); a hidden entry seen through a link, a mention, a backlink
+   ("Mentioned in", "Sessions", involved entries), a count, a search result, a sort order, a
+   filter option, a folder name, an error message that differs between "hidden" and "does not
+   exist"; a hidden field seen through the change log (History), through undo, through a
+   translation, through the card values of the character list, through inventory copies,
+   spell views, saved columns, the progression entries, the campaign summary, the glossary;
+   secret blocks inside formatted text on every such path; writes a player should not be able
+   to make (another player's character, DM-only fields, tags, visibility itself, links,
+   requests of others, campaigns, invites, imports, login pictures), also where a write as a
+   side effect returns or reveals data.
+3. Also review, more briefly: the login (password hashing, session cookies and their flags
+   behind HTTPS and a proxy, session end on password reset, invite links: guessable, reusable,
+   expiring?), rate limits on login and uploads, upload checks (type, size, path traversal,
+   what is served with which content type, stored HTML or SVG), the HTML cleaner for formatted
+   text (script injection through any formatted field, mention or secret-block attribute), the
+   ZIP import (path traversal, size bombs), and HTTP headers. Do not add a framework; note
+   what is missing.
+4. For every way out, there must be a server test that calls it as someone who must not get
+   the data and checks that it does not arrive. Many exist already; do not repeat them. Add
+   the missing ones in new files `server/test/security-*.test.ts`, written so that a future
+   change that opens a leak fails a test. Use the helpers of `server/test/helpers.ts`.
+5. Fix what you find when the fix is small and local (a missing check, a missing filter call),
+   each with its test. Do not restructure. What is larger, or needs the owner's decision, you
+   do not fix: describe it.
+6. Write the result as a new file `website docs/Security-review.md` (this one file you may
+   create there): the date, what was reviewed (the list of step 1 as a table: way out, who may
+   call it, where it is filtered, the test that proves it), the findings in order of severity
+   (what, who could see or do what, how to reproduce, fixed or not, the fix or the proposal),
+   and what was not reviewed. Plain language: the owner reads it.
+
+Out of scope: the hosting itself (server, firewall, Docker), denial of service beyond naming
+missing limits, the scripts in `scripts/`, performance.
+
+## Tests
+As described in step 4. No browser test is needed.
+
+## Rules
+- Work only on the branch `f6-security-review`. Never commit or push to `main` or `wave-3`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, Class-abilities-plan.md) or CLAUDE.md. The one exception for you: you create `website docs/Security-review.md`.
+- Database: no database change is expected. If you find you need one, keep it minimal: a table migration with `npm run db:generate -w server` (the next file is 0011; the coordinator renumbers it at the merge) or a schema change entry in `versions.ts` (the next version is 2), following the top of `versions.ts`.
+- Six other flows work at the same time: F6 (a security review that adds server tests and small
+  fixes anywhere on the server), C6 (class abilities added by hand: the feature panels of the
+  character sheet, `entity.link` and `unlink`, the class file import), D1 (live updates over
+  WebSocket: `server/src/server.ts`, the `refetchInterval` options of the web queries), D2 (a DM
+  table on the Characters page), S12 (`server/src/routers/translation.ts`), W8 (`server/src/search.ts`,
+  `GlobalSearch.tsx`), U11 (`server/src/progression.ts`). You read everything and change little; every other flow may touch the files you fix, so keep each fix to the few lines it needs. Keep your changes in shared
+  files (`server/src/routers/entity.ts`, `web/src/components/EntityEditor.tsx`, `snapshot.json`,
+  `server/src/db/schema.ts`) small and local, and put new code into new files where you can, so
+  the merge stays simple.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`, `server/src/secrets.ts`, `server/src/mentions.ts`), not by hiding
+  things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm run lint`,
+  `npm test`, `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `F6:`, then `git push -u origin f6-security-review`.
+  Do not open a pull request. Do not send push notifications.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.
