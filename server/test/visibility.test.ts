@@ -93,7 +93,7 @@ describe('visibility: a player never receives hidden data', () => {
     const history = await dm.entity.history({ id: note.id });
 
     expect(await code(alice.entity.history({ id: note.id }))).toBe('FORBIDDEN');
-    expect(await code(alice.entity.revert({ changeId: history[0]!.id }))).toBe('FORBIDDEN');
+    expect(await code(alice.entity.revert({ changeId: history[0]!.id }))).toBe('NOT_FOUND');
     expect(await code(alice.entity.setVisibility({ id: note.id, audience: { all: true, players: [], parties: [] } }))).toBe('FORBIDDEN');
     expect(await code(alice.entity.setFieldVisibility({ id: note.id, nodeId: 'dm', audience: null }))).toBe('FORBIDDEN');
     expect(await code(alice.entity.setOwner({ id: note.id, ownerId: alice.userId() }))).toBe('FORBIDDEN');
