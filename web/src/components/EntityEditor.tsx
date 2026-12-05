@@ -26,7 +26,8 @@ import { PreviewFieldChooser, PreviewPage } from './Preview';
 import { Progression } from './Progression';
 import { showDay } from '../dates';
 import { PageMenu, type SheetPage } from './SheetPages';
-import { D20Divider, FramedPortrait, HomeSummary } from './SheetViews';
+import { HomePage } from './Home';
+import { D20Divider, FramedPortrait } from './SheetViews';
 import { GlossaryText, OwnTerm } from './GlossaryText';
 import { SeveralInput, severalText } from './SeveralInput';
 import { MentionedIn } from './Mentions';
@@ -745,7 +746,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
       {sheet ? (
         <>
           {!editing && sheet.current.key === 'home' ? (
-            <HomeSummary entity={e} />
+            // Home by the owner's design, with the counters used at the table (U6). A link goes only to a page this viewer has.
+            <HomePage entity={e} onChanged={refresh} pageHref={(key) => (sheet.pages.some((p) => p.key === key) ? pageHref?.(key) : undefined)} />
           ) : !editing && sheet.current.key === 'combat' ? (
             // The Combat page by the owner's design, with the buttons used at the table (U9).
             <CombatPage entity={e} systemId={e.systemId} onChanged={refresh} />
@@ -771,7 +773,10 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
             <Memorization system={system} entity={e} editing={editing} groups={sheet.current.groups} render={renderNode} spellsHref={pageHref?.('spells')} />
           ) : (
             // In Read mode the Combat page draws its own groups.
-            sheet.current.groups.filter((g) => editing || sheet.current.key !== 'combat' || !COMBAT_GROUPS.has(g.id)).map((g) => renderNode(g, 0))
+            // The one group of Home holds its choice of skills, which is made with "Choose skills…" on the page itself.
+            sheet.current.groups
+              .filter((g) => g.id !== 'home_choice' && (editing || sheet.current.key !== 'combat' || !COMBAT_GROUPS.has(g.id)))
+              .map((g) => renderNode(g, 0))
           )}
           {sheet.current.key === 'home' && <StoryBeatsOf system={system} entityId={e.id} />}
           {sheet.current.part === 'items' ? (

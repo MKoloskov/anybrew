@@ -78,6 +78,8 @@
     "height": {"k":"field","p":"identity","t":"text"},
     "hit_dice": {"k":"field","p":"secondary","t":"pool"},
     "hit_dice_kind": {"k":"field","p":"secondary","t":"text"},
+    "home_choice": {"k":"group","p":null},
+    "home_skills": {"k":"field","p":"home_choice","t":"list"},
     "hp": {"k":"field","p":"hp_row","t":"number"},
     "hp_max": {"k":"field","p":"hp_row","t":"number"},
     "hp_row": {"k":"group","p":"secondary"},

@@ -130,13 +130,14 @@ test('focused sheet: page menu, an address per page, Read on every page, pages p
   await expect(settings.getByRole('button', { name: 'Delete' })).toBeVisible();
   await dm.screenshot({ path: path.join(shots, 'u3-basic-info-dm.png'), fullPage: true });
 
-  // ---- Home: class and level, AC, HP, the six abilities and the tags, all from other pages ----
+  // ---- Home: class and level, AC, HP, the six saving throws and the tags, all from other pages; no abilities (U6) ----
   await openPage(dm, 'Home');
   const home = dm.locator('[data-home]');
   await expect(home.locator('[data-tile="ac"]')).toContainText('15');
   await expect(home.locator('[data-tile="hp"]')).toContainText('– / –');
-  await expect(home.locator('[data-ability]')).toHaveCount(6);
-  await expect(home.locator('[data-ability="str"]')).toContainText('+0');
+  await expect(home.locator('[data-ability]')).toHaveCount(0);
+  await expect(home.locator('[data-home-card="saves"] [data-tile]')).toHaveCount(6);
+  await expect(home.locator('[data-home-card="saves"] [data-tile="save_str"]')).toContainText('+0');
   await expect(home.locator('[data-home-tag="Cormyr"]')).toBeVisible();
   await dm.screenshot({ path: path.join(shots, 'u3-home-dm.png'), fullPage: true });
 

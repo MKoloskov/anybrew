@@ -39,14 +39,14 @@ function fieldOf(e: Entity, id: string): Field | undefined {
 
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
 
-const CARD = 'card border-t-2 border-t-accent p-4';
+export const CARD = 'card border-t-2 border-t-accent p-4';
 /** A line of a card. The first line of a block of lines has no rule above it. */
-const ROW = 'flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line py-2.5 first:border-t-0';
+export const ROW = 'flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line py-2.5 first:border-t-0';
 const Rows = ({ children }: { children: React.ReactNode }) => <div>{children}</div>;
 /** Buttons of the page are large enough for a finger. */
-const TAP = 'btn min-h-11 px-3.5';
+export const TAP = 'btn min-h-11 px-3.5';
 
-function Heading({ children, note }: { children: React.ReactNode; note?: string }) {
+export function Heading({ children, note }: { children: React.ReactNode; note?: string }) {
   return (
     <div className="mb-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
       <h3 className="display text-lg">{children}</h3>
@@ -56,7 +56,7 @@ function Heading({ children, note }: { children: React.ReactNode; note?: string 
 }
 
 /** A row of tick boxes that counts: ticking box N ticks N boxes, and the last ticked box unticks itself. */
-function Ticks({ label, ticked, max, disabled, onChange }: { label: string; ticked: number; max: number; disabled: boolean; onChange: (ticked: number) => void }) {
+export function Ticks({ label, ticked, max, disabled, onChange }: { label: string; ticked: number; max: number; disabled: boolean; onChange: (ticked: number) => void }) {
   return (
     <span className="flex flex-wrap gap-x-1">
       {Array.from({ length: max }, (_, i) => (
@@ -76,7 +76,7 @@ function Ticks({ label, ticked, max, disabled, onChange }: { label: string; tick
 }
 
 /** One of the large number tiles. A changed stat is drawn in the colour `changed`, with its base and the modifiers under it. */
-function Tile({ id, label, value, signed, unit, shown, center }: { id: string; label: React.ReactNode; value: unknown; signed?: boolean; unit?: string; shown?: Shown; center?: boolean }) {
+export function Tile({ id, label, value, signed, unit, shown, center }: { id: string; label: React.ReactNode; value: unknown; signed?: boolean; unit?: string; shown?: Shown; center?: boolean }) {
   const base = numberOf(value);
   const text = shown ? shownNumber(shown, signed) : base === null ? '–' : signed ? sign(base) : String(base);
   return (
@@ -370,7 +370,7 @@ export function CombatPage({ entity: e, systemId, onChanged }: PageProps) {
 }
 
 /** The spell being held: typed in, saved when the field is left; "Drop" ends it. */
-function Concentration({ value, disabled, onSave }: { value: string; disabled: boolean; onSave: (text: string) => void }) {
+export function Concentration({ value, disabled, onSave }: { value: string; disabled: boolean; onSave: (text: string) => void }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
   if (disabled) return <span data-concentration={value}>{value || 'Not concentrating'}</span>;
@@ -396,7 +396,7 @@ function Concentration({ value, disabled, onSave }: { value: string; disabled: b
 }
 
 /** The rows of the Attacks table. The bonus of a row carries the active attack-roll modifiers. */
-function AttackRows({ table, shown }: { table: Table; shown: (Shown | null)[] }) {
+export function AttackRows({ table, shown }: { table: Table; shown: (Shown | null)[] }) {
   const named = table.columns.findIndex((c) => c.trim().toLowerCase() === 'bonus');
   const bonus = named >= 0 ? named : 1;
   return (
