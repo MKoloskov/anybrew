@@ -152,7 +152,8 @@ describe('another player receives only the Preview of a character', () => {
     const { bob, id, systemId } = await shared();
     const sheet = await bob.entity.get({ id });
     expect(Object.keys(sheet.values).sort()).toEqual(['description', 'faction', 'kind', 'race']);
-    expect(allFields(sheet.schema).map((f) => f.id).sort()).toEqual(['description', 'faction', 'kind', 'portrait', 'race']);
+    // The marked pictures are a field of the Preview from the start (U5); none is marked here.
+    expect(allFields(sheet.schema).map((f) => f.id).sort()).toEqual(['description', 'faction', 'kind', 'portrait', 'preview_pictures', 'race']);
     // Only the two sections that hold those fields arrive, emptied of everything else.
     expect(sheet.schema.groups.map((g) => g.id)).toEqual(['identity', 'story']);
     expect(sheet).toMatchObject({ canEdit: false, editableFields: [], modules: [], availableModules: [], access: null, translations: {} });

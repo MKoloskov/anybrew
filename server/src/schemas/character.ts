@@ -1,4 +1,5 @@
 import { DM_ONLY } from '../visibility';
+import { PREVIEW_PICTURES_MAX, previewOutside } from './preview';
 import type { EntitySchema, SchemaField, SchemaGroup, SchemaNode, SchemaPage, SheetModule } from './types';
 
 // The character sheet, built from the owner's 14 Chronica stat groups.
@@ -31,7 +32,7 @@ const onPage = (page: PageKey, id: string, label: string, children: SchemaNode[]
 // no groups of their own: they show fields of other pages, and the features linked to the character.
 const PAGES = [
   { key: 'home', label: 'Home', shows: ['portrait', 'classes', 'level', 'hp_row', 'ac_row', 'str_row', 'dex_row', 'con_row', 'int_row', 'wis_row', 'cha_row', 'tags'] },
-  { key: 'preview', label: 'Preview', shows: ['portrait', 'faction', 'race', 'description'] },
+  { key: 'preview', label: 'Preview', shows: ['portrait', 'public_title', 'faction', 'race', 'gender', 'status', 'description'] },
   { key: 'basic', label: 'Basic Info' },
   { key: 'stats', label: 'Stats' },
   { key: 'skills', label: 'Skills' },
@@ -52,9 +53,11 @@ type PageKey = (typeof PAGES)[number]['key'];
 
 /**
  * What another player receives of a character they may see: the Preview, and the kind that sorts
- * the character list. Everything else is for the owner and the DM.
+ * the character list. Everything else is for the owner and the DM. Which fields the Preview holds
+ * is the DM's choice for the System (schemas/preview.ts, carried by the viewer); this is the list
+ * of a System whose DM has not chosen yet.
  */
-const OUTSIDE = ['portrait', 'kind', 'race', 'faction', 'description'];
+const OUTSIDE = previewOutside(undefined);
 
 /** What the DM can add to the cards of the character list, for everyone in the System. */
 export const CARD_FIELDS = [
@@ -119,6 +122,12 @@ export const character: EntitySchema = {
       // The picture chosen as the main one: cards, Home and Preview read this field.
       f('portrait', 'Portrait', 'image'),
       f('gallery', 'Portrait gallery', 'gallery', { main: 'portrait' }),
+      // The pictures of the gallery marked "Show on Preview" (PLAN.md 15.2). A field of its own, so that
+      // a marked picture is served to another player by the rule of every picture: while a field they
+      // may see holds it. Set by marking a picture in the gallery, never by an upload.
+      f('preview_pictures', 'Shown on Preview', 'gallery', { of: 'gallery', max: PREVIEW_PICTURES_MAX, serverOnly: true }),
+      // One line under the name on the Preview, written by the character's player or the DM.
+      text('public_title', 'Public title'),
       f('kind', 'Kind', 'select', {
         dmEditOnly: true,
         options: [

@@ -16,6 +16,7 @@ import { SpellInLists, SpellsOfList } from './SpellLists';
 import { SlotButtons, SpellsKnown } from './SpellsKnown';
 import { StoryBeatsOf } from './StoryBeats';
 import { Gallery } from './Gallery';
+import { PreviewFieldChooser, PreviewPage } from './Preview';
 import { Progression } from './Progression';
 import { PageMenu, type SheetPage } from './SheetPages';
 import { D20Divider, FramedPortrait, HomeSummary } from './SheetViews';
@@ -60,6 +61,7 @@ type Field = {
   signed?: boolean;
   columns?: string[];
   main?: string;
+  of?: string;
   dmEditOnly?: boolean;
   visibility?: Parameters<typeof describeAudience>[0];
 };
@@ -325,6 +327,7 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
           main={node.main ? (e.values[node.main] as string | undefined) : undefined}
           disabled={disabled}
           canSetMain={editing && !!node.main && e.editableFields.includes(node.main)}
+          marks={marksOf(node.id)}
           onChanged={refresh}
         />
       );
@@ -437,6 +440,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
     if (e.typeKey === 'character' && node.id === 'kind') return null;
     // The place of a story beat is set by moving it in the Story tab.
     if (e.typeKey === 'storybeat' && node.id === 'order') return null;
+    // The marks on the pictures of a gallery ("Show on Preview") are shown and set inside that gallery.
+    if (node.type === 'gallery' && node.of) return null;
     // The main picture of a gallery is shown and chosen inside the gallery, unless a page shows it on its own.
     if (galleryMains.has(node.id) && !shownHere) return null;
     return (
@@ -480,6 +485,20 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
   const collectMains = (nodes: Node[]) =>
     nodes.forEach((n) => (n.kind === 'group' ? collectMains(n.children) : n.type === 'gallery' && n.main && galleryMains.add(n.main)));
   collectMains(e.schema.groups as Node[]);
+  // The field that marks pictures of a gallery ("Show on Preview"), for the gallery to show and set the marks.
+  const marksOf = (galleryId: string) => {
+    const find = (nodes: Node[]): Field | undefined => {
+      for (const n of nodes) {
+        const hit = n.kind === 'field' ? (n.type === 'gallery' && n.of === galleryId ? n : undefined) : find(n.children);
+        if (hit) return hit;
+      }
+      return undefined;
+    };
+    const field = find(e.schema.groups as Node[]);
+    if (!field) return undefined;
+    const marked = Array.isArray(e.values[field.id]) ? (e.values[field.id] as string[]) : [];
+    return { fieldId: field.id, marked, max: field.max ?? 1, canMark: editing && e.canEdit && e.editableFields.includes(galleryId) };
+  };
   const findNode = (nodes: Node[], id: string): Field | undefined => {
     for (const n of nodes) {
       const hit = n.kind === 'field' ? (n.id === id ? n : undefined) : findNode(n.children, id);
@@ -717,16 +736,12 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
           {!editing && sheet.current.key === 'home' ? (
             <HomeSummary entity={e} />
           ) : !editing && sheet.current.key === 'preview' ? (
-            // What other players receive of this character: the main portrait large, then the rest.
-            <section className="mb-3 flex flex-col gap-4 sm:flex-row" data-shows="preview">
-              {sheet.current.shows.some((n) => n.id === 'portrait') && (
-                <FramedPortrait fileId={e.values.portrait} name={e.name} className="aspect-square w-full text-4xl sm:w-64" />
-              )}
-              <div className="card min-w-0 flex-1 self-start border-t-2 border-t-accent px-3 pt-3 pb-1">
-                {sheet.current.shows.filter((n) => n.id !== 'portrait').map((n) => renderNode(n, 1, true))}
-                {!sheet.current.shows.some((n) => n.id !== 'portrait' && nodeShown(n)) && <p className="muted pb-2 italic">Nothing filled in.</p>}
-              </div>
-            </section>
+            // What other players receive of this character, by the owner's design (Preview.tsx).
+            <PreviewPage
+              entity={e}
+              outsider={!isDm && !e.canEdit}
+              history={sheet.current.shows.filter((n) => n.id === 'description').map((n) => renderNode(n, 1, true))[0] ?? null}
+            />
           ) : sheet.current.shows.length > 0 && (
             // Fields stored on another page and shown here as well: one value, edited in either place.
             <section className="card mb-3 border-t-2 border-t-accent px-3 pt-3 pb-1" data-shows={sheet.current.key}>
@@ -734,6 +749,7 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
               {!sheet.current.shows.some(nodeShown) && <p className="muted pb-2 italic">Nothing filled in.</p>}
             </section>
           )}
+          {sheet.current.key === 'preview' && isDm && <PreviewFieldChooser system={system} />}
           {sheet.current.key === 'progression' && <Progression entityId={e.id} systemId={e.systemId} isDm={isDm} editing={editing} />}
           {sheet.current.part === 'spells' ? (
             <SpellsKnown system={system} entity={e} editing={editing} groups={sheet.current.groups} render={renderNode} />

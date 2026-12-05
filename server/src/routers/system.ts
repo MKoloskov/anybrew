@@ -34,6 +34,8 @@ import { settleSystem } from '../mentions';
 import { exportProgression, importProgression, progressionExport } from '../progression';
 import { cleanHtmlNoMentions } from '../richtext';
 import { cardFieldsOf } from './entity';
+import { PREVIEW_FIELD_KEYS, previewFieldsOf, setPreviewFields } from '../preview';
+import { PREVIEW_FIELDS, previewChoice } from '../schemas/preview';
 import { spellPropertiesFor, spellViewSetting, spellViewsFor } from '../spell-table';
 
 const INVITE_DAYS = 14;
@@ -122,6 +124,9 @@ export const systemRouter = router({
       // What the DM chose to show on the cards of the character list, and what there is to choose from.
       cardFields: cardFieldsOf(ctx.db, input.systemId),
       cardFieldOptions: CARD_FIELDS.map((f) => ({ key: f.key, label: f.label })),
+      // What other players receive of a character beyond portrait, name and kind, and what there is to choose from.
+      previewFields: previewFieldsOf(ctx.db, input.systemId),
+      previewFieldOptions: PREVIEW_FIELDS.map((f) => ({ key: f.key, label: f.label })),
       // The item fields the DM chose as columns of the inventory table, and what there is to choose from.
       inventoryColumns: inventoryColumnsOf(ctx.db, input.systemId),
       inventoryColumnOptions: inventoryColumnOptions(),
@@ -140,6 +145,16 @@ export const systemRouter = router({
       ctx.db.update(systems).set({ settings: { ...system.settings, cardFields } }).where(eq(systems.id, system.id)).run();
       return { ok: true };
     }),
+
+  /**
+   * "Preview fields": what another player receives of every character, beyond portrait, name and kind
+   * (PLAN.md 15.2). One choice for the System; a field that is not ticked is not sent to them at all.
+   */
+  setPreviewFields: authedProcedure.input(z.object({ systemId, fields: z.array(z.enum(PREVIEW_FIELD_KEYS)) })).mutation(({ ctx, input }) => {
+    requireDm(viewerFor(ctx.db, ctx.user.id, input.systemId));
+    setPreviewFields(ctx.db, input.systemId, input.fields);
+    return { ok: true };
+  }),
 
   /** The item fields shown as columns of every inventory table. One choice for everyone, like the card fields. */
   setInventoryColumns: authedProcedure
@@ -449,6 +464,7 @@ export const exportSchema = z.object({
     settings: z
       .object({
         cardFields: z.array(z.string()).optional(),
+        previewFields: z.array(z.string()).optional(),
         inventoryColumns: z.array(z.string()).optional(),
         spellViews: z.array(spellViewSetting).optional(),
         dmTable: z.object({ columns: z.array(z.string()) }).optional(),
@@ -889,6 +905,8 @@ function insertImport(
         schemaVersion: data.schemaVersion,
         settings: {
           cardFields: data.system.settings.cardFields ?? [],
+          // A file from before the choice existed has none: the System then starts with the first choice.
+          ...(data.system.settings.previewFields ? { previewFields: previewChoice(data.system.settings.previewFields) } : {}),
           ...(data.system.settings.inventoryColumns ? { inventoryColumns: data.system.settings.inventoryColumns } : {}),
           ...(data.system.settings.spellViews ? { spellViews: data.system.settings.spellViews } : {}),
           ...(data.system.settings.dmTable ? { dmTable: { columns: data.system.settings.dmTable.columns } } : {}),

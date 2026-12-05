@@ -9,7 +9,18 @@ export type Audience = { all: boolean; players: string[]; parties: string[] };
 export const DM_ONLY: Audience = { all: false, players: [], parties: [] };
 export const EVERYONE: Audience = { all: true, players: [], parties: [] };
 
-export type Viewer = { userId: string; role: 'dm' | 'player'; campaignIds: string[]; partyIds: string[] };
+export type Viewer = {
+  userId: string;
+  role: 'dm' | 'player';
+  campaignIds: string[];
+  partyIds: string[];
+  /**
+   * The outside view as the DM chose it for the viewer's System, by entity type: the ids of the only
+   * fields another player receives (the "Preview fields" of a character, schemas/preview.ts). It
+   * stands in place of the list of the schema; a type that is not named keeps the schema's list.
+   */
+  outside?: Record<string, string[]>;
+};
 
 export function inAudience(viewer: Viewer, audience: Audience): boolean {
   if (viewer.role === 'dm') return true;
@@ -55,11 +66,14 @@ export type FilteredSchema = {
  * only the fields of that view. A part that carries an audience of its own is the exception:
  * the audience decides, and what it opens stays open inside. A group that is itself closed is
  * still sent, with only those children, when a field of the outside view or an opened part lies in it.
+ * The list of the outside view is the one chosen for the viewer's System when there is one
+ * (`viewer.outside`), and the returned schema names the list that was used.
  */
 export function filterSchema(schema: EntitySchema, entity: EntityAccess, viewer: Viewer): FilteredSchema {
   const visibleFields: SchemaField[] = [];
   const outsider = isOutsider(viewer, entity);
-  const outside = schema.outside ? new Set(schema.outside) : null;
+  const outsideIds = schema.outside ? (viewer.outside?.[schema.key] ?? schema.outside) : undefined;
+  const outside = outsideIds ? new Set(outsideIds) : null;
   const audienceOf = (node: SchemaNode) => entity.fieldVisibility[node.id] ?? node.visibility;
   // Something of the outside view, or a part with an audience of its own, lies in or under this node.
   const leadsOutside = (node: SchemaNode): boolean => {
@@ -86,7 +100,7 @@ export function filterSchema(schema: EntitySchema, entity: EntityAccess, viewer:
   };
 
   const groups = schema.groups.map((g) => visit(g, false)).filter((g): g is SchemaGroup => g !== null && g.kind === 'group');
-  return { schema: { ...schema, groups }, visibleFields };
+  return { schema: { ...schema, groups, ...(outsideIds ? { outside: outsideIds } : {}) }, visibleFields };
 }
 
 /** Someone who may see the entity but is neither its owner nor the DM. */

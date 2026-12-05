@@ -52,6 +52,11 @@ export type SchemaField = {
   columns?: string[];
   /** On a gallery: the id of the image field that holds the picture chosen as the main one. */
   main?: string;
+  /**
+   * On a gallery: the id of the gallery whose pictures it marks. It holds a choice of at most `max`
+   * of them and nothing is uploaded into it.
+   */
+  of?: string;
   visibility?: Audience;
   /** Seen by the DM and the entity's owner only, unless the entity overrides this node's audience. */
   ownerOnly?: boolean;

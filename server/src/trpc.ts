@@ -1,7 +1,8 @@
 import { initTRPC, TRPCError } from '@trpc/server';
 import { and, eq } from 'drizzle-orm';
 import type { DB } from './db';
-import { campaignMembers, campaigns, members, partyMembers, parties } from './db/schema';
+import { campaignMembers, campaigns, members, partyMembers, parties, systems } from './db/schema';
+import { previewOutside } from './schemas/preview';
 import type { SessionUser } from './auth';
 import { afterMutation, beforeMutation } from './live-updates';
 import type { Viewer } from './visibility';
@@ -64,7 +65,9 @@ export function viewerFor(db: DB, userId: string, systemId: string): Viewer {
     .where(and(eq(campaigns.systemId, systemId), eq(campaignMembers.userId, userId)))
     .all()
     .map((c) => c.id);
-  return { userId, role: member.role, campaignIds, partyIds };
+  // What another player receives of a character is the DM's choice for the System ("Preview fields").
+  const settings = db.select({ settings: systems.settings }).from(systems).where(eq(systems.id, systemId)).get()?.settings;
+  return { userId, role: member.role, campaignIds, partyIds, outside: { character: previewOutside(settings?.previewFields) } };
 }
 
 export function requireDm(viewer: Viewer): void {

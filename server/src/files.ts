@@ -32,7 +32,8 @@ export function registerFileRoutes(app: FastifyInstance, db: DB, cookieName: str
 
     const access = fieldAccess(db, user.id, entityId, fieldId);
     // A field the caller cannot see or edit answers exactly like one that does not exist.
-    if (!access || !access.canEdit || (access.field.type !== 'image' && access.field.type !== 'gallery'))
+    // Nothing is uploaded into a field that only marks pictures of a gallery (`of`).
+    if (!access || !access.canEdit || access.field.of || (access.field.type !== 'image' && access.field.type !== 'gallery'))
       return reply.code(404).send({ error: 'Not found' });
     if (access.field.type === 'gallery' && galleryOf(access.field, access.row.values).length >= GALLERY_MAX)
       return reply.code(400).send({ error: `A gallery holds ${GALLERY_MAX} pictures at most` });
