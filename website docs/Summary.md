@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Summary
 
-Last updated: 2026-12-05. The app is hosted at https://anybrew.quest and people use it; since this day the site is the master of the data and the owner's PC holds nightly copies. All of wave 2 and the deployment are in `main`. The owner closed every open check. Rounds A and B of wave 3 are built and in the branch `wave-3`, not in `main` and not on the site: the security review with its fixes, class abilities taken by hand, live updates, the DM summary table; and the owner's designed sheet pages Preview, Combat, Spells Known with Memorization and Progression History by date, giving a character to a player, and limited uses with rests. The owner's checks are in `Test-plan.md`. The security fixes also wait on their own branch to go to the site ahead of the wave. Home (U6) is designed and comes in round C. A commit is offered after each Summary update.
+Last updated: 2026-12-05. The app is hosted at https://anybrew.quest and people use it; since this day the site is the master of the data and the owner's PC holds nightly copies. All of wave 2 and the deployment are in `main`. The owner closed every open check. Rounds A and B of wave 3 are built and in the branch `wave-3`, not in `main` and not on the site: the security review with its fixes, class abilities taken by hand, live updates, the DM summary table; and the owner's designed sheet pages Preview, Combat, Spells Known with Memorization and Progression History by date, giving a character to a player, and limited uses with rests. The owner's checks are in `Test-plan.md`. The security fixes are in `main` since 2026-12-05, ahead of the wave, and are not deployed to the site yet. Home (U6) is designed and comes in round C. A commit is offered after each Summary update.
 A short picture of the project as it stands. The full plan and every decision are in `PLAN.md`; open work is in `TODOs.md`; the full plan of class abilities and handbooks is in `Class-abilities-plan.md`; the decisions on process and infrastructure are in `Teuz_plan.md`; how to run the app is in `..\README.md`.
 
 ## What it is
@@ -199,7 +199,9 @@ Missing: a backup to storage off both the server and the PC (F2, put off by the 
 - **Round C, next:** the Home page by the owner's design (U6), choices inside an ability (C7), saved views and bulk actions of the DM table (D3, D4).
 - **Round D:** handbooks (M4).
 - **On the PC, next to the wave:** the release workflow (F16) before the wave is put on the site, because the wave brings table migrations and the site's database is the master; then Alternate Wizard again in the version 2 class file (C9), and the "2014 …" classes (C10), both on the site's data.
-- The security fixes do not wait for the wave: they are on the branch `f6-security-fixes`, made from `main` and green on CI, and go to the site on the owner's word.
+- The security fixes did not wait for the wave: on the owner's word of 2026-12-05 `main` was moved forward to the branch `f6-security-fixes` (made from `main`, green on CI, no database change) and pushed. They go to the site with the next deploy, on the owner's word.
+- Before the wave reaches `main`, `wave-3` is rebased onto `main`: `main` now has the security fixes as a commit of its own, and the wave holds the same fixes in its F6 commit.
+- On 2026-12-05 every branch on GitHub was compared with `wave-3`. All were merged except one later commit of the D1 flow, pushed after its merge; what the wave still lacked of it was taken: an answer already on its way no longer undoes an inventory counter or a spell tick just made.
 
 **Order of work — as it stands on 2026-12-04** (`PLAN.md` section 7, `TODOs.md` section F). Hosting is done and the site is the master of the data, earlier than first planned: the owner invited people to the tech demo. So the steps that were to come "before the site becomes the master" come now: the security review (F6, done in round A) and the release workflow (F16). The off-server backup (F2) is put off on the owner's word; the nightly copy of the site to the PC stands in for it.
 
@@ -237,9 +239,9 @@ Missing: a backup to storage off both the server and the PC (F2, put off by the 
 
 - The site's accounts and whatever is typed there exist on the server and, after each run of `scripts\pull-data.ps1`, on the owner's PC. The nightly task for that copy is not installed yet: the owner runs `powershell -File scripts\pull-data.ps1 -Install` once. There is no copy off both (F2).
 - A new version reaches the site without a checked copy of the database first, beyond the app's own copy before a schema change (F16).
-- The visibility filter has not had its security review yet, and people use the site (F6, running).
+- The security review of the visibility filter is done (F6) and its fixes are in `main`, but the site still runs the version before them: one leak open to ordinary players (the list of session logs names a hidden entry mentioned in a log) stays there until the next deploy.
 - The repository on GitHub is public by GitHub's own answer of 2026-12-04; the documents called it private. The secrets are outside it.
-- 27 merged branches of wave 2 and of the deployment are still on GitHub: deleting them from a session was refused by its permission check both times; the owner can delete them.
+- 41 merged branches of waves 2 and 3, of the deployment and of the security fixes are still on GitHub, and three local ones (`c6-class-abilities`, `f26-pull-data`, `f6-security-fixes` with its worktree in `X:\Campaign Manager\tmp\f6-main`): deleting them from a session was refused by its permission check each time; the owner can delete them. None holds anything that `wave-3` lacks (compared 2026-12-05).
 - The PC's own data (`server\data`) is no longer the master and is not updated from the site by itself; `npm run dev:copy` works on that older copy.
 
 - Schema changes cannot yet remove or rename a whole entity type; the schema check refuses it until that is built (F10).
