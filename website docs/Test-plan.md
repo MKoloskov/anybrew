@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Test plan
 
-Last updated: 2026-12-05 (wave 3, rounds A and B, is on the site; the owner checked it on the test site that day).
+Last updated: 2026-12-05 (the check of U6, the Home page, added; wave 3, rounds A and B, is on the site; the owner checked it on the test site that day).
 The owner's checks of what is built: what to do in the app, and what should happen. Automated tests already cover each of these; this list is for the owner's own eyes and hands.
 
 ## How to use it
@@ -15,6 +15,22 @@ The owner's checks of what is built: what to do in the app, and what should happ
 ## Open checks
 
 The checks of wave 3 are below. Everything older was closed by the owner on 2026-12-04; a fault met later becomes a task in `TODOs.md`.
+
+## Wave 3, round C (U6 in `main` since 2026-12-05, not on the site)
+
+### U6 — Home
+
+- [ ] Open your character as its player: Home shows the tiles, six saving throws and six skills, and no abilities.
+- [ ] Press "Choose skills…", untick one, tick another, save. The stripe shows your six; a seventh cannot be ticked. The choice stays after a reload.
+- [ ] Without Edit: type an amount and press Damage, then Heal. The Hit Points tile follows; Heal stops at the maximum.
+- [ ] On a caster: Use a slot, Regain it, then "New day" frees every slot.
+- [ ] Spend a hit die, tick a limited use, tick Inspiration; press Short rest and the short-rest counter is back.
+- [ ] Add a condition under Today; it is also on Combat.
+- [ ] Tick an active modifier on Combat (Mage Armor): Armor Class on Home changes value and colour.
+- [ ] The links Memorization, Combat, Inventory and Progression History open their pages.
+- [ ] As the DM, open the same character: the same Home with the player's skills.
+- [ ] As another player of the campaign: the character opens on Preview, with no Home.
+- [ ] On a phone: nothing scrolls sideways.
 
 ## Wave 3, round B (on the site since 2026-12-05)
 

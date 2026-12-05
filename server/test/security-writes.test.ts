@@ -115,6 +115,7 @@ const PROCEDURES: Record<string, Spec> = {
   'combat.hp': ['owner', 'id', (i) => ({ id: i.entityId, action: 'damage', amount: 3 })],
   'combat.setActive': ['owner', 'id', (i) => ({ id: i.entityId, modifierId: 'm1', active: true })],
   'combat.setConditions': ['owner', 'id', (i) => ({ id: i.entityId, conditions: ['Prone'] })],
+  'home.setSkills': ['owner', 'id', (i) => ({ id: i.entityId, skills: ['skill_arcana'] })],
   'entity.restore': ['dm', 'id', (i) => ({ id: i.deletedId })],
   'entity.revert': ['dm', 'id', (i) => ({ changeId: i.changeId })],
   'story.move': ['dm', 'id', (i) => ({ id: i.beatId, afterId: null })],

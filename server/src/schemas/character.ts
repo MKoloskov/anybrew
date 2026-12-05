@@ -29,8 +29,9 @@ const row = (id: string, label: string, children: SchemaNode[], ru?: string) => 
 const onPage = (page: PageKey, id: string, label: string, children: SchemaNode[], extra: Partial<SchemaGroup> = {}) =>
   group(id, label, children, { page, ...extra });
 
-// The pages of the character sheet, in menu order. Home, Preview and the three ability pages hold
-// no groups of their own: they show fields of other pages, and the features linked to the character.
+// The pages of the character sheet, in menu order. Preview and the three ability pages hold no
+// groups of their own: they show fields of other pages, and the features linked to the character.
+// Home shows fields of other pages as well; the one thing it stores is its choice of skills (U6).
 const PAGES = [
   { key: 'home', label: 'Home', shows: ['portrait', 'classes', 'level', 'hp_row', 'ac_row', 'str_row', 'dex_row', 'con_row', 'int_row', 'wis_row', 'cha_row', 'tags'] },
   { key: 'preview', label: 'Preview', shows: ['portrait', 'public_title', 'faction', 'race', 'gender', 'status', 'description'] },
@@ -162,6 +163,9 @@ export const character: EntitySchema = {
       // Free words the character list is filtered by, such as "Cormyr".
       f('tags', 'Tags', 'list', { dmEditOnly: true }),
     ]),
+    // The one thing Home stores (U6, PLAN.md 15.3): up to six skills shown there, chosen for this
+    // character by its owner or the DM. Written by home.setSkills, which checks the skills.
+    onPage('home', 'home_choice', 'Most used skills', [f('home_skills', 'Most used skills', 'list', { serverOnly: true })]),
     onPage('stats', 'general', 'General Stats', [
       num('level', 'Level'),
       // Read from the rules document "Proficiency Bonus from Level"; edit that table to change it for everyone.

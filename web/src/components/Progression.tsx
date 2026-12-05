@@ -6,45 +6,13 @@
 // asked for; the owner and the DM may set it by hand instead, add a note, and hide an entry that was a mistake.
 import { useState } from 'react';
 import { Link } from 'wouter';
-import { trpc, type Out } from '../trpc';
+import { trpc } from '../trpc';
 import { liveInterval } from '../live';
 import { showDay } from '../dates';
+import { classLevels, gainedFrom, sessionName, unnamed, WORDS, type Entry, type Session } from '../progression-words';
 
-type Entry = Out['progression']['list']['entries'][number];
-type Session = NonNullable<Entry['session']>;
 
 const when = (t: number) => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-
-/** What an entry says: the words before the name, the kind of thing for when the name is not sent, the words after, and the tab its page is on. */
-const WORDS: Record<Entry['kind'], { verb: string; thing: string; tab: string }> = {
-  class_taken: { verb: 'Took the class', thing: 'a class', tab: 'rules' },
-  class_dropped: { verb: 'Dropped the class', thing: 'a class', tab: 'rules' },
-  level_up: { verb: 'Level up in', thing: 'a class', tab: 'rules' },
-  level_down: { verb: 'Level down in', thing: 'a class', tab: 'rules' },
-  feature_added: { verb: 'Gained the feature', thing: 'a feature', tab: 'features' },
-  feature_removed: { verb: 'Lost the feature', thing: 'a feature', tab: 'features' },
-  spell_added: { verb: 'Learned the spell', thing: 'a spell', tab: 'spells' },
-  spell_removed: { verb: 'Lost the spell', thing: 'a spell', tab: 'spells' },
-  talent_taken: { verb: 'Took the talent', thing: 'a talent', tab: '' },
-  talent_returned: { verb: 'Gave back the talent', thing: 'a talent', tab: '' },
-};
-
-/** "Took a class", "Gained a feature": the same sentence without the name. */
-const unnamed = (kind: Entry['kind']) => `${WORDS[kind].verb.replace(/ the \w+$/, '')} ${WORDS[kind].thing}`;
-
-/** The level in the class, after a class entry: "level 1", "level 2 → 3". */
-function classLevels(e: Entry): string {
-  const { classLevel, from } = e.detail;
-  if (e.kind === 'class_dropped') return from !== undefined ? `was level ${from}` : '';
-  if (classLevel === undefined) return '';
-  return from !== undefined ? `level ${from} → ${classLevel}` : `level ${classLevel}`;
-}
-
-/** After a feature taken from a class (C6): the class and the level gained, "Alternate Wizard, level 4". */
-function gainedFrom(e: Entry): string {
-  const { className, gained } = e.detail;
-  return [className ?? '', gained !== undefined ? `level ${gained}` : ''].filter(Boolean).join(', ');
-}
 
 /** The buttons above the entries: which kinds they show. */
 const SHOW = [
@@ -54,9 +22,6 @@ const SHOW = [
   { key: 'spells', label: 'Spells', kinds: ['spell_added', 'spell_removed'] },
   { key: 'talents', label: 'Talents', kinds: ['talent_taken', 'talent_returned'] },
 ] as const;
-
-/** "Session 14", or the title of a log without a number. */
-const sessionName = (s: Session) => (s.number !== null ? `Session ${s.number}` : (s.title ?? 'Session log'));
 
 /** One group per session log: the same log is the same session whether it was worked out or set by hand. */
 const sessionKey = (s: Session | null) => (s === null ? 'none' : (s.id ?? `${s.number ?? ''}|${s.date ?? ''}`));
