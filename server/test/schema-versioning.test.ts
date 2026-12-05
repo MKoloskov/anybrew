@@ -393,3 +393,37 @@ function openDbReadOnly(file: string): string {
   db.close();
   return text.replace(/\\"/g, '"');
 }
+
+describe('schema version 2: the hand-filled "Can memorize" becomes the own number of the character (U12)', () => {
+  it('is a rename of "memorize_limit" to "memorize_own" on the type character', () => {
+    expect(realMigrations[1]).toMatchObject({ version: 2, ops: [{ op: 'rename', type: 'character', from: 'memorize_limit', to: 'memorize_own' }] });
+  });
+
+  it('carries the stored number, its override and its history along, and leaves the slots as they are', async () => {
+    schemaMigrations.push(...realMigrations);
+    const w = await world(['alice']);
+    const alice = w.players.alice!;
+    const { id } = await alice.entity.create({ systemId: w.systemId, typeKey: 'character', name: 'Old Mage' });
+    await w.dm.entity.setModules({ id, modules: ['spellcasting'] });
+    await alice.entity.setField({ id, fieldId: 'slots_1', value: { cur: 1, max: 4 } });
+    const plain = await alice.entity.create({ systemId: w.systemId, typeKey: 'character', name: 'No Number' });
+    // The data as version 1 stored it: the number under its old id, typed by the owner.
+    const row = () => w.db.select().from(entities).where(eq(entities.id, id)).get()!;
+    w.db.update(entities).set({ values: { ...row().values, memorize_limit: 3 }, fieldVisibility: { memorize_limit: DM_ONLY } }).where(eq(entities.id, id)).run();
+    w.db.insert(changes).values({ systemId: w.systemId, entityId: id, target: 'field', key: 'memorize_limit', oldValue: null, newValue: 3, userId: alice.userId(), at: 1 }).run();
+    w.db.update(systems).set({ schemaVersion: 1 }).where(eq(systems.id, w.systemId)).run();
+
+    expect(migrateSchemas(w.db).migrated).toEqual([w.systemId]);
+    expect(w.db.select().from(systems).where(eq(systems.id, w.systemId)).get()!.schemaVersion).toBe(2);
+    expect(row().values).toMatchObject({ memorize_own: 3, slots_1: { cur: 1, max: 4 } });
+    expect(row().values.memorize_limit).toBeUndefined();
+    expect(row().fieldVisibility).toEqual({ memorize_own: DM_ONLY });
+    expect(w.db.select().from(changes).where(eq(changes.entityId, id)).all().filter((c) => c.key === 'memorize_own')).toHaveLength(1);
+    expect(w.db.select().from(entities).where(eq(entities.id, plain.id)).get()!.values.memorize_own).toBeUndefined();
+    // The number is in force as the limit of today's list, and is the DM's to change from now on.
+    await w.dm.entity.setFieldVisibility({ id, nodeId: 'memorize_own', audience: null });
+    expect((await alice.spells.memorization({ id })).limits).toMatchObject([{ key: 'own', mode: 'own', limit: 3 }]);
+    expect(await code(alice.entity.setField({ id, fieldId: 'memorize_own', value: 9 }))).toBe('FORBIDDEN');
+    expect(migrateSchemas(w.db).migrated).toEqual([]);
+  });
+});

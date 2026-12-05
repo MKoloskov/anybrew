@@ -40,6 +40,8 @@ const PAGES = [
   { key: 'hero', label: 'Hero Abilities' },
   { key: 'inventory', label: 'Inventory' },
   { key: 'spells', label: 'Spells Known' },
+  // Today's list and the slots (U12). Spell Stats and Spell Slots are filled in here, in Edit.
+  { key: 'memorization', label: 'Memorization' },
   { key: 'progression', label: 'Progression History' },
   { key: 'history', label: 'Open Character History' },
   { key: 'secrets', label: 'Character Secrets' },
@@ -272,7 +274,7 @@ export const characterModules: SheetModule[] = [
     name: 'Spellcasting',
     forType: 'character',
     groups: [
-      onPage('spells', 'spell_stats', 'Spell Stats', [
+      onPage('memorization', 'spell_stats', 'Spell Stats', [
         f('cast_ability', 'Spellcasting ability', 'select', {
           options: [
             { value: 'int', label: 'Intelligence' },
@@ -285,10 +287,11 @@ export const characterModules: SheetModule[] = [
           num('spell_attack_bonus', 'Bonus'),
           calc('spell_attack', 'Total', `prof_bonus + ${CAST_MOD} + spell_attack_bonus`, { signed: true }),
         ]),
-        // How many spells (cantrips not counted) may be memorized for the day; filled by hand, the same for every class.
-        num('memorize_limit', 'Can memorize'),
+        // The DM's own number of spells this character memorizes for a day. It wins over the
+        // "Spells prepared" formulas of the classes (memorization.ts). Until U12 it was `memorize_limit`, filled by hand.
+        num('memorize_own', 'Can memorize (own number)', { dmEditOnly: true }),
       ]),
-      onPage('spells', 'spell_slots', 'Spell Slots', CIRCLES.map((c, i) => f(`slots_${i + 1}`, `${c} Circle`, 'pool'))),
+      onPage('memorization', 'spell_slots', 'Spell Slots', CIRCLES.map((c, i) => f(`slots_${i + 1}`, `${c} Circle`, 'pool'))),
       onPage('spells', 'spells_known', 'Spells Known', [
         f('spells_0', 'Cantrips', 'list'),
         ...CIRCLES.map((c, i) => f(`spells_${i + 1}`, `${c} Circle`, 'list')),

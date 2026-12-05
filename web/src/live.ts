@@ -38,6 +38,8 @@ function touches(n: Notice, key: readonly unknown[]): boolean {
   if (area === 'progression') return true;
   // What the classes of a character still offer (C6).
   if (area === 'classAbility') return true;
+  // The limits of today's list of spells (U12): a tick, a class level or an ability score changes them.
+  if (area === 'spells') return true;
   if (area === 'mention') return name === 'in';
   if (area !== 'entity') return false;
   // The entry itself and its history by id; the glossary only for a glossary term.

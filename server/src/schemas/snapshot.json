@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "types": {
   "character": {
    "outside": true,
@@ -94,7 +94,7 @@
     "mask_shadow_1": {"k":"field","p":"mask_shadow","t":"text"},
     "mask_shadow_2": {"k":"field","p":"mask_shadow","t":"text"},
     "masks": {"k":"group","p":null},
-    "memorize_limit": {"k":"field","p":"spell_stats","t":"number"},
+    "memorize_own": {"k":"field","p":"spell_stats","t":"number"},
     "metamagic": {"k":"field","p":"sorcery","t":"list"},
     "money": {"k":"field","p":"equipment","t":"number"},
     "notes": {"k":"field","p":"char_notes","t":"richtext"},
@@ -269,7 +269,9 @@
     "wis_mod": {"k":"field","p":"wis_row","t":"computed"},
     "wis_row": {"k":"group","p":"primary"}
    },
-   "retired": []
+   "retired": [
+    "memorize_limit"
+   ]
   },
   "component": {
    "outside": false,
@@ -379,6 +381,7 @@
     "formula_name": {"k":"field","p":"wiring","t":"text"},
     "hit_die": {"k":"field","p":"class","t":"number"},
     "rule": {"k":"group","p":null},
+    "spells_prepared": {"k":"field","p":"class","t":"text"},
     "subclass_title": {"k":"field","p":"class","t":"text"},
     "subclasses": {"k":"field","p":"class","t":"list"},
     "table": {"k":"field","p":"rule","t":"table"},

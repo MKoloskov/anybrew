@@ -13,7 +13,9 @@ import { Inventory, linkChangeText } from './Inventory';
 import { LinksPanel } from './LinksPanel';
 import { OneOffNote } from './OneOff';
 import { SpellInLists, SpellsOfList } from './SpellLists';
-import { SlotButtons, SpellsKnown } from './SpellsKnown';
+import { Memorization } from './Memorization';
+import { SpellsKnown } from './SpellsKnown';
+import { SpellsPreparedInput } from './SpellsPrepared';
 import { StoryBeatsOf } from './StoryBeats';
 import { Gallery } from './Gallery';
 import { Progression } from './Progression';
@@ -125,6 +127,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
     void utils.entity.glossary.invalidate();
     // A level, a class or a talent may have just written an entry of the Progression History.
     void utils.progression.list.invalidate();
+    // An ability score, a class level or the own number may have changed how many spells can be memorized (U12).
+    void utils.spells.memorization.invalidate();
   };
   const rename = trpc.entity.rename.useMutation({ onSuccess: refresh });
   const setField = trpc.entity.setField.useMutation({ onSuccess: refresh });
@@ -201,7 +205,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
     // and only those further pages that hold something the DM opened to them on this character.
     const visible = pages.filter((p) => {
       if (outsider) return p.key === 'preview' || [...p.groups, ...p.shows].some((n) => fieldIds(n).some((id) => !outside.has(id)));
-      return p.groups.length > 0 || p.shows.length > 0 || !!p.part;
+      // Memorization lists today's spells of the character, like Spells Known, also without the Spellcasting module.
+      return p.groups.length > 0 || p.shows.length > 0 || !!p.part || p.key === 'memorization';
     });
     const first = outsider ? 'preview' : 'home';
     const fallback = visible.find((p) => p.key === first)?.key ?? visible[0]?.key ?? '';
@@ -315,6 +320,7 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
       );
     if (e.typeKey === 'rule' && node.id === 'class_fills')
       return <ClassFillsInput entityId={e.id} table={e.values.table ?? null} disabled={disabled} onSave={onSave} />;
+    if (e.typeKey === 'rule' && node.id === 'spells_prepared') return <SpellsPreparedInput entityId={e.id} value={value} disabled={disabled} onSave={onSave} />;
     if (node.type === 'classes') return <ClassesInput entityId={e.id} systemId={e.systemId} value={value} disabled={disabled} onSave={onSave} />;
     if (node.type === 'gallery')
       return (
@@ -450,16 +456,6 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
           {pickerFor(node)}
         </div>
         {input(node)}
-        {e.typeKey === 'character' && (
-          <SlotButtons
-            fieldId={node.id}
-            label={node.label}
-            value={e.values[node.id]}
-            canChange={e.editableFields.includes(node.id)}
-            busy={setField.isPending}
-            onSave={(value) => setField.mutate({ id: e.id, fieldId: node.id, value })}
-          />
-        )}
         {node.id === 'class' && fromClassList && (
           <p className="mt-1 text-xs text-muted" data-class-text-hint>
             Comes from the class list.
@@ -736,7 +732,9 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
           )}
           {sheet.current.key === 'progression' && <Progression entityId={e.id} systemId={e.systemId} isDm={isDm} editing={editing} />}
           {sheet.current.part === 'spells' ? (
-            <SpellsKnown system={system} entity={e} editing={editing} groups={sheet.current.groups} render={renderNode} />
+            <SpellsKnown system={system} entity={e} editing={editing} groups={sheet.current.groups} render={renderNode} memorizationHref={pageHref?.('memorization')} />
+          ) : sheet.current.key === 'memorization' ? (
+            <Memorization system={system} entity={e} editing={editing} groups={sheet.current.groups} render={renderNode} spellsHref={pageHref?.('spells')} />
           ) : (
             sheet.current.groups.map((g) => renderNode(g, 0))
           )}

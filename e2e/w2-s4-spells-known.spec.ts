@@ -3,9 +3,10 @@ import path from 'node:path';
 
 const shots = path.resolve(import.meta.dirname, 'screenshots');
 
-// The Spells Known page (tasks S4 and U7): known and memorized spells with their source, spell slots
-// and the day buttons. Runs after phase0.spec.ts in the same database: the DM "dm", Elara and Mira
-// (both Heart of Anauroch) exist. Everything this test makes carries "(S4)" in its name.
+// The Spells Known page (tasks S4 and U7, as U12 left it): the full list of known spells with their
+// source and the "Today" tick. Slots, casting, the limit and the day buttons are the Memorization
+// page (w3-u12-memorization.spec.ts). Runs after phase0.spec.ts in the same database: the DM "dm",
+// Elara and Mira (both Heart of Anauroch) exist. Everything this test makes carries "(S4)" in its name.
 
 /** Calls the server the way the app does, with the page's own login. */
 async function api<T = any>(page: Page, name: string, input: unknown, query = false): Promise<T> {
@@ -30,7 +31,7 @@ const EMBER = 'Emberwake (S4)';
 const WARD = 'Glimmerward (S4)';
 const SPARK = 'Sparkcall (S4)';
 
-test('spells known: add, source, memorized, slots and a new day; the owner on a phone; nothing for other players', async ({ browser }) => {
+test('spells known: add, source and the Today tick; the owner on a phone; nothing for other players', async ({ browser }) => {
   const dmContext = await browser.newContext();
   const dm = await dmContext.newPage();
   dm.on('dialog', (d) => d.accept());
@@ -44,14 +45,11 @@ test('spells known: add, source, memorized, slots and a new day; the owner on a 
     (await api<{ id: string }>(dm, 'entity.create', { systemId, typeKey, name, campaignIds })).id;
   const set = (id: string, fieldId: string, value: unknown) => api(dm, 'entity.setField', { id, fieldId, value });
 
-  // ---- Elara's spellcaster, open to her campaign, with two slot circles and a limit of one ----
+  // ---- Elara's spellcaster, open to her campaign; without a class there is no limit ----
   const ilsabet = await create('character', CHARACTER, [heart]);
   await api(dm, 'entity.setOwner', { id: ilsabet, ownerId: elaraId });
   await api(dm, 'entity.setVisibility', { id: ilsabet, audience: ALL });
   await api(dm, 'entity.setModules', { id: ilsabet, modules: ['spellcasting'] });
-  await set(ilsabet, 'slots_1', { cur: 2, max: 2 });
-  await set(ilsabet, 'slots_2', { cur: 1, max: 1 });
-  await set(ilsabet, 'memorize_limit', 1);
   // Three spells of the library that everyone sees: a 1st with Concentration, a 2nd ritual, a cantrip.
   const spell = async (name: string, circle: number) => {
     const id = await create('spell', name);
@@ -69,7 +67,8 @@ test('spells known: add, source, memorized, slots and a new day; the owner on a 
   const page = `/s/${systemId}/characters/${ilsabet}/spells`;
   const list = (p: Page) => p.locator('[data-spells-known]');
   const row = (p: Page, name: string) => list(p).locator(`li[data-spell-row="${name}"]`);
-  const slots = (p: Page, fieldId: string) => p.locator(`[data-slot-buttons="${fieldId}"]`);
+  const today = (p: Page) => list(p).locator('[data-today-list]');
+  const tick = (p: Page, name: string) => row(p, name).getByLabel(`${name} on today’s list`, { exact: true });
 
   // ---- The DM adds two spells in Edit mode and sets a source ----
   await dm.goto(page);
@@ -94,25 +93,28 @@ test('spells known: add, source, memorized, slots and a new day; the owner on a 
   await expect(list(dm).locator('[data-circle="2"]').locator(`li[data-spell-row="${WARD}"]`)).toHaveCount(1);
   await expect(row(dm, EMBER).locator('[data-mark="concentration"]')).toHaveCount(1);
   await expect(row(dm, WARD).locator('[data-mark="ritual"]')).toHaveCount(1);
-  await expect(row(dm, EMBER).locator('[data-spell-details]')).toHaveText('Standard · from Wizard (S4)');
+  await expect(row(dm, EMBER).locator('[data-spell-details]')).toHaveText('Standard');
+  await expect(row(dm, EMBER).locator('[data-spell-source]')).toHaveText('Wizard (S4)');
 
-  // ---- In Read mode: tick Memorized, use a slot and regain it, use one, then a new day ----
-  await row(dm, EMBER).getByLabel(`Memorized: ${EMBER}`, { exact: true }).click();
+  // ---- In Read mode: the Today tick; no slots and nothing to cast on this page ----
+  await tick(dm, EMBER).click();
   await expect(row(dm, EMBER)).toHaveAttribute('data-memorized', 'yes');
-  await expect(list(dm).locator('[data-memorized-count]')).toHaveAttribute('data-memorized-count', '1');
-  await expect(list(dm).locator('[data-memorized-count]')).toHaveAttribute('data-over', 'no');
-  await expect(slots(dm, 'slots_1')).toHaveAttribute('data-slots-left', '2');
-  await slots(dm, 'slots_1').getByRole('button', { name: 'Use one 1st Circle slot', exact: true }).click();
-  await expect(slots(dm, 'slots_1')).toHaveAttribute('data-slots-left', '1');
-  await slots(dm, 'slots_1').getByRole('button', { name: 'Regain one 1st Circle slot', exact: true }).click();
-  await expect(slots(dm, 'slots_1')).toHaveAttribute('data-slots-left', '2');
-  await slots(dm, 'slots_2').getByRole('button', { name: 'Use one 2nd Circle slot', exact: true }).click();
-  await expect(slots(dm, 'slots_2')).toHaveAttribute('data-slots-left', '0');
-  // Circles with no slots are not shown while reading.
-  await expect(dm.locator('[data-field="slots_3"]')).toHaveCount(0);
-  await list(dm).getByRole('button', { name: 'New day', exact: true }).click();
-  await expect(slots(dm, 'slots_2')).toHaveAttribute('data-slots-left', '1');
-  await expect(row(dm, EMBER)).toHaveAttribute('data-memorized', 'yes');
+  await expect(today(dm)).toHaveAttribute('data-today-count', '1');
+  await expect(today(dm)).toHaveAttribute('data-today-limit', '');
+  await expect(dm.locator('[data-slot-circle], [data-field="slots_1"]')).toHaveCount(0);
+  await expect(list(dm).getByRole('button', { name: /Cast|New day/ })).toHaveCount(0);
+  // The filters: the source, and only today's list.
+  await list(dm).getByLabel('Source', { exact: true }).selectOption('Wizard (S4)');
+  await expect(row(dm, WARD)).toHaveCount(0);
+  await list(dm).getByLabel('Source', { exact: true }).selectOption('');
+  await list(dm).getByLabel('Only today’s list').check();
+  await expect(row(dm, WARD)).toHaveCount(0);
+  await expect(row(dm, EMBER)).toHaveCount(1);
+  await list(dm).getByLabel('Only today’s list').uncheck();
+  await list(dm).getByLabel('Find a spell', { exact: true }).fill('glimmer');
+  await expect(row(dm, EMBER)).toHaveCount(0);
+  await expect(row(dm, WARD)).toHaveCount(1);
+  await list(dm).getByLabel('Find a spell', { exact: true }).fill('');
   await dm.screenshot({ path: path.join(shots, 'w2-s4-spells-known-dm.png'), fullPage: true });
 
   const known = async (p: Page, name: string) =>
@@ -121,7 +123,7 @@ test('spells known: add, source, memorized, slots and a new day; the owner on a 
     )?.data;
   await expect.poll(() => known(dm, EMBER)).toEqual({ memorized: true, source: 'Wizard (S4)' });
 
-  // ---- The owner on a phone: one column, a spell in the side panel, the count warns above the limit ----
+  // ---- The owner on a phone: one column, a spell in the side panel, her tick is counted ----
   const elaraContext = await browser.newContext({ viewport: { width: 390, height: 800 } }); // phone width
   const elara = await elaraContext.newPage();
   elara.on('dialog', (d) => d.accept());
@@ -134,12 +136,10 @@ test('spells known: add, source, memorized, slots and a new day; the owner on a 
   expect(second.y).toBeGreaterThan(first.y + first.height - 1);
   expect(await elara.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
-  await row(elara, WARD).getByLabel(`Memorized: ${WARD}`, { exact: true }).click();
+  await tick(elara, WARD).click();
   await expect(row(elara, WARD)).toHaveAttribute('data-memorized', 'yes');
-  const count = list(elara).locator('[data-memorized-count]');
-  await expect(count).toHaveAttribute('data-memorized-count', '2');
-  await expect(count).toHaveAttribute('data-over', 'yes');
-  await expect(count).toContainText('Memorized: 2 of 1');
+  await expect(today(elara)).toHaveAttribute('data-today-count', '2');
+  await expect(today(elara)).toContainText('On today’s list: 2');
   await elara.screenshot({ path: path.join(shots, 'w2-s4-spells-known-owner-phone.png'), fullPage: true });
 
   const panel = elara.locator('[data-side-panel]');

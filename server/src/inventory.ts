@@ -61,7 +61,11 @@ export function nextLinkData(kind: string, stored: Data, patch: Data, item: Enti
     else next[key] = value;
   }
   // A known spell has its own data (spells-known.ts).
-  if (kind === KNOWS) return checkKnowsData(next);
+  if (kind === KNOWS) {
+    // Which slots a spell fills is written by Cast, Regain and "New day" (memorization.ts).
+    if ('cast' in patch) throw bad('A spell goes into a slot with Cast and leaves it with Regain');
+    return checkKnowsData(next);
+  }
   if (kind !== OWNS) return next;
 
   if ('overrides' in patch) {
