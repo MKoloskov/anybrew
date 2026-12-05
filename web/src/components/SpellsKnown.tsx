@@ -84,7 +84,10 @@ function SpellList({ system, entity: e, editing, memorizationHref }: { system: S
   };
   const update = trpc.entity.updateLink.useMutation({
     // A tick answers at once, with its place in the count; the server's answer follows with the refresh.
-    onMutate: ({ linkId, data }) => {
+    onMutate: async ({ linkId, data }) => {
+      // An answer that is on its way was asked before this change: it is dropped, so that it does not undo
+      // what shows here at once. With live updates (task D1) such answers are on their way more often.
+      await Promise.all([utils.entity.links.cancel({ id: e.id }), utils.spells.memorization.cancel({ id: e.id })]);
       const row = mine.find((l) => l.id === linkId);
       if (row && 'memorized' in data && row.other.info.circle !== 0 && !always(row)) {
         const key = limitOf(row)?.key;
