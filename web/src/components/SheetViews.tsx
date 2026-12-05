@@ -6,7 +6,7 @@ export function FramedPortrait({ fileId, name, className }: { fileId: unknown; n
   return (
     <div className={`portrait-frame shrink-0 overflow-hidden rounded-sm bg-surface-2 ${className}`} data-portrait>
       {typeof fileId === 'string' && fileId ? (
-        <img src={`/api/file/${fileId}`} alt={`Portrait of ${name}`} className="h-full w-full object-cover" />
+        <img src={`/api/file/${fileId}`} alt={`Portrait of ${name}`} className="h-full w-full object-cover object-top" />
       ) : (
         <span className="display flex h-full w-full items-center justify-center text-muted" style={{ fontSize: '2.5em' }} aria-hidden>
           {name.trim().charAt(0).toUpperCase()}

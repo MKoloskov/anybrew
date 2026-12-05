@@ -673,7 +673,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
         // The compact header above every page of a sheet: main portrait in its frame, name, the quiet line.
         <>
           <header className="flex items-center gap-4" data-sheet-header>
-            <FramedPortrait fileId={e.values.portrait} name={e.name} className="size-16 text-base sm:size-20" />
+            {/* Always upright, 4 to 5, whatever the shape of the picture: it is cut to fill the frame. */}
+            <FramedPortrait fileId={e.values.portrait} name={e.name} className="h-20 w-16 text-base sm:h-25 sm:w-20" />
             <div className="min-w-0 flex-1 [&>*:last-child]:mb-0">
               {nameBlock}
               {readMeta}
