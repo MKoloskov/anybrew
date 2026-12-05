@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Test plan
 
-Last updated: 2026-12-05 (the checks of wave 3, round B, added above those of round A).
+Last updated: 2026-12-05 (wave 3, rounds A and B, is on the site; the owner checked it on the test site that day).
 The owner's checks of what is built: what to do in the app, and what should happen. Automated tests already cover each of these; this list is for the owner's own eyes and hands.
 
 ## How to use it
@@ -16,7 +16,7 @@ The owner's checks of what is built: what to do in the app, and what should happ
 
 The checks of wave 3 are below. Everything older was closed by the owner on 2026-12-04; a fault met later becomes a task in `TODOs.md`.
 
-## Wave 3, round B (in `wave-3` since 2026-12-05, not in `main` and not on the site)
+## Wave 3, round B (on the site since 2026-12-05)
 
 To open the wave on the PC: stop the app, `git switch wave-3`, `npm install`, `npm run dev:copy -- --fresh`, open http://localhost:5174. The mock-ups are in `website docs/mockups` and at https://claude.ai/artifact/3BBBXkAZNgCJirbXCrbmVV. Each flow's own report, with every decision it took, is on its run page (the links are in the chat of 2026-12-04); the decisions below are those put into the prompts.
 
@@ -82,7 +82,7 @@ Decided: several classes have one limit each, counted by the spell's Source (Cla
 
 Decided: a rest resets ability counters only. Hit points and hit dice stay with Combat, spell slots with "New day". Home (U6, next round) puts the buttons together.
 
-## Wave 3, round A (in `wave-3` since 2026-12-04, not in `main` and not on the site)
+## Wave 3, round A (on the site since 2026-12-05)
 
 Wave 3 is checked as a whole when its rounds are built; these are the checks of round A. To open the wave: stop the app, `git switch wave-3`, `npm install`, `npm run dev:copy -- --fresh`, open http://localhost:5174. The copy is made from the PC's own data, which is older than the site's.
 
