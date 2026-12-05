@@ -66,6 +66,10 @@ type Props = {
 export function Inventory({ system, entityId, systemId, canChange, editing }: Props) {
   const utils = trpc.useUtils();
   const links = trpc.entity.links.useQuery({ id: entityId }, { refetchInterval: liveInterval });
+  // Which row has its "This copy" form open. Kept here and not in the row: a row that moves to
+  // another container group is drawn anew, and an answer of the server that is older than the
+  // last change can move it back for a moment, which closed the form under the user's hands.
+  const [ownOpenId, setOwnOpenId] = useState<string | null>(null);
   const refresh = () => {
     void utils.entity.links.invalidate();
     void utils.entity.list.invalidate();
@@ -154,6 +158,8 @@ export function Inventory({ system, entityId, systemId, canChange, editing }: Pr
                 columns={columns}
                 fields={fieldsOf.get(l.other.id) ?? []}
                 containers={containers}
+                ownOpen={ownOpenId === l.id}
+                setOwnOpen={(open) => setOwnOpenId(open ? l.id : null)}
                 onRemove={() =>
                   confirm(
                     l.other.oneOff
@@ -191,12 +197,13 @@ type RowProps = {
   columns: Column[];
   fields: ItemField[];
   containers: string[];
+  ownOpen: boolean;
+  setOwnOpen: (open: boolean) => void;
   onRemove: () => void;
 };
 
-function ItemRow({ row: l, system, systemId, ctx, columns, fields, containers, onRemove }: RowProps) {
+function ItemRow({ row: l, system, systemId, ctx, columns, fields, containers, ownOpen, setOwnOpen, onRemove }: RowProps) {
   const bilingual = useBilingual();
-  const [ownOpen, setOwnOpen] = useState(false);
   const data = ownsOf(l);
   const own = data.overrides ?? {};
   const ownValues = Object.entries(own.values ?? {});
