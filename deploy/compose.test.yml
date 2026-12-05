@@ -1,0 +1,25 @@
+# The test site at test.anybrew.quest (task F16): a second app on the same server, on its own copy of
+# the data in /srv/anybrew/data-test. scripts/test-site.ps1 puts this file on the server as
+# /srv/anybrew/compose.test.yml and starts it; the image is named in /srv/anybrew/.env.test.
+name: anybrew-test
+
+services:
+  # The service is NOT named `app`: on the shared network that name must stay the live app alone,
+  # or Caddy would send visitors of the live site here.
+  anybrew-test:
+    image: ${ANYBREW_TEST_IMAGE}
+    restart: unless-stopped
+    init: true
+    volumes:
+      - /srv/anybrew/data-test:/data
+    ports:
+      # Only for the server itself (the check after a start).
+      - "127.0.0.1:3002:3001"
+    networks:
+      - live
+
+networks:
+  # The network of the live site, so its Caddy reaches this app as `anybrew-test`.
+  live:
+    name: anybrew_default
+    external: true
