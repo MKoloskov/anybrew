@@ -54,6 +54,7 @@ const PROCEDURES: Record<string, Spec> = {
 
   'system.get': ['member', 'system', (i) => ({ systemId: i.systemId })],
   'system.setCardFields': ['dm', 'system', (i) => ({ systemId: i.systemId, fields: [] })],
+  'system.setPreviewFields': ['dm', 'system', (i) => ({ systemId: i.systemId, fields: [] })],
   'system.setInventoryColumns': ['dm', 'system', (i) => ({ systemId: i.systemId, columns: [] })],
   'system.rename': ['dm', 'system', (i) => ({ systemId: i.systemId, name: 'Renamed' })],
   'system.createInvite': ['dm', 'system', (i) => ({ systemId: i.systemId, role: 'dm' })],
@@ -83,6 +84,7 @@ const PROCEDURES: Record<string, Spec> = {
   'entity.setField': ['owner', 'id', (i) => ({ id: i.entityId, fieldId: 'notes', value: '<p>Written by someone else</p>' })],
   'entity.removePicture': ['owner', 'id', (i) => ({ id: i.entityId, fieldId: 'gallery', fileId: i.fileId })],
   'entity.setMainPicture': ['owner', 'id', (i) => ({ id: i.entityId, fieldId: 'gallery', fileId: i.fileId })],
+  'entity.markPicture': ['owner', 'id', (i) => ({ id: i.entityId, fieldId: 'preview_pictures', fileId: i.fileId, on: true })],
   'entity.setNameRu': ['owner', 'id', (i) => ({ id: i.entityId, nameRu: 'Имя' })],
   'entity.delete': ['owner', 'id', (i) => ({ id: i.entityId })],
   'entity.fillFromClasses': ['owner', 'id', (i) => ({ id: i.entityId })],

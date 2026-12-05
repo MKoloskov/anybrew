@@ -17,6 +17,7 @@ import { searchInfo, spellInfo } from '../list-info';
 import { cleanMultiselect, fitsMultiselect } from '../multiselect';
 import { hasMention, indexMentions, keepHiddenMentions, mapLinkTexts, mentionResolver, ownMentions, resolveChange, settleField, type MentionResolver } from '../mentions';
 import { CHARACTER, checkOwner } from '../owners';
+import { previewOf } from '../preview';
 import { recordField, recordLink, recordLinkUndo, recordUndo } from '../progression';
 import { hasSecret, keepHiddenBlocks, keepLinkSecrets, mapLinkSecrets, readChange, secretReader } from '../secrets';
 import { checkListLink, listsFor } from '../spell-lists';
@@ -80,6 +81,17 @@ export function galleryOf(field: SchemaField, values: Record<string, unknown>): 
   return typeof main === 'string' && main && !stored.includes(main) ? [main, ...stored] : stored;
 }
 
+/**
+ * The pictures of a gallery that are marked in a field of their own ("Show on Preview"): only those
+ * the gallery still holds, so a picture that was removed is not kept alive by its mark.
+ */
+export function markedOf(schema: EntitySchema, field: SchemaField, values: Record<string, unknown>): string[] {
+  const source = allFields(schema).find((f) => f.id === field.of && f.type === 'gallery');
+  const held = new Set(source ? galleryOf(source, values) : []);
+  const stored = Array.isArray(values[field.id]) ? (values[field.id] as unknown[]) : [];
+  return stored.filter((p): p is string => typeof p === 'string' && held.has(p));
+}
+
 /** The only shape in which an entity leaves the server. */
 export function toDto(db: DB, row: EntityRow, viewer: Viewer) {
   const full = schemaOf(row);
@@ -96,8 +108,9 @@ export function toDto(db: DB, row: EntityRow, viewer: Viewer) {
     // Rich text is cleaned again on the way out, so nothing stored by an older version or an import can carry a script.
     else if (field.type === 'richtext' && typeof values[field.id] === 'string') values[field.id] = mentions(cleanHtml(values[field.id] as string));
     else if (field.type === 'gallery') {
-      const pictures = galleryOf(field, row.values);
+      const pictures = field.of ? markedOf(full, field, row.values) : galleryOf(field, row.values);
       if (pictures.length) values[field.id] = pictures;
+      else delete values[field.id];
     }
   }
   // The stats that active combat modifiers change, as they are shown (combat.ts); the stored values stay as they are.
@@ -144,6 +157,9 @@ export function toDto(db: DB, row: EntityRow, viewer: Viewer) {
     availableModules: viewer.role === 'dm' ? listModules(row.typeKey).map((m) => ({ key: m.key, name: m.name })) : [],
     // Audiences name other players, so only the DM receives them.
     access: viewer.role === 'dm' ? { visibility: row.visibility, fieldVisibility: row.fieldVisibility } : null,
+    // What the DM ticked under "Preview fields", with the player's name and "Class and level" as text while
+    // they are ticked (preview.ts). A class is named only when this viewer may see it.
+    preview: row.typeKey === 'character' ? previewOf(db, row, (classId) => classOf(db, viewer, row.systemId, classId)?.name ?? null) : null,
   };
 }
 
@@ -606,7 +622,38 @@ export const entityRouter = router({
       ctx.db.transaction((tx) => {
         writeField(tx, row.id, field.id, left.length ? left : null, ctx.user.id);
         if (field.main && row.values[field.main] === input.fileId) writeField(tx, row.id, field.main, left[0] ?? null, ctx.user.id);
+        // A mark on the picture ("Show on Preview") goes with it.
+        for (const marks of allFields(schemaOf(row)).filter((f) => f.type === 'gallery' && f.of === field.id)) {
+          const stored = Array.isArray(row.values[marks.id]) ? (row.values[marks.id] as string[]) : [];
+          const kept = stored.filter((p) => left.includes(p));
+          if (kept.length !== stored.length) writeField(tx, row.id, marks.id, kept.length ? kept : null, ctx.user.id);
+        }
       });
+      return { ok: true };
+    }),
+
+  /**
+   * Marks a picture of a gallery, or takes the mark away: "Show on Preview" (PLAN.md 15.2). The marks
+   * are a field of their own (`of` names the gallery), set by whoever may change the gallery: the
+   * owner or the DM. One mark more than the field allows is refused.
+   */
+  markPicture: authedProcedure
+    .input(z.object({ id: z.string(), fieldId: z.string(), fileId: z.string(), on: z.boolean() }))
+    .mutation(({ ctx, input }) => {
+      const { row, viewer } = loadVisible(ctx.db, ctx.user.id, input.id);
+      const schema = schemaOf(row);
+      const marks = findField(schema, input.fieldId);
+      const dto = toDto(ctx.db, row, viewer);
+      // Someone who may not change the gallery gets the same answer for every field, existing or not.
+      if (!marks || marks.type !== 'gallery' || !marks.of || !dto.canEdit || !dto.editableFields.includes(marks.of)) throw new TRPCError({ code: 'FORBIDDEN' });
+      const gallery = findField(schema, marks.of)!;
+      if (!galleryOf(gallery, row.values).includes(input.fileId)) throw new TRPCError({ code: 'NOT_FOUND' });
+      const marked = markedOf(schema, marks, row.values);
+      const next = input.on ? [...new Set([...marked, input.fileId])] : marked.filter((p) => p !== input.fileId);
+      const most = marks.max ?? 1;
+      if (input.on && next.length > most)
+        throw new TRPCError({ code: 'BAD_REQUEST', message: `At most ${most} pictures can be marked. Take a mark away first.` });
+      ctx.db.transaction((tx) => writeField(tx, row.id, marks.id, next.length ? next : null, ctx.user.id));
       return { ok: true };
     }),
 
@@ -1485,7 +1532,7 @@ function editableGallery(db: DB, userId: string, input: { id: string; fieldId: s
   // A field the caller cannot see answers exactly like a field that does not exist.
   if (!editable.includes(input.fieldId)) throw new TRPCError({ code: 'FORBIDDEN' });
   const field = findField(schemaOf(row), input.fieldId)!;
-  if (field.type !== 'gallery') throw new TRPCError({ code: 'BAD_REQUEST', message: 'Not a gallery' });
+  if (field.type !== 'gallery' || field.of) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Not a gallery' });
   if (!galleryOf(field, row.values).includes(input.fileId)) throw new TRPCError({ code: 'NOT_FOUND' });
   return { row, field, editable };
 }

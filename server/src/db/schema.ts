@@ -26,6 +26,8 @@ export const sessions = sqliteTable('sessions', {
 export type SystemSettings = {
   /** Keys of the fields shown on the cards of the character list, beyond portrait, name and allegiance. */
   cardFields?: string[];
+  /** Keys of the fields another player receives of a character, beyond portrait, name and kind (schemas/preview.ts). */
+  previewFields?: string[];
   /** Keys of the item fields shown as columns of the inventory table (inventory-columns.ts). */
   inventoryColumns?: string[];
   /** The spell table views the DM saved (spell-table.ts). */

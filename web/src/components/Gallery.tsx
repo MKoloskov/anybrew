@@ -14,6 +14,11 @@ type Props = {
   /** Pictures cannot be added or removed (Read mode, or no right to change the field). */
   disabled: boolean;
   canSetMain: boolean;
+  /**
+   * Pictures that carry a mark kept in a field of its own ("Show on Preview"): the field, the marked
+   * pictures and how many may be marked. `canMark` when the viewer may set and take away the marks.
+   */
+  marks?: { fieldId: string; marked: string[]; max: number; canMark: boolean };
   onChanged: () => void;
 };
 
@@ -22,7 +27,7 @@ type Props = {
  * opens large, with the previous and next ones a click or an arrow key away. Several pictures can
  * be added at once, or dropped onto the gallery.
  */
-export function Gallery({ entityId, fieldId, pictures, main, disabled, canSetMain, onChanged }: Props) {
+export function Gallery({ entityId, fieldId, pictures, main, disabled, canSetMain, marks, onChanged }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
@@ -34,6 +39,8 @@ export function Gallery({ entityId, fieldId, pictures, main, disabled, canSetMai
       onChanged();
     },
   });
+  const mark = trpc.entity.markPicture.useMutation({ onSuccess: onChanged });
+  const marked = marks?.marked ?? [];
   const room = GALLERY_MAX - pictures.length;
 
   // One file after another, so the order of the gallery is the order of the files.
@@ -88,7 +95,7 @@ export function Gallery({ entityId, fieldId, pictures, main, disabled, canSetMai
       {pictures.length > 0 && (
         <ul className="mb-2 grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-3">
           {pictures.map((id, i) => (
-            <li key={id} data-picture={i + 1} data-main={id === main ? '' : undefined}>
+            <li key={id} data-picture={i + 1} data-main={id === main ? '' : undefined} data-on-preview={marked.includes(id) ? '' : undefined}>
               <button
                 type="button"
                 className={`portrait-frame block aspect-square w-full cursor-zoom-in overflow-hidden rounded-sm bg-surface-2 ${id === main ? 'ring-2 ring-accent' : ''}`}
@@ -103,6 +110,7 @@ export function Gallery({ entityId, fieldId, pictures, main, disabled, canSetMai
                 />
               </button>
               {id === main && <span className="mt-1 block text-center text-xs font-semibold text-accent">Main</span>}
+              {marked.includes(id) && <span className="mt-1 block text-center text-xs text-muted">On Preview</span>}
             </li>
           ))}
         </ul>
@@ -138,6 +146,15 @@ export function Gallery({ entityId, fieldId, pictures, main, disabled, canSetMai
           onClose={() => setOpen(null)}
           onMakeMain={canSetMain ? (id) => setMain.mutate({ id: entityId, fieldId, fileId: id }) : undefined}
           onRemove={disabled ? undefined : (id) => confirm('Remove this picture from the gallery?') && remove.mutate({ id: entityId, fieldId, fileId: id })}
+          mark={
+            marks && {
+              marked,
+              max: marks.max,
+              busy: mark.isPending,
+              error: mark.error?.message,
+              onMark: marks.canMark ? (id, on) => mark.mutate({ id: entityId, fieldId: marks.fieldId, fileId: id, on }) : undefined,
+            }
+          }
         />
       )}
     </div>
@@ -154,11 +171,15 @@ type ViewerProps = {
   onClose: () => void;
   onMakeMain?: (id: string) => void;
   onRemove?: (id: string) => void;
+  /** "Show on Preview": which pictures are marked, how many may be, and the way to change a mark (absent: only shown). */
+  mark?: { marked: string[]; max: number; busy: boolean; error?: string; onMark?: (id: string, on: boolean) => void };
 };
 
 /** One picture large over the page. Arrow keys step through the pictures, Escape closes it. */
-export function PictureViewer({ pictures, index, main, src = (id) => `/api/file/${id}`, onIndex, onClose, onMakeMain, onRemove }: ViewerProps) {
+export function PictureViewer({ pictures, index, main, src = (id) => `/api/file/${id}`, onIndex, onClose, onMakeMain, onRemove, mark }: ViewerProps) {
   const id = pictures[index]!;
+  const onPreview = !!mark?.marked.includes(id);
+  const marksFull = !!mark && !onPreview && mark.marked.length >= mark.max;
   const step = (by: number) => onIndex((index + by + pictures.length) % pictures.length);
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => closeButton.current?.focus(), []);
@@ -183,8 +204,28 @@ export function PictureViewer({ pictures, index, main, src = (id) => `/api/file/
         <span>
           {index + 1} of {pictures.length}
           {id === main && <span className="ml-2 font-semibold text-accent">Main</span>}
+          {onPreview && !mark?.onMark && <span className="ml-2">On Preview</span>}
         </span>
-        <span className="ml-auto flex flex-wrap gap-2">
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          {mark?.onMark && (
+            <label
+              className={`flex min-h-9 items-center gap-2 ${marksFull ? 'opacity-70' : 'cursor-pointer'}`}
+              title={marksFull ? `${mark.max} pictures are shown on the Preview already. Take a mark away first.` : 'Other players see this picture on the Preview'}
+            >
+              <input
+                type="checkbox"
+                className="size-5 accent-accent"
+                checked={onPreview}
+                disabled={mark.busy || marksFull}
+                onChange={(ev) => mark.onMark!(id, ev.target.checked)}
+                data-show-on-preview
+              />
+              Show on Preview
+              <span className="opacity-70" data-preview-marks>
+                {mark.marked.length} of {mark.max}
+              </span>
+            </label>
+          )}
           {onMakeMain && id !== main && (
             <button type="button" className="btn" onClick={() => onMakeMain(id)}>
               Make main
@@ -200,6 +241,7 @@ export function PictureViewer({ pictures, index, main, src = (id) => `/api/file/
           </button>
         </span>
       </div>
+      {mark?.error && <p className="mb-2 text-sm">Not saved: {mark.error}</p>}
       <div className="flex min-h-0 flex-1 items-center justify-center gap-2" onClick={(ev) => ev.target === ev.currentTarget && onClose()}>
         {pictures.length > 1 && (
           <button type="button" className="btn shrink-0 px-3 text-lg" aria-label="Previous picture" onClick={() => step(-1)}>
