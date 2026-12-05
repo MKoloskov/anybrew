@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { code, world, type Client } from './helpers';
 
-// Known and memorized spells, spell slots and the day buttons of the Spells Known page (tasks S4 and U7).
+// Known and memorized spells and the day buttons (tasks S4 and U7). The limit of today's list,
+// Cast and Regain are in memorization.test.ts (U12).
 
 const ALL = { all: true, players: [], parties: [] };
 const DM_ONLY = { all: false, players: [], parties: [] };
@@ -157,13 +158,5 @@ describe('the day buttons', () => {
     for (const c of cleared) await dm.entity.revert({ changeId: c.id });
     expect(await dataOf(alice)).toEqual({ memorized: true });
     expect(await dataOf(alice, shieldLink)).toEqual({ memorized: true, source: 'Wizard' });
-  });
-
-  it('the limit of memorized spells is a number field of Spell Stats, filled by the owner', async () => {
-    const { alice, sheet } = await caster();
-    await alice.entity.setField({ id: sheet.id, fieldId: 'memorize_limit', value: 3 });
-    const mine = await alice.entity.get({ id: sheet.id });
-    expect(mine.values.memorize_limit).toBe(3);
-    expect(mine.editableFields).toContain('memorize_limit');
   });
 });

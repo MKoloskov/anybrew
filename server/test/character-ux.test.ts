@@ -32,7 +32,7 @@ describe('pages of the character sheet', () => {
   const custom: SchemaGroup = { kind: 'group', id: 'c_extra', label: 'Extra', custom: true, children: [] };
   const sheet = effectiveSchema('character', everyModule, [custom])!;
 
-  it('has the 16 pages in menu order, and every section names one of them', () => {
+  it('has the 17 pages in menu order, and every section names one of them', () => {
     expect(sheet.pages!.map((p) => p.label)).toEqual([
       'Home',
       'Preview',
@@ -44,6 +44,7 @@ describe('pages of the character sheet', () => {
       'Hero Abilities',
       'Inventory',
       'Spells Known',
+      'Memorization',
       'Progression History',
       'Open Character History',
       'Character Secrets',
@@ -52,11 +53,11 @@ describe('pages of the character sheet', () => {
       'Combat',
     ]);
     const keys = new Set(sheet.pages!.map((p) => p.key));
-    expect(keys.size).toBe(16);
+    expect(keys.size).toBe(17);
     for (const g of sheet.groups) expect(keys.has(g.page!), `page of group ${g.id}`).toBe(true);
     const pageOf = (groupId: string) => sheet.groups.find((g) => g.id === groupId)!.page;
     expect(['identity', 'primary', 'skills', 'equipment', 'supplies', 'spell_slots', 'talents_group', 'story', 'char_notes', 'personal', 'dm', 'death_saves'].map(pageOf)).toEqual(
-      ['basic', 'stats', 'skills', 'inventory', 'inventory', 'spells', 'class', 'history', 'notes', 'secrets', 'dm', 'combat'],
+      ['basic', 'stats', 'skills', 'inventory', 'inventory', 'memorization', 'class', 'history', 'notes', 'secrets', 'dm', 'combat'],
     );
     // A section added to one character goes to Hero Abilities.
     expect(pageOf('c_extra')).toBe('hero');

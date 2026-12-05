@@ -72,13 +72,13 @@ test('character sheet: formulas, counters, modules and search', async ({ browser
   await expect(inspiration.getByRole('button', { name: '2 of 4' })).toHaveAttribute('aria-pressed', 'true');
   await expect(inspiration.getByRole('button', { name: '3 of 4' })).toHaveAttribute('aria-pressed', 'false');
 
-  // The Spellcasting module adds its sections to this character only, on Spells Known.
+  // The Spellcasting module adds its sections to this character only, on Memorization (in Edit).
   // Modules are chosen under "Sheet settings" at the bottom of Basic Info.
-  await openPage('Spells Known', false);
+  await openPage('Memorization');
   await expect(dm.getByText('Spell Slots')).toHaveCount(0);
   await openPage('Basic Info');
   await dm.locator('[data-sheet-settings]').getByLabel('Spellcasting', { exact: true }).click();
-  await openPage('Spells Known');
+  await openPage('Memorization');
   await expect(dm.getByRole('button', { name: /Spell Slots/ })).toBeVisible();
   await dm.locator('div.match-target', { hasText: 'Spellcasting ability' }).locator('select').selectOption('cha');
   await expect(rowOf('Spell Save DC').locator('output')).toHaveText('15'); // 8 + 3 + 4

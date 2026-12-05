@@ -13,8 +13,8 @@ type Data = Record<string, unknown>;
 
 export const KNOWS = 'knows';
 
-/** The page of the character sheet the spells are listed on. */
-export const SPELLS_PAGE = 'spells';
+/** The pages of the character sheet that belong to the spells: the full list, and today's list with the slots (U12). */
+export const SPELL_PAGES = ['spells', 'memorization'];
 
 /** The spell slot pools of the Spellcasting module: `slots_1`, `slots_2`… */
 export const SLOT_FIELD = /^slots_[1-9]$/;
@@ -28,6 +28,9 @@ const knowsData = z
     source: z.string().trim().max(80).optional(),
     // `note`, as on an owned item: the Chronica import already wrote it on known spells.
     note: z.string().max(2000).optional(),
+    // The slots this spell fills today: one circle per slot it was cast into (U12). Written by Cast,
+    // Regain and "New day" only (memorization.ts), never through a change of the link.
+    cast: z.array(z.number().int().min(1).max(9)).max(99).optional(),
   })
   .strict();
 
@@ -43,6 +46,10 @@ export function checkKnowsData(next: Data): Data {
   const data: Data = { ...parsed.data };
   if (data.known === true) delete data.known;
   if (data.memorized === false) delete data.memorized;
+  if (Array.isArray(data.cast)) {
+    if (data.cast.length) data.cast = [...(data.cast as number[])].sort((a, b) => a - b);
+    else delete data.cast;
+  }
   for (const key of ['source', 'note'] as const) if (typeof data[key] === 'string' && !(data[key] as string).trim()) delete data[key];
   return data;
 }
@@ -59,12 +66,12 @@ export function knownSpellInfo(values: Data) {
 }
 
 /**
- * Whether another player who sees a character from outside may see its Spells Known page: the DM
- * opened a part of that page to them on this character. Only then do they receive its spells.
+ * Whether another player who sees a character from outside may see its spell pages: the DM opened
+ * a part of Spells Known or Memorization to them on this character. Only then do they receive its spells.
  */
 export function spellsPageOpen(schema: EntitySchema, row: EntityRow, viewer: Viewer): boolean {
   const outside = new Set(schema.outside ?? []);
   const { schema: seen } = filterSchema(schema, row, viewer);
-  const page = { ...seen, groups: seen.groups.filter((g) => g.page === SPELLS_PAGE) };
+  const page = { ...seen, groups: seen.groups.filter((g) => !!g.page && SPELL_PAGES.includes(g.page)) };
   return allFields(page).some((f) => !outside.has(f.id));
 }

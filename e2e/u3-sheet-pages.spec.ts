@@ -31,6 +31,7 @@ const ALL_PAGES = [
   'Hero Abilities',
   'Inventory',
   'Spells Known',
+  'Memorization',
   'Progression History',
   'Open Character History',
   'Character Secrets',
@@ -40,7 +41,7 @@ const ALL_PAGES = [
 ];
 
 test('focused sheet: page menu, an address per page, Read on every page, pages per viewer', async ({ browser }) => {
-  // ---- The DM opens Ilyra from the list: Home, full focus, all 16 pages ----
+  // ---- The DM opens Ilyra from the list: Home, full focus, all 17 pages ----
   const dmContext = await browser.newContext();
   const dm = await dmContext.newPage();
   await login(dm, 'dm', 'dm-password');

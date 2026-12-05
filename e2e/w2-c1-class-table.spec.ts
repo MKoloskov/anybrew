@@ -27,9 +27,8 @@ async function login(page: Page, name: string, password: string) {
 const CLASS = 'Ember Sorcerer (C1)';
 const CHARACTER = 'Tamsin Embervale (C1)';
 
-/** The field on the sheet that carries the "from class" mark of the given field id. */
-const filled = (page: Page, fieldId: string) =>
-  page.locator(`[data-from-class="${fieldId}"]`).locator('xpath=ancestor::div[contains(concat(" ", @class, " "), " match-target ")][1]');
+/** The slots of a circle on the Memorization page (U12): it carries how many are free and how many there are. */
+const slots = (page: Page, circle: number) => page.locator(`[data-slot-circle="${circle}"]`);
 
 test('class table: the DM maps slot columns, a level-up fills the spell slots', async ({ browser }) => {
   const dmContext = await browser.newContext();
@@ -85,11 +84,12 @@ test('class table: the DM maps slot columns, a level-up fills the spell slots', 
   await expect(dm.locator('[data-editor]')).toHaveAttribute('data-editor', 'edit');
   await dm.locator('[data-classes]').getByRole('button', { name: 'Fill from class tables', exact: true }).click();
   await expect(dm.locator('[data-fill-result]')).toHaveText('1 field filled.');
-  await dm.goto(`/s/${systemId}/characters/${id}/spells`);
-  await expect(filled(dm, 'slots_1')).toContainText('2 of 2');
-  await expect(dm.locator('[data-from-class="slots_2"]')).toHaveCount(0); // a dash in the table: the empty pool is not shown
+  await dm.goto(`/s/${systemId}/characters/${id}/memorization`);
+  await expect(slots(dm, 1)).toHaveAttribute('data-slots-free', '2');
+  await expect(slots(dm, 1)).toHaveAttribute('data-slots-max', '2');
+  await expect(slots(dm, 2)).toHaveCount(0); // a dash in the table: a circle without slots is not shown
 
-  // ---- Elara raises the level on a phone; the spell slots follow on Spells Known ----
+  // ---- Elara raises the level on a phone; the spell slots follow on Memorization ----
   const elaraContext = await browser.newContext({ viewport: { width: 390, height: 800 } }); // phone width
   const elara = await elaraContext.newPage();
   await login(elara, 'elara', 'elara-password');
@@ -100,12 +100,17 @@ test('class table: the DM maps slot columns, a level-up fills the spell slots', 
   await level.fill('3');
   await level.blur();
   await expect(elara.locator(`[data-class="${CLASS}"]`)).toContainText('2nd: 2');
-  await elara.goto(`/s/${systemId}/characters/${id}/spells`);
+  await elara.goto(`/s/${systemId}/characters/${id}/memorization`);
   await expect(elara.locator('[data-editor]')).toHaveAttribute('data-editor', 'read');
   // The slots already there are kept; the maximum follows the table.
-  await expect(filled(elara, 'slots_1')).toContainText('2 of 4');
-  await expect(filled(elara, 'slots_2')).toContainText('2 of 2');
-  await expect(filled(elara, 'slots_1')).toContainText('from class');
+  await expect(slots(elara, 1)).toHaveAttribute('data-slots-free', '2');
+  await expect(slots(elara, 1)).toHaveAttribute('data-slots-max', '4');
+  await expect(slots(elara, 2)).toHaveAttribute('data-slots-free', '2');
+  await expect(slots(elara, 2)).toHaveAttribute('data-slots-max', '2');
+  // The fields themselves are filled in under Edit, where the mark "from class" stands.
+  await elara.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(elara.locator('[data-from-class="slots_1"]')).toContainText('from class');
+  await elara.getByRole('button', { name: 'Done', exact: true }).click();
   await elara.screenshot({ path: path.join(shots, 'w2-c1-slots-phone.png'), fullPage: true });
 
   // The fill is in the change log, for the DM to undo.

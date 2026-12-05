@@ -56,6 +56,9 @@ export const ruleModules: SheetModule[] = [
           { kind: 'field', id: 'class_skills', label: 'Skills', type: 'longtext' },
           { kind: 'field', id: 'subclass_title', label: 'Subclasses are called', type: 'text' },
           { kind: 'field', id: 'subclasses', label: 'Subclasses', type: 'list' },
+          // How many spells a character of this class memorizes for a day (memorization.ts): a formula,
+          // "does not prepare" or "no limit". Empty: the start value by the name of the class.
+          { kind: 'field', id: 'spells_prepared', label: 'Spells prepared', type: 'text', dmEditOnly: true },
           // Which column of the class table fills which number or pool field of a character's sheet.
           {
             kind: 'field',

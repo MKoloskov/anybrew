@@ -93,6 +93,12 @@ export const schemaMigrations: SchemaMigration[] = [
       { op: 'convert', type: 'character', id: 'attacks', to: 'table', fn: attacksWithRange },
     ],
   },
+  {
+    version: 4,
+    date: '2026-12-05',
+    what: 'The hand-filled "Can memorize" of a character becomes the own number that the DM sets: the limit now comes from the "Spells prepared" formula of the class (U12), and a number that was typed in stays in force as the own number of that character.',
+    ops: [{ op: 'rename', type: 'character', from: 'memorize_limit', to: 'memorize_own' }],
+  },
 ];
 
 export const currentSchemaVersion = () => schemaMigrations.length;

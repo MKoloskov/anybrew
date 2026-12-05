@@ -12,6 +12,7 @@ import { combatView, fitsModifiers } from '../combat';
 import { evaluate, type Tables } from '../formula';
 import { linkDataFor, nextLinkData } from '../inventory';
 import { checkCounterData, counterOf, isRest, OWN_MAX, undoRest, USED } from '../limited-uses';
+import { checkPrepared, checkToday, PREPARED, preparedRule } from '../memorization';
 import { itemColumnValues } from '../inventory-columns';
 import { searchInfo, spellInfo } from '../list-info';
 import { cleanMultiselect, fitsMultiselect } from '../multiselect';
@@ -380,7 +381,7 @@ export function ruleTables(db: DB, systemId: string): Tables {
  * Returns a function giving the value of any field, working out computed ones on demand.
  * A formula may use other computed fields; a formula that leads back to itself gives null.
  */
-function computeAll(schema: EntitySchema, stored: Record<string, unknown>, tables: Tables) {
+export function computeAll(schema: EntitySchema, stored: Record<string, unknown>, tables: Tables) {
   const formulas = new Map(allFields(schema).filter((f) => f.type === 'computed' && f.formula).map((f) => [f.id, f.formula!]));
   const done = new Map<string, unknown>();
   const running = new Set<string>();
@@ -595,6 +596,8 @@ export const entityRouter = router({
       if (!dto.editableFields.includes(input.fieldId)) throw new TRPCError({ code: 'FORBIDDEN' });
       const field = findField(schemaOf(row), input.fieldId)!;
       const checked = checkValue(field, input.value ?? null);
+      // The "Spells prepared" of a class is a formula or one of two words (U12).
+      if (field.id === PREPARED && isClass(row)) checkPrepared(checked);
       // A mention the caller could not see came back as plain words: it stays the mention it was. A secret
       // block the caller could not read did not come back at all: it stays where it stood (secrets.ts).
       const value = field.type === 'richtext' ? keepHidden(ctx.db, row.systemId, viewer, row.values[field.id], checked as string | null) : checked;
@@ -1025,7 +1028,8 @@ export const entityRouter = router({
     const { row, viewer } = loadVisible(ctx.db, ctx.user.id, input.id);
     const values = toDto(ctx.db, row, viewer).values;
     const fills = fillsOf(values);
-    return { fields: fillableFields(), fills, proposal: fills.length ? [] : proposeFills(values.table) };
+    // "Spells prepared" as it is in force: what the field says, or the start value by the name of the class (U12).
+    return { fields: fillableFields(), fills, proposal: fills.length ? [] : proposeFills(values.table), prepared: preparedRule(row.name, values[PREPARED]) };
   }),
 
   /**
@@ -1082,6 +1086,7 @@ export const entityRouter = router({
         }
         return out;
       };
+      checkPrepared(data.spellsPrepared);
       const ruleValues = clean('rule', [CLASS_MODULE], {
         body: data.body,
         table: data.table,
@@ -1093,6 +1098,7 @@ export const entityRouter = router({
         class_skills: data.skills,
         subclass_title: data.subclassTitle,
         subclasses: data.subclasses,
+        spells_prepared: data.spellsPrepared,
       });
       const ruleId = oldRule?.id ?? nanoid();
       ctx.db.transaction((tx) => {
@@ -1190,6 +1196,8 @@ export const entityRouter = router({
       // A player cannot give a copy a secret block they could not read (secrets.ts).
       const checked = keepLinkSecrets(to.viewer, to.row, {}, nextLinkData(input.kind, {}, input.data, to.row, to.viewer));
       const data = mapLinkTexts(checked, to.row, (html) => ownMentions(ctx.db, to.row.systemId, html));
+      // A spell ticked for today as it is added counts against the limit like any other tick (U12).
+      if (input.kind === KNOWS) checkToday(ctx.db, from.row, null, {}, data, to.row);
       const id = nanoid();
       ctx.db.transaction((tx) => {
         tx.insert(links)
@@ -1305,6 +1313,8 @@ export const entityRouter = router({
       );
       const data = mapLinkTexts(kept, to.row, (html) => ownMentions(ctx.db, to.row.systemId, html));
       if (JSON.stringify(data) === JSON.stringify(link.data)) return { ok: true };
+      // A "Today" tick over the limit of its class is refused (U12).
+      if (link.kind === KNOWS) checkToday(ctx.db, from.row, link.id, link.data, data, to.row);
       ctx.db.transaction((tx) => writeLinkData(tx, from.row, link, data, ctx.user.id));
       return { ok: true };
     }),

@@ -97,6 +97,8 @@ export const classFile = z.object({
   /** What the class calls its subclasses: "Arcane Tradition", "Monastic Tradition"… */
   subclassTitle: z.string().trim().max(100).default(''),
   subclasses: z.array(z.string().trim().min(1).max(200)).max(50).default([]),
+  /** "Spells prepared" (U12): a formula for how many spells are memorized for a day, "does not prepare" or "no limit". A file without it leaves the class as it is. */
+  spellsPrepared: z.string().trim().max(300).nullable().default(null),
   /** The class table. The first column is the level. */
   table: z
     .object({ columns: z.array(cell).min(1).max(20), rows: z.array(z.array(cell)).max(500) })
