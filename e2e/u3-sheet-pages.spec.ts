@@ -106,6 +106,10 @@ test('focused sheet: page menu, an address per page, Read on every page, pages p
   // The header above every page shows the main picture in its frame.
   const headerPortrait = dm.locator('[data-sheet-header] [data-portrait] img');
   await expect(headerPortrait).toHaveAttribute('src', first!);
+  // The frame is upright, 4 to 5, also around a square picture (the test pictures are square).
+  const frame = (await dm.locator('[data-sheet-header] [data-portrait]').boundingBox())!;
+  expect(frame.height).toBeGreaterThan(frame.width);
+  expect(Math.round((frame.width / frame.height) * 100)).toBe(80);
   await gallery.getByRole('button', { name: 'Open picture 1 (main)' }).click();
   const viewer = dm.getByRole('dialog');
   await expect(viewer).toHaveAccessibleName('Picture 1 of 2');

@@ -321,9 +321,11 @@ function CharacterCard({ system, row: e, bilingual }: CardProps) {
   return (
     <li data-entity={e.name} className="flex min-w-0 flex-col">
       <Link href={`/s/${system.id}/characters/${e.id}`} className={`card flex flex-1 flex-col overflow-hidden hover:border-accent ${secret ? 'secret' : ''}`}>
-        <div className="portrait-frame aspect-square w-full bg-surface-2">
+        {/* Every card has the same upright frame, 4 to 5, whatever the shape of its picture. The picture lies over
+            the frame and is cut to fill it, from its top edge: laid inside, a tall picture made its card taller. */}
+        <div className="portrait-frame aspect-[4/5] w-full overflow-hidden bg-surface-2" data-card-portrait>
           {card?.portrait ? (
-            <img src={`/api/file/${card.portrait}`} alt="" loading="lazy" className="h-full w-full object-cover" />
+            <img src={`/api/file/${card.portrait}`} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover object-top" />
           ) : (
             <span className="display flex h-full w-full items-center justify-center text-5xl text-muted" aria-hidden>
               {e.name.trim().charAt(0).toUpperCase()}
