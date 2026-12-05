@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "types": {
   "character": {
    "outside": true,
@@ -392,7 +392,7 @@
    "outside": false,
    "modules": [],
    "nodes": {
-    "date": {"k":"field","p":"log","t":"text"},
+    "date": {"k":"field","p":"log","t":"date"},
     "dm": {"k":"group","p":null,"a":"dm"},
     "dm_notes": {"k":"field","p":"dm","t":"longtext"},
     "log": {"k":"group","p":null},

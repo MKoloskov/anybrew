@@ -26,10 +26,10 @@ export const progressionRouter = router({
     return page;
   }),
 
-  /** The number of the session an entry belongs to; null clears it. */
+  /** The session an entry belongs to, set by hand; null goes back to the session worked out by date. */
   setSession: authedProcedure.input(z.object({ id: z.number().int(), session: z.number().int().min(0).max(9999).nullable() })).mutation(({ ctx, input }) => {
     const { entry } = entryFor(ctx.db, ctx.user.id, input.id);
-    ctx.db.update(progression).set({ session: input.session, sessionFromLog: false }).where(eq(progression.id, entry.id)).run();
+    ctx.db.update(progression).set({ session: input.session }).where(eq(progression.id, entry.id)).run();
     return { ok: true };
   }),
 

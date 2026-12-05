@@ -25,6 +25,13 @@ async function login(page: Page, name: string, password: string) {
   await expect(page.locator('header.bar')).toBeVisible();
 }
 
+/** A day as the reader's browser shows it, the way the app writes a date field. */
+const shown = (page: Page, day: string) =>
+  page.evaluate((d) => {
+    const [y, m, dd] = d.split('-').map(Number) as [number, number, number];
+    return new Date(y, m - 1, dd).toLocaleDateString(undefined, { dateStyle: 'medium' });
+  }, day);
+
 const ALL = { all: true, players: [], parties: [] };
 const TABLE = 'W5S Table';
 const OPEN_BEAT = 'W5S Open beat';
@@ -71,7 +78,7 @@ test('sessions: the DM writes a log, links a beat and writes the overview; a pla
   await expect(dm.locator(`li[data-session-row="${LOG}"]`)).toHaveClass(/secret-row/);
   const logId = (await api<Row[]>(dm, 'entity.list', { systemId, typeKey: 'session' }, true)).find((r) => r.name === LOG)!.id;
   await api(dm, 'entity.setField', { id: logId, fieldId: 'number', value: 7 });
-  await api(dm, 'entity.setField', { id: logId, fieldId: 'date', value: '12 March' });
+  await api(dm, 'entity.setField', { id: logId, fieldId: 'date', value: '2026-03-12' });
   await api(dm, 'entity.setField', { id: logId, fieldId: 'summary', value: '<p>The party crossed the ford at dawn.</p>' });
   await api(dm, 'entity.setField', { id: logId, fieldId: 'dm_notes', value: SECRET });
 
@@ -107,7 +114,8 @@ test('sessions: the DM writes a log, links a beat and writes the overview; a pla
   await expect(summary.locator('[data-summary-status="in_play"] [data-count]')).toHaveText('2');
   await expect(summary.locator(`[data-summary-beat="${HIDDEN_BEAT}"]`)).toBeVisible();
   const lastLog = summary.locator(`[data-summary-session="${LOG}"]`);
-  await expect(lastLog).toContainText('Session 7 · 12 March');
+  // The Date is a day (U13), shown as the reader's browser writes dates.
+  await expect(lastLog).toContainText(`Session 7 · ${await shown(dm, '2026-03-12')}`);
   await expect(lastLog).toContainText('The party crossed the ford at dawn.');
   await dm.screenshot({ path: path.join(shots, 'w5-summary-dm.png'), fullPage: true });
 
@@ -126,7 +134,7 @@ test('sessions: the DM writes a log, links a beat and writes the overview; a pla
   await expect(elara.getByRole('textbox', { name: 'New session log', exact: true })).toHaveCount(0);
   const row = elara.locator(`li[data-session-row="${LOG}"]`);
   await expect(row).toBeVisible();
-  await expect(row.locator('[data-session-title]')).toHaveText('Session 7 · 12 March');
+  await expect(row.locator('[data-session-title]')).toHaveText(`Session 7 · ${await shown(elara, '2026-03-12')}`);
   await expect(elara.locator('[data-vis]')).toHaveCount(0);
   await row.getByRole('link').click();
   await expect(elara.locator('[data-editor]')).toHaveAttribute('data-editor', 'read');
@@ -148,7 +156,7 @@ test('sessions: the DM writes a log, links a beat and writes the overview; a pla
   await expect(eSummary.locator('[data-summary-status="in_play"] [data-count]')).toHaveText('1');
   await expect(eSummary.locator(`[data-summary-beat="${OPEN_BEAT}"]`)).toBeVisible();
   await expect(eSummary.locator(`[data-summary-beat="${HIDDEN_BEAT}"]`)).toHaveCount(0);
-  await expect(eSummary.locator(`[data-summary-session="${LOG}"]`)).toContainText('Session 7 · 12 March');
+  await expect(eSummary.locator(`[data-summary-session="${LOG}"]`)).toContainText(`Session 7 · ${await shown(elara, '2026-03-12')}`);
   expect(await elara.content()).not.toContain(HIDDEN_BEAT);
   expect(await elara.content()).not.toContain(SECRET);
   expect(await elara.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

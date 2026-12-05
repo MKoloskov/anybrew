@@ -17,7 +17,7 @@ export const session: EntitySchema = {
       ru: 'Журнал сессии',
       children: [
         { kind: 'field', id: 'number', label: 'Session number', type: 'number', ru: 'Номер сессии' },
-        { kind: 'field', id: 'date', label: 'Date', type: 'text', ru: 'Дата' },
+        { kind: 'field', id: 'date', label: 'Date', type: 'date', ru: 'Дата' },
         { kind: 'field', id: 'summary', label: 'Summary', type: 'richtext', ru: 'Краткое содержание' },
       ],
     },

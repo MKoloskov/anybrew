@@ -6,8 +6,8 @@ const shots = path.resolve(import.meta.dirname, 'screenshots');
 
 // Runs after phase0.spec.ts in the same database: the DM "dm" and the player Elara exist.
 // U8: Progression History recorded by the app. The DM takes a class on Elara's character, raises its
-// level and adds a feature; the page shows the entries under their levels. Elara on a phone reads
-// them, sets the session number and adds a note.
+// level and adds a feature; the page shows the entries with their levels. Elara on a phone reads
+// them and adds a note.
 
 /** Calls the server the way the app does, with the page's own login. */
 async function api<T = any>(page: Page, name: string, input: unknown, query = false): Promise<T> {
@@ -31,10 +31,11 @@ const WARDEN = 'U8P Warden';
 const FEAT = 'U8P Iron Will';
 const wardenFile = { anybrew: 'class', name: WARDEN, hitDie: 10 };
 
+// Since U13 the entries are grouped by session; the level stays on each entry.
 const entry = (page: Page, level: number, kind: string, name: string) =>
-  page.locator(`[data-progression-level="${level}"] li[data-progression-entry="${kind}"][data-entry-name="${name}"]`);
+  page.locator(`[data-progression] li[data-progression-entry="${kind}"][data-entry-name="${name}"][data-level="${level}"]`);
 
-test('progression: a level-up and a feature are recorded under their level; the owner on a phone sets the session and a note', async ({ browser }) => {
+test('progression: a level-up and a feature are recorded under their level; the owner on a phone adds a note', async ({ browser }) => {
   const dmContext = await browser.newContext();
   const dm = await dmContext.newPage();
   await login(dm, 'dm', 'dm-password');
@@ -82,15 +83,18 @@ test('progression: a level-up and a feature are recorded under their level; the 
   await expect(entry(dm, 2, 'feature_added', FEAT)).toContainText(`Gained the feature ${FEAT}`);
   await expect(entry(dm, 1, 'class_taken', WARDEN)).toContainText(`Took the class ${WARDEN}`);
   await expect(recorded.locator('li[data-progression-entry]')).toHaveCount(3);
-  // The higher level is listed first.
+  // The character is in no campaign: everything is under "No session". Grouped by level, the higher level is listed first.
+  expect(await recorded.locator('[data-progression-session]').evaluateAll((els) => els.map((el) => el.getAttribute('data-progression-session')))).toEqual(['none']);
+  await recorded.getByRole('checkbox', { name: 'Group by session', exact: true }).uncheck();
   expect(await recorded.locator('[data-progression-level]').evaluateAll((els) => els.map((el) => el.getAttribute('data-progression-level')))).toEqual(['2', '1']);
+  await recorded.getByRole('checkbox', { name: 'Group by session', exact: true }).check();
   await dm.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(dm.locator('[data-editor]')).toHaveAttribute('data-editor', 'edit');
   await expect(dm.getByRole('button', { name: /Written by hand$/ })).toBeVisible();
   await expect(dm.locator('[data-field="progression"]')).toContainText('Progression written by hand');
   await dm.screenshot({ path: path.join(shots, 'u8-progression-dm.png'), fullPage: true });
 
-  // ---- The owner on a phone reads them, sets the session number and adds a note ----
+  // ---- The owner on a phone reads them and adds a note ----
   const elaraContext = await browser.newContext({ viewport: { width: 390, height: 800 } }); // phone width
   const elara = await elaraContext.newPage();
   await login(elara, 'elara', 'elara-password');
@@ -100,21 +104,18 @@ test('progression: a level-up and a feature are recorded under their level; the 
   await expect(entry(elara, 2, 'level_up', WARDEN)).toBeVisible();
   await expect(entry(elara, 1, 'class_taken', WARDEN)).toBeVisible();
   // Reading: nothing to type into.
-  await expect(elara.locator('[data-progression] input')).toHaveCount(0);
+  await expect(elara.locator('[data-progression] input[type="text"], [data-progression] select')).toHaveCount(0);
 
   await elara.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(elara.locator('[data-editor]')).toHaveAttribute('data-editor', 'edit');
-  const session = elara.getByRole('spinbutton', { name: `Session of: Gained the feature ${FEAT}`, exact: true });
-  await session.fill('4');
-  await session.blur();
-  await expect(entry(elara, 2, 'feature_added', FEAT)).toHaveAttribute('data-session', '4');
+  // Without a campaign there is no session log to choose (the session itself is U13's test).
+  await expect(elara.getByRole('combobox', { name: `Session of: Gained the feature ${FEAT}`, exact: true })).toHaveValue('');
   const note = elara.getByRole('textbox', { name: `Note to: Gained the feature ${FEAT}`, exact: true });
   await note.fill('Earned at the siege');
   await note.blur();
   await expect(entry(elara, 2, 'feature_added', FEAT)).toHaveAttribute('data-note', 'Earned at the siege');
   await elara.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(elara.locator('[data-editor]')).toHaveAttribute('data-editor', 'read');
-  await expect(entry(elara, 2, 'feature_added', FEAT)).toContainText('Session 4');
   await expect(entry(elara, 2, 'feature_added', FEAT).locator('[data-entry-note]')).toHaveText('Earned at the siege');
   // Nothing on the page is wider than the phone.
   expect(await elara.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -122,7 +123,6 @@ test('progression: a level-up and a feature are recorded under their level; the 
 
   // The DM receives what the owner wrote.
   await dm.reload();
-  await expect(entry(dm, 2, 'feature_added', FEAT)).toHaveAttribute('data-session', '4');
   await expect(entry(dm, 2, 'feature_added', FEAT)).toHaveAttribute('data-note', 'Earned at the siege');
 
   await dmContext.close();

@@ -10,10 +10,12 @@ import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { gainedDetail } from './class-abilities';
 import { picksOf } from './classes';
+import { dayOf, isDay } from './dates';
 import type { DB } from './db';
 import { entities, progression, users, type ProgressionKind } from './db/schema';
 import { effectiveSchema } from './schemas';
 import { LINK_KIND } from './schemas/library';
+import { SESSION } from './sessions';
 import type { TalentData } from './talents';
 import { canEditEntity, canSeeEntity, filterSchema, type Viewer } from './visibility';
 
@@ -53,28 +55,10 @@ function talentNames(talents: unknown): Map<string, string> {
 
 type NewEntry = Pick<Row, 'kind' | 'subjectId' | 'subjectName'> & { detail?: Row['detail'] };
 
-/**
- * The highest Session number among the session logs (not deleted) filed under any campaign of the
- * character, or null. Only the number is taken, also from a log the player cannot see yet (task U11).
- */
-function newestLogNumber(tx: DB | Tx, row: EntityRow): number | null {
-  if (!row.campaignIds.length) return null;
-  const mine = new Set(row.campaignIds);
-  let best: number | null = null;
-  for (const log of tx.select({ values: entities.values, campaignIds: entities.campaignIds }).from(entities).where(and(eq(entities.systemId, row.systemId), eq(entities.typeKey, 'session'), isNull(entities.deletedAt))).all()) {
-    const n = log.values.number;
-    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 9999 || !log.campaignIds.some((c) => mine.has(c))) continue;
-    if (best === null || n > best) best = n;
-  }
-  return best;
-}
-
 function write(tx: Tx, row: EntityRow, level: number, entries: NewEntry[], userId: string, changeId: number) {
   if (!entries.length) return;
   const at = Date.now();
-  const session = newestLogNumber(tx, row);
-  for (const e of entries)
-    tx.insert(progression).values({ systemId: row.systemId, entityId: row.id, level, changeId, userId, at, detail: {}, session, sessionFromLog: session !== null, ...e }).run();
+  for (const e of entries) tx.insert(progression).values({ systemId: row.systemId, entityId: row.id, level, changeId, userId, at, detail: {}, ...e }).run();
 }
 
 /**
@@ -156,6 +140,43 @@ export function recordUndo(tx: Tx, change: { id: number; entityId: string; key: 
   tx.delete(progression).where(and(eq(progression.entityId, change.entityId), eq(progression.changeId, revertId))).run();
 }
 
+// ---- The session of an entry (task U13, PLAN.md 15.5) ----
+
+/** A session log as a reader of the page gets it: the title and the id only when the reader may open the log. */
+type SeenLog = { id: string | null; title: string | null; number: number | null; date: string | null };
+type Log = { number: number | null; date: string | null; seen: SeenLog };
+
+/**
+ * The session logs (not deleted) filed under any campaign of the character, newest date first (the higher
+ * number first on one day). The number and the date of a log the viewer may not see are used as well,
+ * and are all they get of it.
+ */
+function sessionLogs(db: DB, row: EntityRow, viewer: Viewer): Log[] {
+  if (!row.campaignIds.length) return [];
+  const mine = new Set(row.campaignIds);
+  const out: Log[] = [];
+  for (const log of db.select().from(entities).where(and(eq(entities.systemId, row.systemId), eq(entities.typeKey, SESSION), isNull(entities.deletedAt))).all()) {
+    if (!log.campaignIds.some((c) => mine.has(c))) continue;
+    const n = log.values.number;
+    const number = typeof n === 'number' && Number.isInteger(n) ? n : null;
+    const date = isDay(log.values.date) ? log.values.date : null;
+    const open = canSeeEntity(viewer, log);
+    out.push({ number, date, seen: { id: open ? log.id : null, title: open ? log.name : null, number, date } });
+  }
+  return out.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || (b.number ?? -1) - (a.number ?? -1));
+}
+
+/** The log whose date is the latest on or before the day of the entry; null for an entry older than every log. */
+function autoSession(logs: Log[], at: number): SeenLog | null {
+  const day = dayOf(at);
+  return logs.find((l) => l.date !== null && l.date <= day)?.seen ?? null;
+}
+
+/** A session set by hand is a number: the log with that number (the latest of them), or the number alone. */
+function handSession(logs: Log[], number: number): SeenLog {
+  return logs.find((l) => l.number === number)?.seen ?? { id: null, title: null, number, date: null };
+}
+
 /** Whether the viewer receives the Progression History page of this character. */
 function seesPage(row: EntityRow, viewer: Viewer) {
   if (row.typeKey !== CHARACTER) return null;
@@ -185,6 +206,7 @@ export function readProgression(db: DB, row: EntityRow, viewer: Viewer) {
   const seesTalents = page.visibleFields.some((f) => f.id === 'talents');
   const canEdit = canEditEntity(viewer, row);
   const start = rows.find((r) => r.kind === 'start');
+  const logs = sessionLogs(db, row, viewer);
 
   /** The detail of an entry without the class of a feature, unless the viewer may know that class. */
   const gainedFor = ({ classId, className, ...rest }: Row['detail']): Omit<Row['detail'], 'classId'> => {
@@ -217,14 +239,19 @@ export function readProgression(db: DB, row: EntityRow, viewer: Viewer) {
         detail: gainedFor(r.detail),
         // Entries written by one change belong together.
         group: r.changeId,
-        session: r.session,
-        sessionFromLog: r.sessionFromLog,
+        // The session it belongs to: set by hand, or worked out from the dates of the logs (task U13).
+        session: r.session !== null ? handSession(logs, r.session) : autoSession(logs, r.at),
+        sessionByHand: r.session !== null,
+        // What "Back to auto" would give.
+        autoSession: autoSession(logs, r.at),
         note: r.note,
         hidden: r.hiddenAt !== null,
         undone: r.undoneAt !== null,
       };
     });
-  return { since: start?.at ?? row.createdAt, canEdit, entries };
+  // The sessions a hand choice offers: the numbered logs the viewer may open.
+  const choices = logs.filter((l) => l.number !== null && l.seen.id !== null).map((l) => l.seen);
+  return { since: start?.at ?? row.createdAt, canEdit, entries, sessions: choices };
 }
 
 /** An entry the caller may change: the owner of the character or the DM, and only what they receive. */
@@ -257,8 +284,9 @@ export const progressionExport = z.array(
       .default({}),
     // The place of its change in the `changes` list of the file: the ids of changes do not travel.
     change: z.number().int().nullable(),
+    // A session set by hand. Files from before U13 may mark a number the app filled in (U11): it is dropped.
     session: z.number().int().nullable(),
-    sessionFromLog: z.boolean().default(false),
+    sessionFromLog: z.boolean().optional(),
     note: z.string().nullable(),
     hiddenAt: z.number().nullable(),
     undoneAt: z.number().nullable(),
@@ -296,11 +324,11 @@ export function importProgression(
     for (const entityId of characters) tx.insert(progression).values({ systemId, entityId, kind: 'start', level: 0, userId: '', at: Date.now() }).run();
     return;
   }
-  for (const { change, ...r } of rows) {
+  for (const { change, sessionFromLog, ...r } of rows) {
     // A file can be edited by hand: an entry of something that is not a character of the file is left out.
     if (!characters.has(r.entityId)) continue;
     tx.insert(progression)
-      .values({ ...r, kind: r.kind as ProgressionKind, systemId, changeId: change === null ? null : (changeIds[change] ?? null) })
+      .values({ ...r, session: sessionFromLog ? null : r.session, kind: r.kind as ProgressionKind, systemId, changeId: change === null ? null : (changeIds[change] ?? null) })
       .run();
   }
 }

@@ -1,3 +1,4 @@
+import { readDay } from '../dates';
 import type { Audience } from '../visibility';
 import type { FieldType } from './types';
 
@@ -33,8 +34,12 @@ export type SchemaOp =
    * `default` and `ownerOnly` repeat what the node carries in the new schema.
    */
   | { op: 'move'; type: string; id: string; lost: string[]; default?: Audience; ownerOnly?: boolean }
-  /** A field changes its type or loses options. `fn` rewrites each stored value and the values in the history. */
-  | { op: 'convert'; type: string; id: string; to: FieldType; fn?: (value: unknown) => unknown }
+  /**
+   * A field changes its type or loses options. `fn` rewrites each stored value and the values in the history.
+   * On an entity it also gets the entity's values (a copy), where it may keep what the new type cannot hold;
+   * in the history it gets none.
+   */
+  | { op: 'convert'; type: string; id: string; to: FieldType; fn?: (value: unknown, values?: Record<string, unknown>) => unknown }
   | { op: 'renameModule'; type: string; from: string; to: string }
   | { op: 'removeModule'; type: string; key: string }
   /**
@@ -51,6 +56,19 @@ export type SchemaMigration = {
   ops: SchemaOp[];
 };
 
+const escapeHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Version 2: the text Date of a session log as a day; what cannot be read goes to the front of the summary. */
+export function sessionDate(value: unknown, values?: Record<string, unknown>): string | null {
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  const day = readDay(value);
+  if (day === null && values) {
+    const summary = typeof values.summary === 'string' ? values.summary : '';
+    values.summary = `<p>Date as written: ${escapeHtml(value.trim())}</p>${summary}`;
+  }
+  return day;
+}
+
 /** Version 0 is the schemas as they stood on 2026-11-18. Tests add their own entries. */
 export const schemaMigrations: SchemaMigration[] = [
   {
@@ -58,6 +76,12 @@ export const schemaMigrations: SchemaMigration[] = [
     date: '2026-11-27',
     what: 'Delete the old text field "category" of features: it was replaced by "ftype" and "class", and its stored values were only carried along in exports.',
     ops: [{ op: 'remove', type: 'feature', id: 'category' }],
+  },
+  {
+    version: 2,
+    date: '2026-12-05',
+    what: 'The Date of a session log becomes a real date (task U13). A text that cannot be read as a date leaves the log without a date and is put in front of its summary as "Date as written: …".',
+    ops: [{ op: 'convert', type: 'session', id: 'date', to: 'date', fn: sessionDate }],
   },
 ];
 

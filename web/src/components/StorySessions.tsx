@@ -6,6 +6,7 @@ import { Link } from 'wouter';
 import { useBilingual } from '../lang';
 import { trpc, type Out, type System } from '../trpc';
 import { liveInterval } from '../live';
+import { showDay } from '../dates';
 import { EmptyState } from './Icons';
 import { RichTextEditor, RichTextView } from './RichText';
 import { BEAT_STATUSES, inStoryOrder, STORYBEAT, StatusMark } from './StoryBeats';
@@ -28,7 +29,7 @@ export const newestFirst = (rows: ListRow[]) =>
 export const inCampaign = (r: { campaignIds: string[] }, filter: string) =>
   !filter || (filter === 'none' ? r.campaignIds.length === 0 : r.campaignIds.includes(filter));
 
-const logTitle = (r: ListRow) => [r.log?.number != null ? `Session ${r.log.number}` : '', r.log?.date ?? ''].filter(Boolean).join(' · ');
+const logTitle = (r: ListRow) => [r.log?.number != null ? `Session ${r.log.number}` : '', r.log?.date ? showDay(r.log.date) : ''].filter(Boolean).join(' · ');
 
 export function CampaignSelect({ system, value, onChange }: { system: System; value: string; onChange: (v: string) => void }) {
   if (!system.campaigns.length) return null;
@@ -75,7 +76,7 @@ export function SessionsList({
   const chosen = system.campaigns.find((c) => c.id === filter);
   const q = query.trim().toLowerCase();
   const shown = newestFirst(logs ?? []).filter(
-    (r) => inCampaign(r, filter) && (!q || [r.name, r.nameRu ?? '', r.log?.date ?? '', r.log?.excerpt ?? ''].some((t) => t.toLowerCase().includes(q))),
+    (r) => inCampaign(r, filter) && (!q || [r.name, r.nameRu ?? '', r.log?.date ?? '', r.log?.date ? showDay(r.log.date) : '', r.log?.excerpt ?? ''].some((t) => t.toLowerCase().includes(q))),
   );
   return (
     <div data-sessions-list>

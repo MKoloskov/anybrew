@@ -10,7 +10,8 @@ import { registerSchema } from '../src/schemas';
 import { checkSchemas, fingerprint, printOf, type Snapshot } from '../src/schemas/fingerprint';
 import { migrateSchemas, narrow } from '../src/schemas/migrate';
 import type { EntitySchema, SchemaGroup, SchemaNode } from '../src/schemas/types';
-import { currentSchemaVersion, schemaMigrations, type SchemaMigration, type SchemaOp } from '../src/schemas/versions';
+import { currentSchemaVersion, schemaMigrations, sessionDate, type SchemaMigration, type SchemaOp } from '../src/schemas/versions';
+import { readDay } from '../src/dates';
 import { DM_ONLY, EVERYONE, type Audience } from '../src/visibility';
 import { code, world } from './helpers';
 import { testDir } from './tmp';
@@ -383,6 +384,63 @@ describe('schema migration: stored data follows the schema', () => {
     expect(inserts.length).toBeGreaterThanOrEqual(3);
     for (const after of inserts) expect(after).toContain('schemaVersion');
     expect(currentSchemaVersion()).toBe(schemaMigrations.length);
+  });
+});
+
+describe('version 2: the Date of a session log becomes a day (task U13)', () => {
+  it('reads every date form, and puts a date it cannot read in front of the summary', () => {
+    expect(readDay('2025-03-12')).toBe('2025-03-12');
+    expect(readDay('2025-3-2')).toBe('2025-03-02');
+    expect(readDay('12.03.2025')).toBe('2025-03-12');
+    expect(readDay('2.3.2025')).toBe('2025-03-02');
+    expect(readDay('12/03/2025')).toBe('2025-03-12');
+    expect(readDay(' 12 March 2025 ')).toBe('2025-03-12');
+    expect(readDay('1 Sept 2025')).toBe('2025-09-01');
+    expect(readDay('3 may 2024')).toBe('2024-05-03');
+    expect(readDay('12 марта 2025')).toBe('2025-03-12');
+    expect(readDay('1 мая 2025 г.')).toBe('2025-05-01');
+    expect(readDay('7 Февраль 2024')).toBe('2024-02-07');
+    for (const text of ['12 March', '31.02.2025', '2025/03/12', '12 Ma 2025', '12 Marchy 2025', 'last Tuesday', '03-12-2025'])
+      expect(readDay(text), text).toBeNull();
+
+    const values: Record<string, unknown> = { summary: '<p>They crossed.</p>' };
+    expect(sessionDate('12.03.2025', values)).toBe('2025-03-12');
+    expect(values.summary).toBe('<p>They crossed.</p>');
+    expect(sessionDate('the day <after> the feast', values)).toBeNull();
+    expect(values.summary).toBe('<p>Date as written: the day &lt;after&gt; the feast</p><p>They crossed.</p>');
+    const empty: Record<string, unknown> = {};
+    expect(sessionDate('Spring', empty)).toBeNull();
+    expect(empty.summary).toBe('<p>Date as written: Spring</p>');
+    expect(sessionDate('   ', empty)).toBeNull();
+    expect(empty.summary).toBe('<p>Date as written: Spring</p>');
+  });
+
+  it('converts the stored logs and their history when a System is brought up to date', async () => {
+    schemaMigrations.push(...realMigrations);
+    const w = await world([]);
+    const log = async (name: string, date: string, summary?: string) => {
+      const { id } = await w.dm.entity.create({ systemId: w.systemId, typeKey: 'session', name });
+      if (summary) await w.dm.entity.setField({ id, fieldId: 'summary', value: summary });
+      // The Date as the text field of W5 kept it, with its line in the history.
+      const row = w.db.select().from(entities).where(eq(entities.id, id)).get()!;
+      w.db.update(entities).set({ values: { ...row.values, date: date } }).where(eq(entities.id, id)).run();
+      w.db.insert(changes).values({ systemId: w.systemId, entityId: id, target: 'field', key: 'date', oldValue: null, newValue: date, userId: 'x', at: 1 }).run();
+      return id;
+    };
+    const ru = await log('Ru', '12 марта 2025');
+    const dotted = await log('Dotted', '01.02.2024', '<p>Kept.</p>');
+    const odd = await log('Odd', 'after the feast', '<p>The feast.</p>');
+    w.db.update(systems).set({ schemaVersion: 1 }).where(eq(systems.id, w.systemId)).run();
+
+    expect(migrateSchemas(w.db).migrated).toEqual([w.systemId]);
+    const values = (id: string) => w.db.select().from(entities).where(eq(entities.id, id)).get()!.values;
+    expect(values(ru)).toEqual({ date: '2025-03-12' });
+    expect(values(dotted)).toEqual({ date: '2024-02-01', summary: '<p>Kept.</p>' });
+    expect(values(odd)).toEqual({ summary: '<p>Date as written: after the feast</p><p>The feast.</p>' });
+    const logged = (id: string) => w.db.select().from(changes).where(eq(changes.entityId, id)).all().filter((c) => c.key === 'date').map((c) => c.newValue);
+    expect([logged(ru), logged(dotted), logged(odd)]).toEqual([['2025-03-12'], ['2024-02-01'], [null]]);
+    // Through the API: the log reads with its day.
+    expect((await w.dm.entity.get({ id: dotted })).values.date).toBe('2024-02-01');
   });
 });
 
