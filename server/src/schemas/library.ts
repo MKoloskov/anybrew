@@ -6,6 +6,14 @@ import type { EntitySchema, SchemaField } from './types';
 // Chronica library held. The item type grows in phase 2 (inventory); the spell type has the owner's
 // 25 spell properties (S1).
 
+/** When the use counter of a feature is reset: by a short rest, by a long rest, or only by hand (C8). */
+export const RECHARGE = [
+  { value: 'short', label: 'Short rest' },
+  { value: 'long', label: 'Long rest' },
+  { value: 'none', label: 'By hand only' },
+] as const;
+export type Recharge = (typeof RECHARGE)[number]['value'];
+
 const f = (id: string, label: string, type: SchemaField['type'], ru?: string): SchemaField => ({ kind: 'field', id, label, type, ru });
 
 export const feature: EntitySchema = {
@@ -32,6 +40,10 @@ export const feature: EntitySchema = {
         // Every level it is given at, for a feature a class gives several times ("4", "8", "12"…). Level gained is the first of them.
         f('levels', 'Levels gained', 'list', 'Уровни получения'),
         f('action', 'Action', 'text', 'Действие'),
+        // Limited uses (C8): a number or a formula of the character sheet ("prof_bonus", "max(1, int_mod)"),
+        // worked out for the character that has the feature, and when its counter is reset.
+        f('uses', 'Uses', 'text', 'Использования'),
+        { ...f('recharge', 'Recharge', 'select', 'Восстановление'), options: RECHARGE.map((r) => ({ value: r.value, label: r.label })) },
         f('tags', 'Tags', 'list', 'Теги'),
         f('summary', 'Summary', 'longtext', 'Кратко'),
         f('description', 'Description', 'richtext', 'Описание'),

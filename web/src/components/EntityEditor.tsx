@@ -752,6 +752,7 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
               canEdit={e.canEdit && editing}
               isDm={isDm}
               canAddHolders={false}
+              canUse={e.canEdit}
               part={sheet.current.part}
             />
           )}
@@ -1403,6 +1404,8 @@ function History({ entity, noun, onChanged }: { entity: Entity; noun: string; on
               </>
             ) : c.target === 'link' ? (
               linkChangeText(c.label, c.oldValue, c.newValue)
+            ) : c.target === 'rest' ? (
+              c.key === 'undo' ? 'undid a rest' : `took a ${c.key} rest: use counters reset`
             ) : c.target === 'name' ? (
               <>
                 renamed: <span className="text-muted">{show(c.oldValue)}</span> → {show(c.newValue)}

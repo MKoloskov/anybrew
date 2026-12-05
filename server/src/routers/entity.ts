@@ -10,6 +10,7 @@ import type { DB } from '../db';
 import { campaigns, changes, entities, files, links, members, systems, translations, users, type ChangeTarget } from '../db/schema';
 import { evaluate, type Tables } from '../formula';
 import { linkDataFor, nextLinkData } from '../inventory';
+import { checkCounterData, counterOf, isRest, OWN_MAX, undoRest, USED } from '../limited-uses';
 import { itemColumnValues } from '../inventory-columns';
 import { searchInfo, spellInfo } from '../list-info';
 import { cleanMultiselect, fitsMultiselect } from '../multiselect';
@@ -328,7 +329,7 @@ function fillFromClassTables(tx: Tx, row: EntityRow, viewer: Viewer, picks: Clas
  * They are loaded on first use only, and read whatever the viewer may see: a table that feeds
  * sheets is game rules, not a secret.
  */
-function ruleTables(db: DB, systemId: string): Tables {
+export function ruleTables(db: DB, systemId: string): Tables {
   let byName: Map<string, string[][]> | null = null;
   return (name) => {
     if (!byName) {
@@ -861,7 +862,8 @@ export const entityRouter = router({
           (c.target === 'field' && !!c.key && !!findField(schema, c.key)) ||
           c.target === 'name' ||
           (c.target === 'link' && c.oldValue !== null && c.newValue !== null) ||
-          (c.target === 'link' && !!c.key && live.has(c.key) && isFeatureAdded(row, c)),
+          (c.target === 'link' && !!c.key && live.has(c.key) && isFeatureAdded(row, c)) ||
+          isRest(c),
       }));
   }),
 
@@ -887,6 +889,9 @@ export const entityRouter = router({
         tx.delete(links).where(eq(links.id, link.id)).run();
         logChange(tx, row, ctx.user.id, 'link', link.id, { kind: link.kind, toId: link.toId, data: link.data }, null);
         recordLinkUndo(tx, row.id, change.id);
+      } else if (isRest(change)) {
+        // A rest is undone as a whole: every counter it reset gets its count back (C8).
+        undoRest(tx, row, change, (t, r, target, key, oldValue, newValue) => logChange(t, r, ctx.user.id, target, key, oldValue, newValue));
       } else if (change.target === 'link' && change.key && change.oldValue !== null && change.newValue !== null) {
         const link = tx.select().from(links).where(eq(links.id, change.key)).get();
         if (!link || link.fromId !== row.id) throw new TRPCError({ code: 'BAD_REQUEST', message: 'This link no longer exists' });
@@ -990,6 +995,8 @@ export const entityRouter = router({
           level: f.level ?? fileLevels(f)[0] ?? null,
           levels: fileLevels(f),
           subclass: f.subclass,
+          uses: f.uses || null,
+          recharge: f.recharge,
           status: oldFeature(f) ? ('update' as const) : ('new' as const),
         })),
       };
@@ -1064,6 +1071,9 @@ export const entityRouter = router({
             // Only a file that lists the levels writes them; a file without `levels` imports as before.
             levels: f.levels.length ? fileLevels(f).map(String) : null,
             action: f.action,
+            // Limited uses (C8); a file without them leaves the feature as it is.
+            uses: f.uses,
+            recharge: f.recharge,
             summary: f.summary,
             description: f.description,
           });
@@ -1093,6 +1103,7 @@ export const entityRouter = router({
       if (isFeatureOfCharacter(from.row.typeKey, to.row.typeKey)) {
         requireDm(from.viewer);
         checkHasData(input.data);
+        checkCounterData(input.data);
       }
       // The wiki tree is the DM's to arrange.
       if (input.kind === PARENT) {
@@ -1218,6 +1229,8 @@ export const entityRouter = router({
       // The class and the level gained of a character's feature are the DM's.
       if (isFeatureOfCharacter(from.row.typeKey, to.row.typeKey)) {
         if (GAINED_KEYS.some((key) => key in input.data)) requireDm(from.viewer);
+        // The use counter has its own routes, which check it against the maximum (limited-uses.ts).
+        if (USED in input.data || OWN_MAX in input.data) throw new TRPCError({ code: 'BAD_REQUEST', message: 'The use counter is changed with its own buttons' });
         checkHasData(Object.fromEntries(Object.entries(input.data).filter(([, v]) => v !== null)));
       }
       // In the own texts of the copy, the mentions and the secret blocks hidden from the caller stay.
@@ -1242,6 +1255,10 @@ export const entityRouter = router({
       .where(and(eq(links.systemId, row.systemId), or(eq(links.fromId, row.id), eq(links.toId, row.id))))
       .all();
     const mentions = mentionResolver(ctx.db, row.systemId, viewer);
+    // The use counters of a character's features are worked out from the character as this viewer receives it (C8).
+    let character: Record<string, unknown> | null = null;
+    const characterValue = (id: string) => (character ??= toDto(ctx.db, row, viewer).values)[id];
+    const tables = ruleTables(ctx.db, row.systemId);
     const out = [];
     for (const l of rows) {
       const otherId = l.fromId === row.id ? l.toId : l.fromId;
@@ -1259,6 +1276,8 @@ export const entityRouter = router({
         direction: l.fromId === row.id ? ('out' as const) : ('in' as const),
         // The item is the end the link points to; an override of a field hidden on it stays on the server.
         data: mapLinkSecrets(linkDataFor(l.kind, l.data, item, viewer), item, (html) => mentions(texts(cleanHtml(html)))),
+        // The use counter of a feature of this character (C8).
+        uses: row.typeKey === 'character' && l.fromId === row.id && l.kind === LINK_KIND.feature && other.typeKey === 'feature' ? counterOf(l.data, seen, characterValue, tables) : null,
         other: {
           id: other.id,
           name: other.name,
