@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { trpc, type System } from '../trpc';
 import { liveInterval } from '../live';
+import { OwnedCharacters } from '../components/Owners';
 
 type Campaign = System['campaigns'][number];
 type Party = System['parties'][number];
@@ -44,6 +45,8 @@ function Members({ system, userId }: { system: System; userId: string }) {
                 {m.role === 'player' && (
                   <div className="text-xs text-muted">{inCampaigns.length ? inCampaigns.join(', ') : 'in no campaign'}</div>
                 )}
+                {/* The characters the player owns, with giving and taking back: the DM's (U14). */}
+                {isDm && m.role === 'player' && <OwnedCharacters system={system} userId={m.userId} name={m.displayName} />}
               </div>
               {isDm && (m.role === 'player' || m.needsPassword) && (
                 <div className="flex gap-2">
@@ -266,10 +269,14 @@ function Invites({ system }: { system: System }) {
   const utils = trpc.useUtils();
   const invites = trpc.system.listInvites.useQuery({ systemId: system.id }, { refetchInterval: liveInterval });
   const refresh = () => utils.system.listInvites.invalidate();
-  const create = trpc.system.createInvite.useMutation({ onSuccess: refresh });
+  const create = trpc.system.createInvite.useMutation({ onSuccess: refresh, onError: (e) => alert(`No link made: ${e.message}`) });
   const revoke = trpc.system.revokeInvite.useMutation({ onSuccess: refresh });
   const [copied, setCopied] = useState<string | null>(null);
   const [campaignId, setCampaignId] = useState('');
+  // A player link may carry one character without an owner: whoever joins owns it (U14).
+  const [characterId, setCharacterId] = useState('');
+  const characters = trpc.owner.characters.useQuery({ systemId: system.id }, { refetchInterval: liveInterval });
+  const unowned = (characters.data ?? []).filter((c) => !c.ownerId);
   const url = (token: string) => `${location.origin}/invite/${token}`;
   const campaignName = (id: string | null) => system.campaigns.find((c) => c.id === id)?.name;
   return (
@@ -290,9 +297,22 @@ function Invites({ system }: { system: System }) {
             ))}
           </select>
         )}
+        <select className="input w-auto" aria-label="Character for the new player" value={characterId} onChange={(e) => setCharacterId(e.target.value)}>
+          <option value="">No character</option>
+          {unowned.map((c) => (
+            <option key={c.id} value={c.id}>
+              Gives: {c.name}
+            </option>
+          ))}
+        </select>
         <button
           className="btn btn-primary"
-          onClick={() => create.mutate({ systemId: system.id, role: 'player', campaignId: campaignId || null })}
+          onClick={() =>
+            create.mutate(
+              { systemId: system.id, role: 'player', campaignId: campaignId || null, characterId: characterId || null },
+              { onSuccess: () => setCharacterId('') },
+            )
+          }
         >
           New player link
         </button>
@@ -302,10 +322,17 @@ function Invites({ system }: { system: System }) {
       </div>
       <ul className="space-y-2 text-sm">
         {invites.data?.map((i) => (
-          <li key={i.token} className="flex flex-wrap items-center gap-2">
+          <li key={i.token} className="flex flex-wrap items-center gap-2" data-invite={i.role}>
             <span className="w-32 truncate text-xs font-medium uppercase text-muted">
               {i.role === 'dm' ? 'Co-DM' : `Player${i.campaignId ? ` · ${campaignName(i.campaignId) ?? ''}` : ''}`}
             </span>
+            {i.character && (
+              // The character this link gives. One that is gone or has an owner by now is given to nobody.
+              <span className="text-xs" data-invite-character>
+                Gives: {i.character.name ?? 'a deleted character'}
+                {(i.character.owned || !i.character.name) && <span className="text-muted"> (gives nothing now)</span>}
+              </span>
+            )}
             <input className="input min-w-0 flex-1 font-mono text-xs" readOnly value={url(i.token)} onFocus={(e) => e.target.select()} />
             <button
               className="btn px-2 py-0.5 text-xs"

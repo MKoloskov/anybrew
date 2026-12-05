@@ -211,6 +211,23 @@ describe('who is told about a change', () => {
     expect(await a.take()).toEqual([]);
   });
 
+  it('tells about a character made for a player and one given by an invite link (U14)', async () => {
+    const { host, db, dm, alice, bob, systemId } = await live();
+    const a = await listen(host, systemId, alice);
+    const b = await listen(host, systemId, bob);
+    const d = await listen(host, systemId, dm);
+    const { id } = await dm.entity.create({ systemId, typeKey: 'character', name: 'Made for Alice', ownerId: alice.userId() });
+    expect(await a.take()).toEqual([about(id, 'character'), { t: 'list' }]);
+    expect(await b.take()).toEqual([]);
+    await d.take();
+
+    const { id: heroId } = await dm.entity.create({ systemId, typeKey: 'character', name: 'On the link' });
+    const { token } = await dm.system.createInvite({ systemId, role: 'player', characterId: heroId });
+    await d.take();
+    await client(db).auth.acceptInvite({ token, username: 'newcomer', displayName: 'Newcomer', password: 'newcomer-password' });
+    expect(await d.take()).toEqual(expect.arrayContaining([about(heroId, 'character'), { t: 'list' }]));
+  });
+
   it('tells about a link only who may see both of its ends, and keeps what a character has from other players', async () => {
     const { host, dm, alice, bob, systemId } = await live();
     const { id: heroId } = await alice.entity.create({ systemId, typeKey: 'character', name: 'Alice hero' });

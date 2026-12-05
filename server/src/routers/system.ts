@@ -31,6 +31,7 @@ import { assertKnownVersion, migrateSystem } from '../schemas/migrate';
 import { currentSchemaVersion } from '../schemas/versions';
 import { authedProcedure, requireDm, router, viewerFor } from '../trpc';
 import { settleSystem } from '../mentions';
+import { characterIn, checkInviteCharacter } from '../owners';
 import { exportProgression, importProgression, progressionExport } from '../progression';
 import { cleanHtmlNoMentions } from '../richtext';
 import { cardFieldsOf } from './entity';
@@ -161,11 +162,13 @@ export const systemRouter = router({
   // ---- Invites ----
 
   createInvite: authedProcedure
-    .input(z.object({ systemId, role: z.enum(['dm', 'player']), campaignId: z.string().nullish() }))
+    .input(z.object({ systemId, role: z.enum(['dm', 'player']), campaignId: z.string().nullish(), characterId: z.string().nullish() }))
     .mutation(({ ctx, input }) => {
       requireDm(viewerFor(ctx.db, ctx.user.id, input.systemId));
       // A DM sees every campaign anyway, so only a player invite carries one.
       const campaignId = input.role === 'player' && input.campaignId ? campaignIn(ctx.db, input.systemId, input.campaignId).id : null;
+      // So does a character: one without an owner, which whoever joins owns at once (task U14).
+      const characterId = input.role === 'player' && input.characterId ? checkInviteCharacter(ctx.db, input.systemId, input.characterId) : null;
       const token = newToken();
       const now = Date.now();
       ctx.db
@@ -175,6 +178,7 @@ export const systemRouter = router({
           systemId: input.systemId,
           role: input.role,
           campaignId,
+          characterId,
           createdBy: ctx.user.id,
           createdAt: now,
           expiresAt: now + INVITE_DAYS * 24 * 60 * 60 * 1000,
@@ -186,11 +190,16 @@ export const systemRouter = router({
   listInvites: authedProcedure.input(z.object({ systemId })).query(({ ctx, input }) => {
     requireDm(viewerFor(ctx.db, ctx.user.id, input.systemId));
     return ctx.db
-      .select({ token: invites.token, role: invites.role, campaignId: invites.campaignId, expiresAt: invites.expiresAt })
+      .select({ token: invites.token, role: invites.role, campaignId: invites.campaignId, characterId: invites.characterId, expiresAt: invites.expiresAt })
       .from(invites)
       .where(and(eq(invites.systemId, input.systemId), isNull(invites.usedBy)))
       .all()
-      .filter((i) => i.expiresAt > Date.now());
+      .filter((i) => i.expiresAt > Date.now())
+      .map(({ characterId, ...i }) => {
+        // The character the link gives, by its name now; one that is gone or has an owner by now is given to nobody.
+        const character = characterId ? characterIn(ctx.db, input.systemId, characterId) : undefined;
+        return { ...i, character: characterId ? { name: character?.name ?? null, owned: !!character?.ownerId } : null };
+      });
   }),
 
   revokeInvite: authedProcedure.input(z.object({ systemId, token: z.string() })).mutation(({ ctx, input }) => {

@@ -4,6 +4,7 @@ import { nanoid } from 'nanoid';
 import { z } from 'zod';
 import { createSession, destroySession, destroyUserSessions, hashPassword, verifyPassword } from '../auth';
 import { campaignMembers, campaigns, systems, invites, members, users } from '../db/schema';
+import { giveOnJoin } from '../owners';
 import { currentSchemaVersion } from '../schemas/versions';
 import { authedProcedure, publicProcedure, router } from '../trpc';
 
@@ -83,6 +84,7 @@ export const authRouter = router({
     const campaign = invite.campaignId
       ? ctx.db.select().from(campaigns).where(eq(campaigns.id, invite.campaignId)).get()
       : undefined;
+    // The character a link may carry (U14) is not named here: the visitor has not joined yet.
     return { valid: true as const, systemName: system.name, campaignName: campaign?.name ?? null, role: invite.role };
   }),
 
@@ -102,6 +104,7 @@ export const authRouter = router({
           .run();
         tx.insert(members).values({ systemId: invite.systemId, userId, role: invite.role }).run();
         if (invite.campaignId) tx.insert(campaignMembers).values({ campaignId: invite.campaignId, userId }).run();
+        giveOnJoin(tx, invite, userId);
         tx.update(invites).set({ usedBy: userId }).where(eq(invites.token, invite.token)).run();
         return invite.systemId;
       });
@@ -130,7 +133,9 @@ export const authRouter = router({
           .get();
       if (invite.campaignId && !inCampaign)
         tx.insert(campaignMembers).values({ campaignId: invite.campaignId, userId: ctx.user.id }).run();
-      if (!existing || (invite.campaignId && !inCampaign))
+      // The character of the link, if it still has no owner (task U14).
+      const given = giveOnJoin(tx, invite, ctx.user.id);
+      if (!existing || (invite.campaignId && !inCampaign) || given)
         tx.update(invites).set({ usedBy: ctx.user.id }).where(eq(invites.token, invite.token)).run();
       return { systemId: invite.systemId };
     });

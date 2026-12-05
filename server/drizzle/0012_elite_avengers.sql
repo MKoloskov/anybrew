@@ -1,0 +1,1 @@
+ALTER TABLE `invites` ADD `character_id` text;
