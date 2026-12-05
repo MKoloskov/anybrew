@@ -32,6 +32,8 @@ export type FieldType =
   | 'table'
   /** The classes of a character: class document, subclass and level each. Stored as ClassPick[]. */
   | 'classes'
+  /** Combat modifiers: rows of name, target (one of `options`), kind, value and Active. Stored as Modifier[] (combat.ts). */
+  | 'modifiers'
   /** Read-only, worked out from other fields by `formula`. Never stored. */
   | 'computed';
 

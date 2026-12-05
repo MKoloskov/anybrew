@@ -41,12 +41,12 @@ describe('schema version 1: the old category values of features are deleted', ()
     expect(w.row(w.b).values).toEqual({ ftype: 'Racial', class: 'Elf' });
     expect(w.row(w.other).values).toEqual({ category: 'martial' });
     expect(w.db.select().from(translations).where(eq(translations.entityId, w.a)).all().map((t) => t.fieldId)).toEqual(['summary']);
-    expect(w.db.select().from(systems).where(eq(systems.id, w.systemId)).get()!.schemaVersion).toBe(1);
+    expect(w.db.select().from(systems).where(eq(systems.id, w.systemId)).get()!.schemaVersion).toBe(currentSchemaVersion());
   });
 
-  it('does not touch a System that is already at version 1', async () => {
+  it('does not touch a System that is already past version 1', async () => {
     const w = await legacy();
-    w.db.update(systems).set({ schemaVersion: 1 }).where(eq(systems.id, w.systemId)).run();
+    w.db.update(systems).set({ schemaVersion: currentSchemaVersion() }).where(eq(systems.id, w.systemId)).run();
     expect(migrateSchemas(w.db).migrated).toEqual([]);
     expect(w.row(w.a).values).toMatchObject({ category: 'Feats' });
     expect(w.db.select().from(translations).where(and(eq(translations.entityId, w.a), eq(translations.fieldId, 'category'))).all()).toHaveLength(1);
@@ -64,7 +64,7 @@ describe('schema version 1: the old category values of features are deleted', ()
       expect(feature.values).toEqual({ ftype: 'Feat', class: 'Fighter', tier: 1, summary: 'Heal' });
       expect(rows.find((r) => r.name === 'Sword')!.values).toEqual({ category: 'martial' });
       expect(w.db.select().from(translations).where(eq(translations.entityId, feature.id)).all().map((t) => t.fieldId)).toEqual(['summary']);
-      expect(w.db.select().from(systems).where(eq(systems.id, systemId)).get()!.schemaVersion).toBe(1);
+      expect(w.db.select().from(systems).where(eq(systems.id, systemId)).get()!.schemaVersion).toBe(currentSchemaVersion());
     }
   });
 });

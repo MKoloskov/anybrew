@@ -66,10 +66,10 @@ describe('pages of the character sheet', () => {
     const ids = new Set(nodeIds(sheet.groups));
     for (const page of sheet.pages!) for (const id of page.shows ?? []) expect(ids.has(id), `${page.key} shows ${id}`).toBe(true);
     for (const id of sheet.outside!) expect(ids.has(id), `outside view field ${id}`).toBe(true);
-    // Combat shows AC, HP, hit dice and initiative, which stay stored in Secondary Stats.
+    // Combat shows AC, HP, hit dice, initiative and speed, which stay stored in Secondary Stats, and Inspiration of General Stats.
     const secondary = nodeIds([sheet.groups.find((g) => g.id === 'secondary')!]);
     const combat = sheet.pages!.find((p) => p.key === 'combat')!;
-    for (const id of combat.shows!) expect(secondary).toContain(id);
+    for (const id of combat.shows!) expect([...secondary, 'inspiration']).toContain(id);
     expect(secondary).toEqual(expect.arrayContaining(['ac', 'hp', 'hp_max', 'hit_dice', 'initiative']));
   });
 
@@ -119,7 +119,7 @@ describe('another player receives only the Preview of a character', () => {
       hp: 41,
       money: 1234,
       eq_melee_main: `${SECRET}sword`,
-      combat_modifiers: [`${SECRET}modifier`],
+      combat_modifiers: [{ id: 'm1', name: `${SECRET}modifier`, target: 'ac', kind: 'add', value: '2', active: true }],
       attacks: { columns: ['Attack', 'Bonus'], rows: [[`${SECRET}attack`, '+5']] },
       progression: { columns: ['Level', 'When', 'What was chosen'], rows: [['2', 'Session 3', `${SECRET}choice`]] },
       notes: `<p>${SECRET}notes</p>`,

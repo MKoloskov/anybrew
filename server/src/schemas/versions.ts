@@ -1,3 +1,4 @@
+import { attacksWithRange, modifiersFromLines } from '../combat';
 import type { Audience } from '../visibility';
 import type { FieldType } from './types';
 
@@ -58,6 +59,15 @@ export const schemaMigrations: SchemaMigration[] = [
     date: '2026-11-27',
     what: 'Delete the old text field "category" of features: it was replaced by "ftype" and "class", and its stored values were only carried along in exports.',
     ops: [{ op: 'remove', type: 'feature', id: 'category' }],
+  },
+  {
+    version: 2,
+    date: '2026-12-05',
+    what: 'Combat modifiers of a character become rows with a target, a kind, a value and Active (U9): each old line is a modifier with that name, no target and not active. A stored Attacks table gets the column "Range".',
+    ops: [
+      { op: 'convert', type: 'character', id: 'combat_modifiers', to: 'modifiers', fn: modifiersFromLines },
+      { op: 'convert', type: 'character', id: 'attacks', to: 'table', fn: attacksWithRange },
+    ],
   },
 ];
 
