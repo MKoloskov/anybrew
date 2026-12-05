@@ -17,6 +17,7 @@ import { SlotButtons, SpellsKnown } from './SpellsKnown';
 import { StoryBeatsOf } from './StoryBeats';
 import { Gallery } from './Gallery';
 import { Progression } from './Progression';
+import { showDay } from '../dates';
 import { PageMenu, type SheetPage } from './SheetPages';
 import { D20Divider, FramedPortrait, HomeSummary } from './SheetViews';
 import { GlossaryText, OwnTerm } from './GlossaryText';
@@ -979,6 +980,7 @@ function FieldInput({ field, value, disabled, reading, onSave, suggestions }: Fi
           ))}
         </ul>
       );
+    if (type === 'date') return <span className="block py-1 text-sm" data-day={asText}>{asText ? showDay(asText) : '–'}</span>;
     if (type === 'longtext') return <p className="text-sm whitespace-pre-wrap">{asText ? <GlossaryText text={asText} /> : '–'}</p>;
     if (type === 'list') return <p className="text-sm whitespace-pre-wrap">{asText || '–'}</p>;
     if (type !== 'pips') return <span className="block py-1 text-sm">{asText || '–'}</span>;
@@ -1045,6 +1047,9 @@ function FieldInput({ field, value, disabled, reading, onSave, suggestions }: Fi
       onSave(lines.length ? lines : null);
     } else onSave(draft === '' ? null : draft);
   };
+
+  if (type === 'date')
+    return <input type="date" className="input w-auto" value={draft} disabled={disabled} onChange={(e) => setDraft(e.target.value)} onBlur={commit} />;
 
   if (type === 'longtext' || type === 'list')
     return (

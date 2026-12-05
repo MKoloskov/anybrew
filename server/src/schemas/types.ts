@@ -8,6 +8,8 @@ export type FieldType =
   | 'longtext'
   | 'number'
   | 'boolean'
+  /** A day, stored as `YYYY-MM-DD` (task U13). */
+  | 'date'
   /** One of `options`. Stored as the option's value. */
   | 'select'
   /** Several of `options`. Stored as the chosen options' values, in the order of `options`. */

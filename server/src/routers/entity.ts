@@ -29,6 +29,7 @@ import { canEditEntity, canSeeEntity, DM_ONLY, EVERYONE, filterSchema, filterVal
 import { checkTouches, SESSION, sessionInfo, TOUCHES } from '../sessions';
 import { beatInfo, checkInvolves, INVOLVES, newBeatValues, STORYBEAT } from '../storybeats';
 import { checkParent, childLinksOf, PARENT, parentsFor, WIKI, wikiInfo } from '../wiki';
+import { isDay } from '../dates';
 
 type EntityRow = typeof entities.$inferSelect;
 type Tx = Parameters<Parameters<DB['transaction']>[0]>[0];
@@ -196,6 +197,8 @@ export function checkValue(field: SchemaField, value: unknown): unknown {
         return typeof value === 'number' && Number.isFinite(value);
       case 'boolean':
         return typeof value === 'boolean';
+      case 'date':
+        return isDay(value);
       case 'text':
         return typeof value === 'string' && value.length <= 500;
       case 'longtext':

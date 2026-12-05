@@ -1,9 +1,12 @@
+import Database from 'better-sqlite3';
 import { eq } from 'drizzle-orm';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { progression } from '../src/db/schema';
 import { code, world, type Client } from './helpers';
 
-// Progression History recorded by the app (task U8).
+// Progression History recorded by the app (task U8), and the session of an entry by date (task U13).
 
 const fighterFile = { anybrew: 'class', name: 'Prog Fighter', hitDie: 10, table: { columns: ['Level', 'Ki'], rows: [['1', '1'], ['2', '2'], ['3', '3']] } };
 const rogueFile = { anybrew: 'class', name: 'Prog Rogue', hitDie: 8 };
@@ -227,14 +230,14 @@ describe('progression history is recorded', () => {
     expect(await code(alice.progression.setSession({ id: one, session: 1.5 }))).toBe('BAD_REQUEST');
     expect(await code(alice.progression.setSession({ id: 999_999, session: 1 }))).toBe('NOT_FOUND');
     let entries = (await dm.progression.list({ id: sheet })).entries;
-    expect(entries.map((e) => [e.session, e.note])).toEqual([
-      [5, 'A gift'],
-      [4, 'Chosen after the duel'],
+    expect(entries.map((e) => [e.session?.number, e.sessionByHand, e.note])).toEqual([
+      [5, true, 'A gift'],
+      [4, true, 'Chosen after the duel'],
     ]);
     await alice.progression.setSession({ id: one, session: null });
     await alice.progression.setNote({ id: one, note: '' });
     entries = (await alice.progression.list({ id: sheet })).entries;
-    expect([entries[1]!.session, entries[1]!.note]).toEqual([null, null]);
+    expect([entries[1]!.session, entries[1]!.sessionByHand, entries[1]!.note]).toEqual([null, false, null]);
 
     // The owner hides a mistake: it is gone for them and kept for the DM, who shows it again.
     await alice.progression.setHidden({ id: two, hidden: true });
@@ -273,14 +276,13 @@ describe('progression history is recorded', () => {
     await dm.entity.link({ fromId: sheet, kind: 'has', toId: feat });
     const before = (await dm.progression.list({ id: sheet })).entries;
     await dm.progression.setSession({ id: before[0]!.id, session: 7 });
-    expect(before.map((e) => e.sessionFromLog)).toEqual([false, false, false]);
     await dm.progression.setNote({ id: before[0]!.id, note: 'Kept' });
     await dm.progression.setHidden({ id: before[1]!.id, hidden: true });
     db.insert(progression).values({ systemId, entityId: sheet, kind: 'start', level: 0, userId: '', at: 1_900_000_000_000 }).run();
 
     const file = await dm.system.export({ systemId });
     expect(file.progression).toHaveLength(4);
-    const shape = (e: Entry) => ({ kind: e.kind, name: e.name, level: e.level, at: e.at, by: e.by, detail: e.detail, session: e.session, sessionFromLog: e.sessionFromLog, note: e.note, hidden: e.hidden, undone: e.undone });
+    const shape = (e: Entry) => ({ kind: e.kind, name: e.name, level: e.level, at: e.at, by: e.by, detail: e.detail, session: e.session, sessionByHand: e.sessionByHand, note: e.note, hidden: e.hidden, undone: e.undone });
     const original = await dm.progression.list({ id: sheet });
 
     // A copy: new ids everywhere, the same history, pointing at the copied feature and class.
@@ -325,84 +327,164 @@ describe('progression history is recorded', () => {
   });
 });
 
-describe('the Session of an entry comes from the session logs (task U11)', () => {
+describe('the session of an entry is worked out by the date of the session logs (task U13)', () => {
+  /** A moment at noon of a day, in the server's own time zone, as the server reads the day of an entry. */
+  const noon = (day: string) => {
+    const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+    return new Date(y, m - 1, d, 12).getTime();
+  };
+
   async function logs() {
     const w = await setup();
-    const { dm, systemId } = w;
+    const { db, dm, systemId } = w;
     const campaign = async (name: string) => (await dm.system.createCampaign({ systemId, name })).id;
-    const [a, b, c] = [await campaign('U11 A'), await campaign('U11 B'), await campaign('U11 C')];
-    const log = async (number: number | null, campaignIds: string[]) => {
-      const id = (await dm.entity.create({ systemId, typeKey: 'session', name: `U11 log ${number}`, campaignIds })).id;
+    const [a, b, c] = [await campaign('U13 A'), await campaign('U13 B'), await campaign('U13 C')];
+    // Alice plays in A and B: a log of those campaigns opened to players reaches her.
+    for (const campaignId of [a, b]) await dm.system.updateCampaign({ systemId, campaignId, memberIds: [w.alice.userId()] });
+    await dm.entity.setCampaigns({ id: w.sheet, campaignIds: [a, b] });
+    /** A session log, DM-only as a new log is. */
+    const log = async (number: number | null, date: string | null, campaignIds: string[], name = `U13 log ${number}`) => {
+      const id = (await dm.entity.create({ systemId, typeKey: 'session', name, campaignIds })).id;
       if (number !== null) await dm.entity.setField({ id, fieldId: 'number', value: number });
+      if (date !== null) await dm.entity.setField({ id, fieldId: 'date', value: date });
       return id;
     };
-    const take = async (sheet: string, level = 1) => {
-      await dm.entity.setField({ id: sheet, fieldId: 'classes', value: [{ classId: w.fighter, subclass: null, level }] });
-      return (await dm.progression.list({ id: sheet })).entries[0]!;
+    const open = (id: string) => dm.entity.setVisibility({ id, audience: ALL });
+    /** A new entry (a feature added by the DM), dated at noon of `day`. */
+    const entry = async (day: string) => {
+      const feature = (await dm.entity.create({ systemId, typeKey: 'feature', name: `U13 feat ${day}` })).id;
+      await dm.entity.link({ fromId: w.sheet, kind: 'has', toId: feature });
+      const id = (await dm.progression.list({ id: w.sheet })).entries[0]!.id;
+      db.update(progression).set({ at: noon(day) }).where(eq(progression.id, id)).run();
+      return id;
     };
-    return { ...w, a, b, c, log, take };
+    /** The session number each entry shows, oldest entry first. */
+    const numbers = async (client: Client = dm) => (await client.progression.list({ id: w.sheet })).entries.map((e) => e.session?.number ?? null).reverse();
+    return { ...w, a, b, c, log, open, entry, numbers };
   }
 
-  it('takes the highest number among the logs of the campaigns of the character', async () => {
-    const { dm, sheet, a, b, c, log, take } = await logs();
-    await log(3, [a]);
-    await log(5, [a]);
-    await log(9, [c]);
-    await dm.entity.setCampaigns({ id: sheet, campaignIds: [a] });
-    expect(await take(sheet)).toMatchObject({ session: 5, sessionFromLog: true });
-    await log(8, [b]);
-    await dm.entity.setCampaigns({ id: sheet, campaignIds: [a, b] });
-    expect(await take(sheet, 2)).toMatchObject({ session: 8, sessionFromLog: true });
+  it('takes the log of the character\'s campaigns with the latest date on or before the entry\'s day', async () => {
+    const { a, b, c, log, entry, numbers } = await logs();
+    await log(3, '2020-01-10', [a]);
+    await log(4, '2020-02-10', [b]);
+    await log(5, '2020-03-10', [a]);
+    await log(9, '2020-02-20', [c]); // another campaign: never counts
+    await log(6, null, [a]); // no date: never counts
+    await entry('2020-01-05'); // older than every log
+    await entry('2020-02-10'); // the day of a log
+    await entry('2020-02-15'); // between two logs
+    await entry('2020-03-11'); // after the last
+    expect(await numbers()).toEqual([null, 4, 4, 5]);
   });
 
-  it('stays empty without a campaign, for a campaign without logs and for a log without a number', async () => {
-    const { dm, sheet, a, b, log, take } = await logs();
-    await log(4, [a]);
-    expect(await take(sheet)).toMatchObject({ session: null, sessionFromLog: false });
-    await dm.entity.setCampaigns({ id: sheet, campaignIds: [b] });
-    expect(await take(sheet, 2)).toMatchObject({ session: null, sessionFromLog: false });
-    await log(null, [b]);
-    expect(await take(sheet, 3)).toMatchObject({ session: null, sessionFromLog: false });
+  it('a log written later, a corrected date and a deleted log move the entries by themselves', async () => {
+    const { dm, a, log, entry, numbers } = await logs();
+    const three = await log(3, '2020-01-10', [a]);
+    await entry('2020-02-15');
+    expect(await numbers()).toEqual([3]);
+    const four = await log(4, '2020-02-12', [a]);
+    expect(await numbers()).toEqual([4]);
+    await dm.entity.setField({ id: four, fieldId: 'date', value: '2020-02-20' });
+    expect(await numbers()).toEqual([3]);
+    await dm.entity.setField({ id: three, fieldId: 'date', value: '2020-03-01' });
+    expect(await numbers()).toEqual([null]);
+    await dm.entity.delete({ id: three });
+    await dm.entity.setField({ id: four, fieldId: 'date', value: '2020-02-01' });
+    expect(await numbers()).toEqual([4]);
+    // Two logs on one day: the higher number.
+    await log(7, '2020-02-01', [a]);
+    expect(await numbers()).toEqual([7]);
   });
 
-  it('does not count a deleted log, and counts one the player cannot see', async () => {
-    const { dm, sheet, a, log, take, alice } = await logs();
-    await log(2, [a]);
-    const newest = await log(6, [a]); // DM-only, as a new log is
-    await dm.entity.setCampaigns({ id: sheet, campaignIds: [a] });
-    expect(await take(sheet)).toMatchObject({ session: 6 });
-    expect((await alice.progression.list({ id: sheet })).entries[0]).toMatchObject({ session: 6, sessionFromLog: true });
-    await dm.entity.delete({ id: newest });
-    expect(await take(sheet, 2)).toMatchObject({ session: 2 });
+  it('a character without a campaign or without dated logs shows no session; a date field takes only a real day', async () => {
+    const { dm, sheet, a, log, entry, numbers } = await logs();
+    const id = await log(2, null, [a]);
+    await entry('2020-02-15');
+    expect(await numbers()).toEqual([null]);
+    for (const value of ['12 March', '2020-02-30', '2020-2-3', '2020-02-03T00:00'])
+      expect(await code(dm.entity.setField({ id, fieldId: 'date', value }))).toBe('BAD_REQUEST');
+    await dm.entity.setField({ id, fieldId: 'date', value: '2020-02-03' });
+    expect(await numbers()).toEqual([2]);
+    await dm.entity.setCampaigns({ id: sheet, campaignIds: [] });
+    expect(await numbers()).toEqual([null]);
+    expect((await dm.progression.list({ id: sheet })).sessions).toEqual([]);
   });
 
-  it('a hand-typed Session stays, and is no longer marked; older entries are not filled later', async () => {
-    const { dm, alice, sheet, a, log, take } = await logs();
-    await dm.entity.setCampaigns({ id: sheet, campaignIds: [a] });
-    const early = await take(sheet);
-    expect(early.session).toBeNull();
-    await log(5, [a]);
-    const filled = await take(sheet, 2);
-    expect(filled).toMatchObject({ session: 5, sessionFromLog: true });
-    await alice.progression.setSession({ id: filled.id, session: 5 });
-    expect(((await alice.progression.list({ id: sheet })).entries.find((e) => e.id === filled.id))).toMatchObject({ session: 5, sessionFromLog: false });
-    await log(7, [a]);
-    const entries = (await alice.progression.list({ id: sheet })).entries;
-    expect(entries.map((e) => [e.session, e.sessionFromLog])).toEqual([[5, false], [null, false]]);
+  it('a session set by hand wins and is marked; back to auto follows the dates again', async () => {
+    const { alice, sheet, a, log, open, entry } = await logs();
+    const four = await log(4, '2020-02-10', [a], 'U13 The Ford');
+    const five = await log(5, '2020-03-10', [a], 'U13 The Keep');
+    await open(four);
+    await open(five);
+    const id = await entry('2020-02-15');
+    const of = async () => (await alice.progression.list({ id: sheet })).entries.find((e) => e.id === id)!;
+    expect(await of()).toMatchObject({ session: { id: four, title: 'U13 The Ford', number: 4, date: '2020-02-10' }, sessionByHand: false });
+    await alice.progression.setSession({ id, session: 5 });
+    expect(await of()).toMatchObject({ session: { id: five, title: 'U13 The Keep', number: 5, date: '2020-03-10' }, sessionByHand: true });
+    // A number without a log stays as it was typed.
+    await alice.progression.setSession({ id, session: 12 });
+    expect(await of()).toMatchObject({ session: { id: null, title: null, number: 12, date: null }, sessionByHand: true });
+    await alice.progression.setSession({ id, session: null });
+    expect(await of()).toMatchObject({ session: { number: 4 }, sessionByHand: false });
+    // The choices are the numbered logs she may open, newest first.
+    expect((await alice.progression.list({ id: sheet })).sessions.map((s) => s.number)).toEqual([5, 4]);
   });
 
-  it('a copy and a restore keep what was stored', async () => {
-    const { dm, sheet, a, log, take, systemId } = await logs();
-    await log(4, [a]);
-    await dm.entity.setCampaigns({ id: sheet, campaignIds: [a] });
-    await take(sheet);
+  it('of a log the player may not see, she gets the number and the date only, never its title or id', async () => {
+    const { dm, alice, sheet, a, log, open, entry } = await logs();
+    const hidden = await log(8, '2020-02-10', [a], 'U13 Secret Crypt');
+    await entry('2020-02-15');
+    const page = await alice.progression.list({ id: sheet });
+    expect(page.entries[0]!.session).toEqual({ id: null, title: null, number: 8, date: '2020-02-10' });
+    expect(page.sessions).toEqual([]);
+    expect(JSON.stringify(page)).not.toContain('U13 Secret Crypt');
+    expect(JSON.stringify(page)).not.toContain(hidden);
+    // Set by hand to the same number: still the number and the date only.
+    await alice.progression.setSession({ id: page.entries[0]!.id, session: 8 });
+    const byHand = await alice.progression.list({ id: sheet });
+    expect(byHand.entries[0]!.session).toEqual({ id: null, title: null, number: 8, date: '2020-02-10' });
+    expect(JSON.stringify(byHand)).not.toContain(hidden);
+    // The DM gets the whole log; once it is opened, so does she.
+    expect((await dm.progression.list({ id: sheet })).entries[0]!.session).toEqual({ id: hidden, title: 'U13 Secret Crypt', number: 8, date: '2020-02-10' });
+    await open(hidden);
+    expect((await alice.progression.list({ id: sheet })).entries[0]!.session).toMatchObject({ id: hidden, title: 'U13 Secret Crypt' });
+  });
+
+  it('the numbers U11 filled in are dropped and the hand-typed ones stay: in the table migration and in an older export file', async () => {
+    // The table migration 0012, on a progression table as U11 left it.
+    const sqlite = new Database(':memory:');
+    try {
+      sqlite.exec('CREATE TABLE `progression` (`id` integer PRIMARY KEY, `session` integer, `session_from_log` integer DEFAULT false NOT NULL)');
+      sqlite.exec('INSERT INTO `progression` VALUES (1, 4, 1), (2, 6, 0), (3, NULL, 0)');
+      const file = fs.readdirSync(path.resolve(import.meta.dirname, '../drizzle')).find((f) => f.startsWith('0012_'))!;
+      for (const statement of fs.readFileSync(path.resolve(import.meta.dirname, '../drizzle', file), 'utf8').split('--> statement-breakpoint')) sqlite.exec(statement);
+      expect(sqlite.prepare('SELECT * FROM `progression` ORDER BY `id`').all()).toEqual([
+        { id: 1, session: null },
+        { id: 2, session: 6 },
+        { id: 3, session: null },
+      ]);
+    } finally {
+      sqlite.close();
+    }
+
+    // An export file written by U11.
+    const { dm, systemId, a, log, entry } = await logs();
+    await log(3, '2020-01-10', [a]);
+    const one = await entry('2020-02-15');
+    const two = await entry('2020-02-16');
+    await dm.progression.setSession({ id: two, session: 6 });
     const file = await dm.system.export({ systemId });
-    expect(file.progression!.map((p) => [p.session, p.sessionFromLog])).toEqual([[4, true]]);
-    const copyId = (await dm.system.import({ data: file })).systemId;
+    expect(file.progression!.map((p) => [p.session, 'sessionFromLog' in p])).toEqual([
+      [null, false],
+      [6, false],
+    ]);
+    const old = { ...file, progression: file.progression!.map((p) => ({ ...p, session: p.session ?? 4, sessionFromLog: p.session === null })) };
+    const copyId = (await dm.system.import({ data: old })).systemId;
     const copySheet = (await dm.entity.list({ systemId: copyId })).find((e) => e.name === 'Prog Hero')!.id;
-    expect((await dm.progression.list({ id: copySheet })).entries.map((e) => [e.session, e.sessionFromLog])).toEqual([[4, true]]);
-    const other = await world([]);
-    await other.dm.system.import({ data: file, mode: 'restore' });
-    expect((await other.dm.progression.list({ id: sheet })).entries.map((e) => [e.session, e.sessionFromLog])).toEqual([[4, true]]);
+    expect((await dm.progression.list({ id: copySheet })).entries.map((e) => [e.session?.number, e.sessionByHand])).toEqual([
+      [6, true],
+      [3, false],
+    ]);
+    expect(one).toBeLessThan(two);
   });
 });

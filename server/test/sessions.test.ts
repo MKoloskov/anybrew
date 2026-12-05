@@ -37,10 +37,10 @@ describe('session logs', () => {
     const e = await dm.entity.get({ id: a });
     expect(e.access?.visibility).toEqual({ all: false, players: [], parties: [] });
     await dm.entity.setField({ id: a, fieldId: 'number', value: 4 });
-    await dm.entity.setField({ id: a, fieldId: 'date', value: '12 March' });
+    await dm.entity.setField({ id: a, fieldId: 'date', value: '2026-03-12' });
     await dm.entity.setField({ id: a, fieldId: 'summary', value: '<p>The party crossed the ford.</p><script>x()</script>' });
     const row = (await dm.entity.list({ systemId, typeKey: 'session' })).find((r) => r.id === a)!;
-    expect(row.log).toMatchObject({ number: 4, date: '12 March', excerpt: 'The party crossed the ford.' });
+    expect(row.log).toMatchObject({ number: 4, date: '2026-03-12', excerpt: 'The party crossed the ford.' });
     expect((await dm.entity.get({ id: a })).values.summary).not.toContain('script');
   });
 

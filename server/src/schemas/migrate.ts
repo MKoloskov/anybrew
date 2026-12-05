@@ -44,7 +44,7 @@ function applyToEntity(row: Row, ops: SchemaOp[]): Pick<Row, 'values' | 'fieldVi
   });
   phase('convert', (op) => {
     if (!op.fn || !(op.id in values)) return;
-    const next = op.fn(values[op.id]);
+    const next = op.fn(values[op.id], values);
     if (next === null || next === undefined) delete values[op.id];
     else values[op.id] = next;
   });
