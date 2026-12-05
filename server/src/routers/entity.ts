@@ -15,6 +15,7 @@ import { itemColumnValues } from '../inventory-columns';
 import { searchInfo, spellInfo } from '../list-info';
 import { cleanMultiselect, fitsMultiselect } from '../multiselect';
 import { hasMention, indexMentions, keepHiddenMentions, mapLinkTexts, mentionResolver, ownMentions, resolveChange, settleField, type MentionResolver } from '../mentions';
+import { CHARACTER, checkOwner } from '../owners';
 import { recordField, recordLink, recordLinkUndo, recordUndo } from '../progression';
 import { hasSecret, keepHiddenBlocks, keepLinkSecrets, mapLinkSecrets, readChange, secretReader } from '../secrets';
 import { checkListLink, listsFor } from '../spell-lists';
@@ -502,10 +503,17 @@ export const entityRouter = router({
         typeKey: z.string(),
         name: z.string().trim().min(1).max(200),
         campaignIds: z.array(z.string()).default([]),
+        // The DM may name the owner of a new character at once (task U14).
+        ownerId: z.string().nullish(),
       }),
     )
     .mutation(({ ctx, input }) => {
       const viewer = viewerFor(ctx.db, ctx.user.id, input.systemId);
+      if (input.ownerId) {
+        requireDm(viewer);
+        if (input.typeKey !== CHARACTER) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Only a character is given to a player' });
+        checkOwner(ctx.db, input.systemId, input.ownerId);
+      }
       const campaignIds = checkCampaigns(ctx.db, input.systemId, input.campaignIds);
       // A player may only file things under campaigns they play in.
       if (viewer.role !== 'dm' && campaignIds.some((c) => !viewer.campaignIds.includes(c)))
@@ -522,7 +530,7 @@ export const entityRouter = router({
         nameRu: null,
         // A player owns what they create. What the DM creates starts unowned and DM-only,
         // except types that are reference material for everyone, such as rules and glossary terms.
-        ownerId: viewer.role === 'dm' ? null : ctx.user.id,
+        ownerId: viewer.role === 'dm' ? (input.ownerId ?? null) : ctx.user.id,
         campaignIds,
         visibility: schema.openByDefault ? EVERYONE : DM_ONLY,
         fieldVisibility: {},
@@ -536,6 +544,7 @@ export const entityRouter = router({
       ctx.db.transaction((tx) => {
         tx.insert(entities).values(row).run();
         logChange(tx, row, ctx.user.id, 'create', null, null, { name: row.name, typeKey: row.typeKey });
+        if (viewer.role === 'dm' && row.ownerId) logChange(tx, row, ctx.user.id, 'owner', null, null, row.ownerId);
       });
       return { id: row.id };
     }),

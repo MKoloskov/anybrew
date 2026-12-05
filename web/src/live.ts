@@ -33,6 +33,8 @@ function touches(n: Notice, key: readonly unknown[]): boolean {
   if (area === 'entity' && name === 'list') return !n.type || !input.typeKey || input.typeKey === n.type;
   // The DM table (D2) shows every character: a changed one, a new one, a deleted one.
   if (area === 'dmTable') return !('type' in n) || !n.type || n.type === 'character';
+  // The characters with their owners on the People tab (U14), as the table.
+  if (area === 'owner') return !('type' in n) || !n.type || n.type === 'character';
   if (n.t === 'list') return area === 'entity' && name === 'listDeleted';
   if (n.t !== 'entity') return false;
   if (area === 'progression') return true;

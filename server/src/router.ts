@@ -5,6 +5,7 @@ import { entityRouter } from './routers/entity';
 import { limitedUsesRouter } from './routers/limited-uses';
 import { dmTableRouter } from './routers/dm-table';
 import { mentionRouter } from './routers/mention';
+import { ownerRouter } from './routers/owner';
 import { progressionRouter } from './routers/progression';
 import { requestRouter } from './routers/request';
 import { searchRouter } from './routers/search';
@@ -29,6 +30,7 @@ export const appRouter = router({
   classAbility: classAbilityRouter,
   limitedUses: limitedUsesRouter,
   dmTable: dmTableRouter,
+  owner: ownerRouter,
 });
 
 export type AppRouter = typeof appRouter;

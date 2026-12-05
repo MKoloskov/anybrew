@@ -103,6 +103,7 @@ const PROCEDURES: Record<string, Spec> = {
   'classAbility.offered': ['dm', 'id', (i) => ({ id: i.entityId })],
   'dmTable.get': ['dm', 'system', (i) => ({ systemId: i.systemId })],
   'dmTable.setColumns': ['dm', 'system', (i) => ({ systemId: i.systemId, columns: ['level'] })],
+  'owner.characters': ['dm', 'system', (i) => ({ systemId: i.systemId })],
   'classAbility.add': ['dm', 'id', (i) => ({ id: i.entityId, classId: 'no-such-class-0000000', part: 'class' })],
   'limitedUses.use': ['owner', 'id', (i) => ({ linkId: i.linkId, used: 1 })],
   'limitedUses.rest': ['owner', 'id', (i) => ({ id: i.entityId, kind: 'long' })],

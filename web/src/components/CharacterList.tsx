@@ -7,6 +7,7 @@ import { useInOrder, useSavedChoice } from '../saved-choice';
 import { liveInterval } from '../live';
 import { markNew } from './EntityEditor';
 import { EmptyState } from './Icons';
+import { GiveTo, NewOwnerChoice } from './Owners';
 import type { ListRow } from './Lists';
 import { entityMark, VisChip } from './Visibility';
 
@@ -22,8 +23,8 @@ type Tab = 'all' | Kind;
 export const kindOf = (e: ListRow): Kind => (KINDS.find((k) => k.key === e.info.kind)?.key ?? (e.ownerId ? 'pc' : 'npc'));
 
 /** What a viewer narrowed the list to. Kept per viewer in their own browser, one set per System. */
-type Filters = { tab: Tab; tags: string[]; campaign: string; search: string };
-const EMPTY: Filters = { tab: 'all', tags: [], campaign: '', search: '' };
+type Filters = { tab: Tab; tags: string[]; campaign: string; search: string; noOwner: boolean };
+const EMPTY: Filters = { tab: 'all', tags: [], campaign: '', search: '', noOwner: false };
 
 function useFilters(systemId: string): [Filters, (change: Partial<Filters>) => void] {
   const key = `character-list:${systemId}`;
@@ -79,6 +80,8 @@ export function CharacterList({ system, view = 'cards' }: { system: System; view
   const canCreate = types.data?.find((t) => t.key === 'character')?.canCreate ?? false;
   const [filters, setFilters] = useFilters(system.id);
   const [name, setName] = useState('');
+  // The DM may name the owner of a new character in the form that makes it (U14).
+  const [newOwner, setNewOwner] = useState('');
   const [choosing, setChoosing] = useState(false);
   // The DM summary table (D2) is the DM's alone: a player keeps the cards, whatever the address says.
   const asTable = isDm && view === 'table';
@@ -100,6 +103,7 @@ export function CharacterList({ system, view = 'cards' }: { system: System; view
   const create = trpc.entity.create.useMutation({
     onSuccess: async ({ id }) => {
       setName('');
+      setNewOwner('');
       markNew(id);
       await utils.entity.list.invalidate();
       // A new character opens on Basic Info, where its name, race and class are filled in.
@@ -115,19 +119,22 @@ export function CharacterList({ system, view = 'cards' }: { system: System; view
   );
   const tags = filters.tags.filter((t) => tagsInUse.includes(t));
   const q = filters.search.trim().toLowerCase();
+  // "No owner" is the DM's filter: the characters nobody has been given yet.
+  const noOwner = isDm && filters.noOwner;
 
   // Everything but the tab narrows the list; the tab counts are taken after that.
   const narrowed = rows.filter(
     (e) =>
       (campaign === '' ? true : campaign === 'none' ? !e.campaignIds.length : e.campaignIds.includes(campaign)) &&
       tags.every((t) => e.card?.tags.includes(t)) &&
+      (!noOwner || !e.ownerId) &&
       (!q || e.name.toLowerCase().includes(q) || !!e.nameRu?.toLowerCase().includes(q)),
   );
   const ofKind = (k: Kind) => narrowed.filter((e) => kindOf(e) === k).sort((a, b) => a.name.localeCompare(b.name));
   // PCs first, then NPCs, then Aux; alphabetical inside each.
   const groups = KINDS.map((k) => ({ ...k, rows: ofKind(k.key) })).filter((g) => filters.tab === 'all' || g.key === filters.tab);
   const shownCount = groups.reduce((n, g) => n + g.rows.length, 0);
-  const isFiltered = campaign !== '' || tags.length > 0 || q !== '';
+  const isFiltered = campaign !== '' || tags.length > 0 || q !== '' || noOwner;
 
   const tabs: { key: Tab; title: string; count: number }[] = [
     { key: 'all', title: 'All', count: narrowed.length },
@@ -163,13 +170,16 @@ export function CharacterList({ system, view = 'cards' }: { system: System; view
         )}
         {canCreate && (
           <form
-            className="flex gap-2"
+            // Wraps on a phone: with the owner choice of the DM the form is wider than a phone screen.
+            className="flex max-w-full flex-wrap gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              if (name.trim()) create.mutate({ systemId: system.id, typeKey: 'character', name, campaignIds: chosenCampaign ? [chosenCampaign.id] : [] });
+              if (name.trim())
+                create.mutate({ systemId: system.id, typeKey: 'character', name, campaignIds: chosenCampaign ? [chosenCampaign.id] : [], ownerId: isDm && newOwner ? newOwner : null });
             }}
           >
-            <input className="input w-48" placeholder="New character…" value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="input w-48 min-w-0" placeholder="New character…" value={name} onChange={(e) => setName(e.target.value)} />
+            {isDm && <NewOwnerChoice system={system} value={newOwner} onChange={setNewOwner} />}
             <button className="btn btn-primary" disabled={!name.trim() || create.isPending}>
               Add
             </button>
@@ -221,8 +231,19 @@ export function CharacterList({ system, view = 'cards' }: { system: System; view
           value={filters.search}
           onChange={(e) => setFilters({ search: e.target.value })}
         />
+        {isDm && (
+          <button
+            type="button"
+            aria-pressed={noOwner}
+            data-filter="no-owner"
+            className={`cursor-pointer rounded-[3px] border px-3 py-1.5 text-sm ${noOwner ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface hover:bg-surface-2'}`}
+            onClick={() => setFilters({ noOwner: !noOwner })}
+          >
+            No owner
+          </button>
+        )}
         {isFiltered && (
-          <button type="button" className="cursor-pointer text-sm text-accent underline" onClick={() => setFilters({ campaign: '', tags: [], search: '' })}>
+          <button type="button" className="cursor-pointer text-sm text-accent underline" onClick={() => setFilters({ campaign: '', tags: [], search: '', noOwner: false })}>
             Reset filters
           </button>
         )}
@@ -298,8 +319,8 @@ function CharacterCard({ system, row: e, bilingual }: CardProps) {
   // Only the DM receives who can see a character; one that players cannot see is tinted and outlined, with its chip.
   const secret = entityMark(system, e);
   return (
-    <li data-entity={e.name}>
-      <Link href={`/s/${system.id}/characters/${e.id}`} className={`card flex h-full flex-col overflow-hidden hover:border-accent ${secret ? 'secret' : ''}`}>
+    <li data-entity={e.name} className="flex min-w-0 flex-col">
+      <Link href={`/s/${system.id}/characters/${e.id}`} className={`card flex flex-1 flex-col overflow-hidden hover:border-accent ${secret ? 'secret' : ''}`}>
         <div className="portrait-frame aspect-square w-full bg-surface-2">
           {card?.portrait ? (
             <img src={`/api/file/${card.portrait}`} alt="" loading="lazy" className="h-full w-full object-cover" />
@@ -329,6 +350,7 @@ function CharacterCard({ system, row: e, bilingual }: CardProps) {
           )}
         </div>
       </Link>
+      {system.role === 'dm' && <GiveTo system={system} row={e} />}
     </li>
   );
 }

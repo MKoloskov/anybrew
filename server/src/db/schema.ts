@@ -111,6 +111,8 @@ export const invites = sqliteTable('invites', {
   role: text('role').$type<Role>().notNull(),
   // A player invite may also add the new member to one campaign.
   campaignId: text('campaign_id').references(() => campaigns.id, { onDelete: 'cascade' }),
+  // A player invite may also carry one character: whoever joins owns it, if it still has no owner (task U14).
+  characterId: text('character_id'),
   createdBy: text('created_by').notNull(),
   usedBy: text('used_by'),
   createdAt: integer('created_at').notNull(),

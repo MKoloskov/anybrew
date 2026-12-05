@@ -12,6 +12,7 @@ import { CustomFields, type CustomGroup } from './CustomFields';
 import { Inventory, linkChangeText } from './Inventory';
 import { LinksPanel } from './LinksPanel';
 import { OneOffNote } from './OneOff';
+import { OwnerField } from './Owners';
 import { SpellInLists, SpellsOfList } from './SpellLists';
 import { SlotButtons, SpellsKnown } from './SpellsKnown';
 import { StoryBeatsOf } from './StoryBeats';
@@ -494,9 +495,10 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
   const canChange = isDm || e.canEdit || e.editableFields.length > 0;
 
   // Owner, kind, campaigns and modules: at the top of an entity, under "Sheet settings" on a sheet with pages.
+  // A sheet with pages has its owner on top of Home, Basic Info and Stats instead (OwnerField, task U14).
   const controls = (
     <>
-      {editing && isDm && (
+      {editing && isDm && !sheet && (
         <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
           <span className="muted">Owner:</span>
           <select
@@ -637,7 +639,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
       )}
     </>
   );
-  const readMeta = !editing && <ReadMeta entity={e} system={system} isDm={isDm} kindLabel={kindValue ? (KIND_LABEL[kindValue] ?? kindValue) : null} />;
+  // On a sheet with pages the DM reads the owner in the Owner field of the page, not on this line.
+  const readMeta = !editing && <ReadMeta entity={e} system={system} isDm={isDm && !sheet} kindLabel={kindValue ? (KIND_LABEL[kindValue] ?? kindValue) : null} />;
 
   const sheetBody = (
     <div className="min-w-0">
@@ -710,6 +713,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
       {!sheet && readMeta}
 
       {!sheet && controls}
+
+      {sheet && ['home', 'basic', 'stats'].includes(sheet.current.key) && <OwnerField entity={e} system={system} />}
 
       {error && <p className="mb-3 text-sm text-red-600 dark:text-red-400">Not saved: {error.message}</p>}
 
