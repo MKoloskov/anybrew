@@ -189,7 +189,9 @@ export type ChangeTarget =
   | 'translation'
   | 'visibility'
   | 'fieldVisibility'
-  | 'link';
+  | 'link'
+  // A short or long rest (C8): the use counters it reset, as one change.
+  | 'rest';
 
 export const changes = sqliteTable(
   'changes',

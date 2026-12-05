@@ -5,6 +5,7 @@ import { useBilingual } from '../lang';
 import { tabOfType } from '../tabs';
 import { trpc, type Out, type System } from '../trpc';
 import { ClassAbilityAdd } from './ClassAbilities';
+import { OwnMax, RestButtons, UsesCounter } from './LimitedUses';
 import { liveInterval } from '../live';
 import { entityMark, VisChip } from './Visibility';
 
@@ -27,6 +28,8 @@ type Props = {
   /** Only the DM adds and removes the features of a character (C6); the server checks it. */
   isDm: boolean;
   canAddHolders: boolean;
+  /** The owner and the DM tick the use counters and take rests, in Read mode as well (C8). */
+  canUse?: boolean;
   /** On a page of the character sheet: only the part that belongs on that page. */
   part?: SheetPart;
 };
@@ -44,7 +47,7 @@ const PART_SECTION: Record<SheetPart, { typeKey: string; title: string }> = {
  * On a character: its features, spells and items, each opening its own page.
  * On a feature, spell or item: the characters that have it.
  */
-export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, isDm, canAddHolders, part }: Props) {
+export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, isDm, canAddHolders, canUse = false, part }: Props) {
   const utils = trpc.useUtils();
   const links = trpc.entity.links.useQuery({ id: entityId }, { refetchInterval: liveInterval });
   const refresh = () => {
@@ -59,6 +62,8 @@ export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, isDm,
   const bilingual = useBilingual();
   // A character has a class ability only when it was added: every row is a link (C6).
   const rows = links.data ?? [];
+  // The rest buttons are shown while the character has an ability with limited uses (C8).
+  const hasCounters = rows.some((l) => l.direction === 'out' && l.uses);
   /** The level a feature was gained at: the one of this link (an ability given at several levels), or the feature's own. */
   const levelOf = (l: LinkRow) => (l.other.typeKey === 'feature' && typeof l.data.level === 'number' ? l.data.level : l.other.info.tier);
 
@@ -88,6 +93,8 @@ export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, isDm,
             {l.direction === 'in' && typeof l.data.level === 'number' && ` · level ${l.data.level}`}
           </span>
           {secret && <VisChip mark={secret} className="ml-1.5" />}
+          {l.direction === 'out' && l.uses && <UsesCounter linkId={l.id} name={l.other.name} counter={l.uses} canUse={canUse} onChanged={refresh} />}
+          {l.direction === 'out' && l.other.typeKey === 'feature' && isDm && canEdit && <OwnMax linkId={l.id} name={l.other.name} counter={l.uses} onChanged={refresh} />}
         </span>
         {removable && (
           <button
@@ -160,6 +167,9 @@ export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, isDm,
             <h3 className="mb-2 font-semibold">
               {section.title} <span className="font-normal text-muted">· {mine.length}</span>
             </h3>
+            {canUse && section.typeKey === 'feature' && (part === 'class' || part === 'subclass' || part === 'hero') && hasCounters && (
+              <RestButtons entityId={entityId} onRested={refresh} />
+            )}
             {!mine.length && <p className="muted mb-2">None yet.</p>}
             <div className={section.typeKey === 'item' ? '' : 'grid gap-x-6 gap-y-3 sm:grid-cols-2'}>
               {[...groups.entries()].map(([name, list]) => (

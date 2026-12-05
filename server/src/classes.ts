@@ -67,6 +67,17 @@ export function tableRowFor(table: unknown, level: number): { column: string; va
     .filter((c) => c.column.trim() && c.value && c.value !== '-' && c.value !== '—' && c.value !== '–');
 }
 
+/** The words of a class file for the Recharge of a feature. */
+const RECHARGE_WORDS: Record<string, 'short' | 'long' | 'none'> = {
+  short: 'short',
+  'short rest': 'short',
+  long: 'long',
+  'long rest': 'long',
+  none: 'none',
+  other: 'none',
+  'by hand': 'none',
+};
+
 const cell = z.string().max(500);
 const short = z.string().trim().max(500).default('');
 
@@ -103,6 +114,23 @@ export const classFile = z.object({
         /** Null for a feature of the class itself. */
         subclass: z.string().trim().min(1).max(200).nullable().default(null),
         action: z.string().trim().max(500).nullable().default(null),
+        /** Limited uses (C8): a number or a formula of the sheet, as "2" or "prof_bonus". A file without it imports as before. */
+        uses: z
+          .union([z.number().int().min(0).max(999).transform(String), z.string().trim().max(200)])
+          .nullable()
+          .default(null),
+        /** When the uses come back: "short rest", "long rest", or "none" for a counter reset by hand. */
+        recharge: z
+          .string()
+          .trim()
+          .toLowerCase()
+          .transform((r, c) => {
+            const found = RECHARGE_WORDS[r.replace(/\s+/g, ' ')];
+            if (!found) c.addIssue({ code: 'custom', message: 'Recharge is "short rest", "long rest" or "none"' });
+            return found ?? 'none';
+          })
+          .nullable()
+          .default(null),
         summary: z.string().max(5000).default(''),
         description: z.string().max(500_000).default(''),
       }),

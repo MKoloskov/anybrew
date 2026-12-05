@@ -300,10 +300,12 @@
     "feature": {"k":"group","p":null},
     "ftype": {"k":"field","p":"feature","t":"text"},
     "levels": {"k":"field","p":"feature","t":"list"},
+    "recharge": {"k":"field","p":"feature","t":"select","o":["short","long","none"]},
     "subclass": {"k":"field","p":"feature","t":"text"},
     "summary": {"k":"field","p":"feature","t":"longtext"},
     "tags": {"k":"field","p":"feature","t":"list"},
-    "tier": {"k":"field","p":"feature","t":"number"}
+    "tier": {"k":"field","p":"feature","t":"number"},
+    "uses": {"k":"field","p":"feature","t":"text"}
    },
    "retired": [
     "category"
