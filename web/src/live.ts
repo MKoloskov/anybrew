@@ -41,6 +41,8 @@ function touches(n: Notice, key: readonly unknown[]): boolean {
   // What the classes of a character still offer (C6).
   if (area === 'classAbility') return true;
   if (area === 'mention') return name === 'in';
+  // The list of conditions (U9) is a setting of the System: only a "system" notice is about it.
+  if (area === 'combat') return false;
   if (area !== 'entity') return false;
   // The entry itself and its history by id; the glossary only for a glossary term.
   if (name === 'get' || name === 'history') return input.id === n.id;

@@ -1,3 +1,4 @@
+import { MODIFIER_TARGETS } from '../combat';
 import { DM_ONLY } from '../visibility';
 import type { EntitySchema, SchemaField, SchemaGroup, SchemaNode, SchemaPage, SheetModule } from './types';
 
@@ -46,7 +47,8 @@ const PAGES = [
   { key: 'dm', label: 'DM Secrets' },
   { key: 'notes', label: 'Char Notes' },
   // AC, HP, hit dice and initiative are stored once, in Secondary Stats, and shown here as well.
-  { key: 'combat', label: 'Combat', shows: ['ac_row', 'hp_row', 'hit_dice', 'hit_dice_kind', 'initiative_row'] },
+  // Speed and Inspiration are stored on Stats as well; Edit on Combat reaches them too (U9).
+  { key: 'combat', label: 'Combat', shows: ['ac_row', 'hp_row', 'hit_dice', 'hit_dice_kind', 'initiative_row', 'speed_row', 'inspiration'] },
 ] as const satisfies readonly SchemaPage[];
 type PageKey = (typeof PAGES)[number]['key'];
 
@@ -210,9 +212,24 @@ export const character: EntitySchema = {
       f('death_success', 'Successes', 'pips', { max: 3 }),
       f('death_fail', 'Failures', 'pips', { max: 3 }),
     ]),
+    // The state of the character in a fight (U9). Conditions are chosen from the list of the System
+    // (5E and what the DM added), so they are written by combat.setConditions, which checks the list.
+    onPage('combat', 'combat_state', 'State', [
+      f('conditions', 'Conditions', 'list', { serverOnly: true }),
+      f('exhaustion', 'Exhaustion', 'pips', { max: 6 }),
+      // The spell being held; empty when none.
+      text('concentration', 'Concentration'),
+    ]),
     onPage('combat', 'combat', 'Combat', [
-      f('attacks', 'Attacks', 'table', { columns: ['Attack', 'Bonus', 'Damage', 'Notes'] }),
-      f('combat_modifiers', 'Combat modifiers', 'list'),
+      f('attacks', 'Attacks', 'table', { columns: ['Attack', 'Bonus', 'Damage', 'Range', 'Notes'] }),
+      // While a modifier is active, its target is shown with it (combat.ts). The options are the targets.
+      f('combat_modifiers', 'Combat modifiers', 'modifiers', { options: MODIFIER_TARGETS }),
+    ]),
+    onPage('combat', 'defences', 'Defences', [
+      f('resistances', 'Resistances', 'list'),
+      f('immunities', 'Immunities', 'list'),
+      f('vulnerabilities', 'Vulnerabilities', 'list'),
+      f('condition_immunities', 'Condition immunities', 'list'),
     ]),
     onPage('stats', 'proficiencies', 'Proficiencies', [
       sources('prof_weapons', 'Weapons'),

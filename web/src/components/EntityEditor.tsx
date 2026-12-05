@@ -8,6 +8,9 @@ import { AudiencePicker, describeAudience } from './AudiencePicker';
 import { entityMark, nodeMark, VisChip } from './Visibility';
 import { ClassesInput } from './Classes';
 import { ClassFillsInput, FromClass, useClassFilled } from './ClassFills';
+import { CombatPage, ConditionsInput, ModifiersInput } from './Combat';
+import { COMBAT_GROUPS, shownHint, shownNumber, shownOf, type Shown } from '../shown-stat';
+import { ShownInline } from './ShownStat';
 import { CustomFields, type CustomGroup } from './CustomFields';
 import { Inventory, linkChangeText } from './Inventory';
 import { LinksPanel } from './LinksPanel';
@@ -81,7 +84,8 @@ type Node = Field | Group;
 /** Text of a value as the search sees it. */
 function valueText(value: unknown): string {
   if (value === null || value === undefined) return '';
-  if (Array.isArray(value)) return value.join('\n');
+  // A list of lines, or the rows of the combat modifiers (their names).
+  if (Array.isArray(value)) return value.map((v) => (v && typeof v === 'object' ? String((v as { name?: unknown }).name ?? '') : v)).join('\n');
   if (typeof value === 'string') return value.replace(/<[^>]+>/g, ' ');
   if (typeof value === 'object') {
     if ('patrons' in (value as object)) return talentText(value as TalentData);
@@ -317,6 +321,10 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
       );
     if (e.typeKey === 'rule' && node.id === 'class_fills')
       return <ClassFillsInput entityId={e.id} table={e.values.table ?? null} disabled={disabled} onSave={onSave} />;
+    // The Combat page (U9): the modifier rows, and the conditions, which are chosen from the list of the System.
+    if (node.type === 'modifiers')
+      return <ModifiersInput field={node} value={value} broken={e.combat?.broken ?? []} disabled={!editable} reading={!editing} onSave={onSave} />;
+    if (e.typeKey === 'character' && node.id === 'conditions') return <ConditionsInput entity={e} systemId={e.systemId} onChanged={refresh} canExtend={isDm && editing} />;
     if (node.type === 'classes') return <ClassesInput entityId={e.id} systemId={e.systemId} value={value} disabled={disabled} onSave={onSave} />;
     if (node.type === 'gallery')
       return (
@@ -355,6 +363,7 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
         reading={!editing}
         onSave={onSave}
         suggestions={e.typeKey === 'feature' || e.typeKey === 'item' ? suggestions[node.id] : undefined}
+        shown={shownOf(e, node.id)}
       />
     );
   };
@@ -722,6 +731,9 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
         <>
           {!editing && sheet.current.key === 'home' ? (
             <HomeSummary entity={e} />
+          ) : !editing && sheet.current.key === 'combat' ? (
+            // The Combat page by the owner's design, with the buttons used at the table (U9).
+            <CombatPage entity={e} systemId={e.systemId} onChanged={refresh} />
           ) : !editing && sheet.current.key === 'preview' ? (
             // What other players receive of this character: the main portrait large, then the rest.
             <section className="mb-3 flex flex-col gap-4 sm:flex-row" data-shows="preview">
@@ -744,7 +756,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
           {sheet.current.part === 'spells' ? (
             <SpellsKnown system={system} entity={e} editing={editing} groups={sheet.current.groups} render={renderNode} />
           ) : (
-            sheet.current.groups.map((g) => renderNode(g, 0))
+            // In Read mode the Combat page draws its own groups.
+            sheet.current.groups.filter((g) => editing || sheet.current.key !== 'combat' || !COMBAT_GROUPS.has(g.id)).map((g) => renderNode(g, 0))
           )}
           {sheet.current.key === 'home' && <StoryBeatsOf system={system} entityId={e.id} />}
           {sheet.current.part === 'items' ? (
@@ -941,20 +954,41 @@ function NameInput(props: { name: string; disabled: boolean; onSave: (name: stri
   );
 }
 
-type FieldInputProps = { field: Field; value: unknown; disabled: boolean; reading?: boolean; onSave: (value: unknown) => void; suggestions?: string[] };
+type FieldInputProps = {
+  field: Field;
+  value: unknown;
+  disabled: boolean;
+  reading?: boolean;
+  onSave: (value: unknown) => void;
+  suggestions?: string[];
+  /** The stat as active combat modifiers change it (U9); the value stays the stored one. */
+  shown?: Shown;
+};
 
 /** Text and numbers are saved when the field loses focus; boxes, choices and counters are saved at once. */
-function FieldInput({ field, value, disabled, reading, onSave, suggestions }: FieldInputProps) {
+function FieldInput({ field, value, disabled, reading, onSave, suggestions, shown }: FieldInputProps) {
   const { type } = field;
   const asText = Array.isArray(value) ? value.join('\n') : value === null || value === undefined || typeof value === 'object' ? '' : String(value);
   const [draft, setDraft] = useState(asText);
   useEffect(() => setDraft(asText), [asText]);
 
   if (type === 'computed') {
-    const shown = value === null || value === undefined ? '–' : field.signed && typeof value === 'number' && value >= 0 ? `+${value}` : String(value);
+    // A stat changed by active combat modifiers is drawn in their colour, with the base and the names in the hint.
+    if (shown)
+      return (
+        <output
+          className="block min-w-12 rounded-md border border-changed bg-changed/10 px-3 py-2 text-center text-sm font-semibold whitespace-nowrap text-changed"
+          title={`Changed by active combat modifiers: ${shownHint(shown, field.signed)}`}
+          data-changed
+        >
+          {shownNumber(shown, field.signed)}
+          {shown.dice.length > 0 && ` ${shown.dice.join(' ')}`}
+        </output>
+      );
+    const text = value === null || value === undefined ? '–' : field.signed && typeof value === 'number' && value >= 0 ? `+${value}` : String(value);
     return (
       <output className="block min-w-12 rounded-md bg-surface-2 px-3 py-2 text-center text-sm font-semibold" title="Worked out automatically">
-        {shown}
+        {text}
       </output>
     );
   }
@@ -989,6 +1023,12 @@ function FieldInput({ field, value, disabled, reading, onSave, suggestions }: Fi
     if (type === 'date') return <span className="block py-1 text-sm" data-day={asText}>{asText ? showDay(asText) : '–'}</span>;
     if (type === 'longtext') return <p className="text-sm whitespace-pre-wrap">{asText ? <GlossaryText text={asText} /> : '–'}</p>;
     if (type === 'list') return <p className="text-sm whitespace-pre-wrap">{asText || '–'}</p>;
+    if (type === 'number' && shown)
+      return (
+        <span className="block py-1 text-sm">
+          <ShownInline shown={shown} /> <span className="text-xs text-muted">({shownHint(shown)})</span>
+        </span>
+      );
     if (type !== 'pips') return <span className="block py-1 text-sm">{asText || '–'}</span>;
   }
 

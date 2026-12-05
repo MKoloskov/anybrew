@@ -461,6 +461,7 @@ export const exportSchema = z.object({
         inventoryColumns: z.array(z.string()).optional(),
         spellViews: z.array(spellViewSetting).optional(),
         dmTable: z.object({ columns: z.array(z.string()) }).optional(),
+        conditions: z.array(z.string().max(60)).max(100).optional(),
       })
       .default({}),
   }),
@@ -901,6 +902,7 @@ function insertImport(
           ...(data.system.settings.inventoryColumns ? { inventoryColumns: data.system.settings.inventoryColumns } : {}),
           ...(data.system.settings.spellViews ? { spellViews: data.system.settings.spellViews } : {}),
           ...(data.system.settings.dmTable ? { dmTable: { columns: data.system.settings.dmTable.columns } } : {}),
+          ...(data.system.settings.conditions ? { conditions: data.system.settings.conditions } : {}),
         },
         // A restored System is the same System, so it keeps its age; a copy is new.
         createdAt: restore ? data.system.createdAt : Date.now(),

@@ -44,11 +44,10 @@ describe('schema version 1: the old category values of features are deleted', ()
     expect(w.db.select().from(systems).where(eq(systems.id, w.systemId)).get()!.schemaVersion).toBe(currentSchemaVersion());
   });
 
-  it('does not touch a System that is already at version 1', async () => {
+  it('does not touch a System that is already past version 1', async () => {
     const w = await legacy();
-    w.db.update(systems).set({ schemaVersion: 1 }).where(eq(systems.id, w.systemId)).run();
-    // Later versions may still run (U13: version 2); version 1 is not run again.
-    migrateSchemas(w.db);
+    w.db.update(systems).set({ schemaVersion: currentSchemaVersion() }).where(eq(systems.id, w.systemId)).run();
+    expect(migrateSchemas(w.db).migrated).toEqual([]);
     expect(w.row(w.a).values).toMatchObject({ category: 'Feats' });
     expect(w.db.select().from(translations).where(and(eq(translations.entityId, w.a), eq(translations.fieldId, 'category'))).all()).toHaveLength(1);
   });

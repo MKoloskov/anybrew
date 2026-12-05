@@ -6,6 +6,7 @@
 
 import { TRPCError } from '@trpc/server';
 import { and, eq, isNull } from 'drizzle-orm';
+import type { ShownStat } from './combat';
 import type { DB } from './db';
 import { entities, systems, type DmTableSetting } from './db/schema';
 import { getSchema, listModules } from './schemas';
@@ -107,8 +108,11 @@ export function setDmTableColumns(db: DB, systemId: string, columns: string[]) {
   db.update(systems).set({ settings: { ...system.settings, dmTable } }).where(eq(systems.id, systemId)).run();
 }
 
-/** One cell: the value as the sheet shows it, and whether the viewer may change it there. */
-export type DmTableCell = { value: unknown; editable: boolean };
+/**
+ * One cell: the value as the sheet shows it, and whether the viewer may change it there. `shown` is
+ * there while active combat modifiers change the stat (combat.ts): the value stays the stored one.
+ */
+export type DmTableCell = { value: unknown; editable: boolean; shown?: ShownStat };
 
 /**
  * The cells of every character of the System, for the chosen columns. Each row is cut from the same
@@ -127,7 +131,8 @@ export function dmTableRows(db: DB, systemId: string, viewer: Viewer, columns: s
       const cells: Record<string, DmTableCell> = {};
       for (const key of columns) {
         if (!findField(dto.schema, key)) continue;
-        cells[key] = { value: dto.values[key] ?? null, editable: dto.editableFields.includes(key) };
+        const shown = dto.combat?.stats[key];
+        cells[key] = { value: dto.values[key] ?? null, editable: dto.editableFields.includes(key), ...(shown ? { shown } : {}) };
       }
       return { id: row.id, cells };
     });

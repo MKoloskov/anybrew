@@ -1,3 +1,4 @@
+import { attacksWithRange, modifiersFromLines } from '../combat';
 import { readDay } from '../dates';
 import type { Audience } from '../visibility';
 import type { FieldType } from './types';
@@ -82,6 +83,15 @@ export const schemaMigrations: SchemaMigration[] = [
     date: '2026-12-05',
     what: 'The Date of a session log becomes a real date (task U13). A text that cannot be read as a date leaves the log without a date and is put in front of its summary as "Date as written: …".',
     ops: [{ op: 'convert', type: 'session', id: 'date', to: 'date', fn: sessionDate }],
+  },
+  {
+    version: 3,
+    date: '2026-12-05',
+    what: 'Combat modifiers of a character become rows with a target, a kind, a value and Active (U9): each old line is a modifier with that name, no target and not active. A stored Attacks table gets the column "Range".',
+    ops: [
+      { op: 'convert', type: 'character', id: 'combat_modifiers', to: 'modifiers', fn: modifiersFromLines },
+      { op: 'convert', type: 'character', id: 'attacks', to: 'table', fn: attacksWithRange },
+    ],
   },
 ];
 

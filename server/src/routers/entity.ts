@@ -8,6 +8,7 @@ import { classText } from '../classText';
 import { CLASS_MODULE, classFile, classPicks, featureKey, parseSaves, picksOf, tableRowFor, type ClassPick } from '../classes';
 import type { DB } from '../db';
 import { campaigns, changes, entities, files, links, members, systems, translations, users, type ChangeTarget } from '../db/schema';
+import { combatView, fitsModifiers } from '../combat';
 import { evaluate, type Tables } from '../formula';
 import { linkDataFor, nextLinkData } from '../inventory';
 import { checkCounterData, counterOf, isRest, OWN_MAX, undoRest, USED } from '../limited-uses';
@@ -99,6 +100,9 @@ export function toDto(db: DB, row: EntityRow, viewer: Viewer) {
       if (pictures.length) values[field.id] = pictures;
     }
   }
+  // The stats that active combat modifiers change, as they are shown (combat.ts); the stored values stay as they are.
+  const seen = new Set(visibleFields.map((f) => f.id));
+  const combat = row.typeKey === 'character' ? combatView(computed, (id) => seen.has(id), (id) => !!findField(full, id)) : null;
   // Russian texts of the long fields this viewer may see. A translation is never wider than its source.
   const translated: Record<string, { text: string; outdated: boolean }> = {};
   const visibleTypes = new Map(visibleFields.map((f) => [f.id, f.type]));
@@ -126,6 +130,7 @@ export function toDto(db: DB, row: EntityRow, viewer: Viewer) {
     updatedAt: row.updatedAt,
     schema,
     values,
+    combat,
     canEdit,
     editableFields: canEdit
       ? visibleFields
@@ -245,6 +250,8 @@ export function checkValue(field: SchemaField, value: unknown): unknown {
         );
       case 'classes':
         return classPicks.safeParse(value).success;
+      case 'modifiers':
+        return fitsModifiers(field, value);
       case 'list':
         return Array.isArray(value) && value.length <= 200 && value.every((x) => typeof x === 'string' && x.length <= 500);
       default:
@@ -256,7 +263,7 @@ export function checkValue(field: SchemaField, value: unknown): unknown {
     const html = cleanHtml(value as string);
     return htmlToText(html) === '' ? null : html;
   }
-  if (field.type === 'classes') return (value as unknown[]).length ? value : null;
+  if (field.type === 'classes' || field.type === 'modifiers') return (value as unknown[]).length ? value : null;
   if (field.type === 'multiselect') return cleanMultiselect(field, value as string[]);
   return value;
 }

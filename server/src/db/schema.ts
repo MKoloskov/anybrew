@@ -32,6 +32,8 @@ export type SystemSettings = {
   spellViews?: SpellViewSetting[];
   /** The DM summary table of the Characters page (dm-table.ts). */
   dmTable?: DmTableSetting;
+  /** The conditions the DM added to the 5E list, offered on the Combat page of every character (combat.ts). */
+  conditions?: string[];
 };
 
 /** The columns of the DM summary table: keys of character fields, in order. */

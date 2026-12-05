@@ -22,6 +22,8 @@
   --c-bar: #1f2430;
   --c-bar-fg: #e6e8ee;
   --c-secret: rgb(150 104 31 / 0.06);
+  /* A stat that an active combat modifier changes (U9). */
+  --c-changed: #0b6b6b;
 }
 [data-theme='dark'] {
   --c-bg: #161920;
@@ -35,6 +37,7 @@
   --c-bar: #0f1116;
   --c-bar-fg: #e6e8ee;
   --c-secret: rgb(212 166 86 / 0.07);
+  --c-changed: #62cdc1;
 }
 
 @theme inline {
@@ -49,6 +52,7 @@
   --color-bar: var(--c-bar);
   --color-bar-fg: var(--c-bar-fg);
   --color-secret: var(--c-secret);
+  --color-changed: var(--c-changed);
   --font-sans: 'Source Sans 3 Variable', 'Source Sans 3', system-ui, sans-serif;
   /* Smaller corners: 3 px for buttons and inputs, 4 px for cards and groups. */
   --radius-md: 3px;

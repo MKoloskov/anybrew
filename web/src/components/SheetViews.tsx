@@ -2,6 +2,8 @@ import { trpc, type Entity } from '../trpc';
 import { Label, useBilingual } from '../lang';
 import { D20 } from './Icons';
 import type { ClassPick } from './Classes';
+import { shownHint, shownNumber, shownOf, type Shown } from '../shown-stat';
+import { ShownMods } from './ShownStat';
 
 /** The main portrait in its engraved brass frame, or the first letter of the name in the same frame. */
 export function FramedPortrait({ fileId, name, className }: { fileId: unknown; name: string; className: string }) {
@@ -64,18 +66,21 @@ export function HomeSummary({ entity: e }: { entity: Entity }) {
   const classText = classLine || (typeof v.class === 'string' ? v.class : '');
   const tags = Array.isArray(v.tags) ? (v.tags as string[]) : [];
 
-  const tiles = [
+  type Tile = { key: string; label: string; value: string; note?: string; shown?: Shown; signed?: boolean };
+  const all: (Tile | false)[] = [
     has('level') && { key: 'level', label: 'Level', value: plain(v.level) },
-    has('ac') && { key: 'ac', label: 'Armor Class', value: plain(v.ac) },
+    // Armor Class and Initiative carry the active combat modifiers (U9): the changed stat in its own colour.
+    has('ac') && { key: 'ac', label: 'Armor Class', value: plain(v.ac), shown: shownOf(e, 'ac') },
     has('hp') && {
       key: 'hp',
       label: 'Hit Points',
       value: `${plain(v.hp)} / ${plain(v.hp_max)}`,
       note: typeof v.hp_temp === 'number' && v.hp_temp ? `+${v.hp_temp} temp` : undefined,
     },
-    has('initiative') && { key: 'initiative', label: 'Initiative', value: signed(v.initiative) },
+    has('initiative') && { key: 'initiative', label: 'Initiative', value: signed(v.initiative), shown: shownOf(e, 'initiative'), signed: true },
     has('prof_bonus') && { key: 'prof_bonus', label: 'Proficiency', value: signed(v.prof_bonus) },
-  ].filter((t): t is { key: string; label: string; value: string; note?: string } => !!t);
+  ];
+  const tiles = all.filter((t): t is Tile => !!t);
 
   return (
     <div data-home>
@@ -87,9 +92,23 @@ export function HomeSummary({ entity: e }: { entity: Entity }) {
       {tiles.length > 0 && (
         <dl className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {tiles.map((t) => (
-            <div key={t.key} className="card border-t-2 border-t-accent px-3 py-2 text-center" data-tile={t.key}>
+            <div
+              key={t.key}
+              className={`card border-t-2 px-3 py-2 text-center ${t.shown ? 'border-changed bg-changed/10' : 'border-t-accent'}`}
+              data-tile={t.key}
+              data-changed={t.shown ? '' : undefined}
+              title={t.shown ? `Changed by active combat modifiers: ${shownHint(t.shown, t.signed)}` : undefined}
+            >
               <dt className="text-xs text-muted">{t.label}</dt>
-              <dd className="text-2xl font-semibold tabular-nums">{t.value}</dd>
+              <dd className={`text-2xl font-semibold tabular-nums ${t.shown ? 'text-changed' : ''}`} data-tile-value>
+                {t.shown ? shownNumber(t.shown, t.signed) : t.value}
+                {t.shown && t.shown.dice.length > 0 && <span className="text-base"> {t.shown.dice.join(' ')}</span>}
+              </dd>
+              {t.shown && (
+                <dd>
+                  <ShownMods shown={t.shown} signed={t.signed} />
+                </dd>
+              )}
               {t.note && <dd className="text-xs text-muted">{t.note}</dd>}
             </div>
           ))}

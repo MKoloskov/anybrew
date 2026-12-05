@@ -7,6 +7,8 @@ import { trpc, type Out, type System } from '../trpc';
 import { Pips } from './EntityEditor';
 import { EmptyState } from './Icons';
 import type { ListRow } from './Lists';
+import { shownHint, shownNumber } from '../shown-stat';
+import { ShownInline } from './ShownStat';
 import { entityMark } from './Visibility';
 
 // The DM summary table of the Characters page (task D2, PLAN 4.6). One row per character the page's
@@ -197,10 +199,16 @@ function TableCell({ at, column, cell, label, save }: CellProps) {
   let editor: React.ReactNode;
   switch (column.type) {
     case 'computed': {
-      const shown = value === null || value === undefined ? '–' : column.signed && typeof value === 'number' && value >= 0 ? `+${value}` : String(value);
-      editor = (
+      const text = value === null || value === undefined ? '–' : column.signed && typeof value === 'number' && value >= 0 ? `+${value}` : String(value);
+      // A stat changed by active combat modifiers (U9): the changed value, in its colour.
+      editor = cell.shown ? (
+        <output className="block px-1 text-center font-semibold whitespace-nowrap text-changed" title={`Changed by active combat modifiers: ${shownHint(cell.shown, column.signed)}`} data-changed>
+          {shownNumber(cell.shown, column.signed)}
+          {cell.shown.dice.length > 0 && ` ${cell.shown.dice.join(' ')}`}
+        </output>
+      ) : (
         <output className="block px-1 text-center font-semibold text-muted" title="Worked out automatically">
-          {shown}
+          {text}
         </output>
       );
       break;
@@ -277,7 +285,18 @@ function TableCell({ at, column, cell, label, save }: CellProps) {
       title={state.status === 'failed' ? `Not saved: ${state.message}` : undefined}
       className={`relative border-b border-line px-1 py-0.5 ${state.status === 'failed' ? 'outline-2 -outline-offset-2 outline-red-600 dark:outline-red-400' : ''}`}
     >
-      {editor}
+      {/* A stored number that active combat modifiers change (U9): the cell edits the stored value, the changed one stands beside it. */}
+      {cell.shown && column.type !== 'computed' ? (
+        <span className="flex items-center gap-1">
+          {editor}
+          <span className="text-muted" aria-hidden>
+            →
+          </span>
+          <ShownInline shown={cell.shown} className="pr-1" />
+        </span>
+      ) : (
+        editor
+      )}
       {state.status === 'saving' && <span className="absolute top-0.5 right-0.5 size-1.5 animate-pulse rounded-full bg-accent" aria-label="Saving" />}
       {state.status === 'failed' && (
         <span className="sr-only" role="alert">

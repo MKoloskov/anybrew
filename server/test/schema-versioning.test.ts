@@ -444,6 +444,55 @@ describe('version 2: the Date of a session log becomes a day (task U13)', () => 
   });
 });
 
+describe('schema version 3 (U9): combat modifiers become rows, Attacks gets the column Range', () => {
+  it('converts the stored values and the history of a character, and leaves a converted System alone', async () => {
+    // The entry is found by what it does: its number may change when the wave is put together.
+    const entry = realMigrations.find((m) => m.ops.some((op) => op.op === 'convert' && op.id === 'combat_modifiers'))!;
+    expect(entry.ops).toMatchObject([
+      { op: 'convert', type: 'character', id: 'combat_modifiers', to: 'modifiers' },
+      { op: 'convert', type: 'character', id: 'attacks', to: 'table' },
+    ]);
+    schemaMigrations.push(...realMigrations);
+    const w = await world(['alice']);
+    const make = async (name: string, values: Record<string, unknown>) => {
+      const { id } = await w.players.alice!.entity.create({ systemId: w.systemId, typeKey: 'character', name });
+      w.db.update(entities).set({ values }).where(eq(entities.id, id)).run();
+      return id;
+    };
+    const old = await make('Old', {
+      ac: 14,
+      combat_modifiers: ['Bless +1d4', 'Cover, half'],
+      attacks: { columns: ['Attack', 'Bonus', 'Damage', 'Notes'], rows: [['Dagger', '+5', '1d4+2', 'Light']] },
+    });
+    const plain = await make('Plain', { ac: 11 });
+    w.db.insert(changes).values({ systemId: w.systemId, entityId: old, target: 'field', key: 'combat_modifiers', oldValue: ['Bless +1d4'], newValue: ['Bless +1d4', 'Cover, half'], userId: w.dm.userId(), at: 1 }).run();
+    w.db.update(systems).set({ schemaVersion: entry.version - 1 }).where(eq(systems.id, w.systemId)).run();
+    const row = (id: string) => w.db.select().from(entities).where(eq(entities.id, id)).get()!;
+
+    expect(migrateSchemas(w.db).migrated).toEqual([w.systemId]);
+    const bless = { id: 'm1', name: 'Bless +1d4', target: null, kind: 'add', value: '', active: false };
+    const cover = { id: 'm2', name: 'Cover, half', target: null, kind: 'add', value: '', active: false };
+    expect(row(old).values).toEqual({
+      ac: 14,
+      combat_modifiers: [bless, cover],
+      attacks: { columns: ['Attack', 'Bonus', 'Damage', 'Range', 'Notes'], rows: [['Dagger', '+5', '1d4+2', '', 'Light']] },
+    });
+    expect(row(plain).values).toEqual({ ac: 11 });
+    // A converted line changes no stat until it gets a target and is ticked.
+    const sheet = await w.players.alice!.entity.get({ id: old });
+    expect(sheet.combat).toEqual({ stats: {}, attacks: [], broken: [] });
+    // The history has the new shape, so an undo writes a value that fits the field.
+    const logged = (await w.dm.entity.history({ id: old })).find((c) => c.key === 'combat_modifiers')!;
+    expect([logged.oldValue, logged.newValue]).toEqual([[bless], [bless, cover]]);
+    await w.dm.entity.revert({ changeId: logged.id });
+    expect(row(old).values.combat_modifiers).toEqual([bless]);
+    // The owner works with the converted rows like with new ones.
+    await w.players.alice!.combat.setActive({ id: old, modifierId: 'm1', active: true });
+    expect(migrateSchemas(w.db).migrated).toEqual([]);
+    expect(row(old).values.combat_modifiers).toEqual([{ ...bless, active: true }]);
+  });
+});
+
 /** The entity values of a database file, read without opening it as the app would (which would migrate it). */
 function openDbReadOnly(file: string): string {
   const db = new Database(file, { readonly: true });

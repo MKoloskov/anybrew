@@ -320,7 +320,7 @@ export function afterMutation(db: DB, path: string, was: Before | null, result: 
       if (request) hub.requests(request.systemId, request.playerId);
     } else if (area === 'progression') {
       if (was.entityId) hub.entity(was.entityId);
-    } else if (area === 'system' || area === 'spellView' || area === 'auth') {
+    } else if (area === 'system' || area === 'spellView' || area === 'auth' || path === 'combat.setConditionList') {
       // A logout, a new password, a removal from the System: those connections end here.
       hub.checkSessions();
       // Settings, people, campaigns and parties change what everyone receives. Joining answers with the System joined.
