@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Test plan
 
-Last updated: 2026-12-04 (the owner closed every older check; the checks of wave 3, round A, added).
+Last updated: 2026-12-05 (the checks of wave 3, round B, added above those of round A).
 The owner's checks of what is built: what to do in the app, and what should happen. Automated tests already cover each of these; this list is for the owner's own eyes and hands.
 
 ## How to use it
@@ -15,6 +15,72 @@ The owner's checks of what is built: what to do in the app, and what should happ
 ## Open checks
 
 The checks of wave 3 are below. Everything older was closed by the owner on 2026-12-04; a fault met later becomes a task in `TODOs.md`.
+
+## Wave 3, round B (in `wave-3` since 2026-12-05, not in `main` and not on the site)
+
+To open the wave on the PC: stop the app, `git switch wave-3`, `npm install`, `npm run dev:copy -- --fresh`, open http://localhost:5174. The mock-ups are in `website docs/mockups` and at https://claude.ai/artifact/3BBBXkAZNgCJirbXCrbmVV. Each flow's own report, with every decision it took, is on its run page (the links are in the chat of 2026-12-04); the decisions below are those put into the prompts.
+
+### U14 — giving a character to a player
+
+- [ ] Open a character as the DM, in Read mode: Owner is the first thing on Home, on Basic Info and on Stats. Choose a player there without pressing Edit; the choice stays after a reload.
+- [ ] People tab: under that player the character is listed. "Take back": it leaves the list. "Give a character…": find one by name, give it.
+- [ ] Give a character that another player owns: the app asks once before it moves.
+- [ ] Characters page: the filter "No owner" shows only characters without an owner; "Give to…" on a card gives one without opening the sheet.
+- [ ] Make a new character and choose its owner in the form.
+- [ ] Make a player invite link that carries a character. Open the link in a private window: the page does not name the character. Join: the new account owns the character.
+- [ ] As a player whose character was taken back while their page was open: the sheet goes away by itself.
+
+Decided: giving a character never changes who else may see it; if the new owner could not see their own character, the DM is told at that moment. The invite page does not name the character.
+
+### U5 — Preview
+
+- [ ] Open the Preview page of a character as the DM and compare it with the mock-up.
+- [ ] "Preview fields…": tick Public title, Gender and Player name; untick Race.
+- [ ] As the character's player: write a Public title on the sheet; open a picture of the gallery and mark "Show on Preview"; a fourth mark is refused.
+- [ ] As another player of the same campaign: the Preview shows the title, the gender, the player's name and the marked pictures, and no Race. Untick "extra pictures" as the DM: the pictures are gone for them.
+- [ ] Tick "Class and level": the other player sees a text such as "Wizard 5" and cannot open the class from it.
+
+Decided: Allegiance, Race, Open Character History and extra pictures start ticked, Class and level unticked; the panel is on the Preview page of any character.
+
+### U9 — Combat
+
+- [ ] Open Combat as the DM and compare it with the mock-up.
+- [ ] In Edit add a modifier "Mage Armor": target Armor Class, "set the base", value `13 + DEX`. Add "Bless": target attacks and saves, "add", value `+1d4`.
+- [ ] As the character's player, in Read mode: tick Mage Armor Active. Armor Class changes value and colour, with the base beside it, on Combat, on Home and on Stats; untick: it is back.
+- [ ] Tick Bless: "+1d4" stands beside the saves and attack bonuses; the numbers do not change.
+- [ ] Damage 5, Heal 3, Temp 4, then Damage 6: the temporary points go first.
+- [ ] Tick a condition; as the DM add a condition of your own to the list.
+- [ ] As the DM, the summary table shows the changed Armor Class.
+
+Decided: with two active "set the base" modifiers on one stat the higher result counts; old modifier lines became rows without a target, not active. Open in `PLAN.md` 15.6: the final list of targets.
+
+### U12 — Spells Known and Memorization
+
+- [ ] Open a class on the Rules tab as the DM: "Spells prepared" holds a formula (Wizard: INT modifier + class level). Change it and see "Can memorize" follow on a character.
+- [ ] As the player of a caster: Spells Known is the full list; tick "Today" up to the limit; one more is refused with a message.
+- [ ] Memorization: the ticked spells are listed. Cast one into its own circle and once into a higher one: the slots show its name. Cast until no slot is free: Cast is refused.
+- [ ] "Regain" frees one slot. "New day" frees all and keeps the list. "Clear the list" empties it.
+- [ ] As the DM set an own number on that character: it wins over the formula.
+- [ ] A class set to "does not prepare": all its known spells are on Memorization, without ticks.
+
+Decided: several classes have one limit each, counted by the spell's Source (Claude's reading, yours to overrule); a class whose name the app does not know starts without a limit and says so.
+
+### U13 — Progression History by date
+
+- [ ] Open a session log: Date is a date field. Old logs kept their dates; one whose date could not be read has "Date as written: …" on top of its summary.
+- [ ] Give two logs of a campaign dates around today, then add a feature to a character of that campaign: the entry is under the log with the latest date not after today.
+- [ ] Change the date of a log: the entry moves by itself.
+- [ ] Set a session by hand on an entry: marked "by hand". "Back to auto": it returns.
+- [ ] As a player, with a log players cannot see yet: the group shows its number and date, no title and no link.
+
+### C8 — limited uses and rests
+
+- [ ] On a feature set Uses 3 and Recharge "Short rest"; on another Uses `prof_bonus` and "Long rest".
+- [ ] As the player of a character with both, in Read mode: use two of the first and one of the second; a fourth use of the first is refused.
+- [ ] "Short rest": the first is full again, the second is not. "Long rest": both are.
+- [ ] As the DM: History has the rest as one change; undo it and the counts are back. Set an own maximum of 5 on the first for this character.
+
+Decided: a rest resets ability counters only. Hit points and hit dice stay with Combat, spell slots with "New day". Home (U6, next round) puts the buttons together.
 
 ## Wave 3, round A (in `wave-3` since 2026-12-04, not in `main` and not on the site)
 

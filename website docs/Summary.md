@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Summary
 
-Last updated: 2026-12-04. The app is hosted at https://anybrew.quest and people use it; since this day the site is the master of the data and the owner's PC holds nightly copies. All of wave 2 and the deployment are in `main`. The owner closed every open check. Round A of wave 3 is built and in the branch `wave-3`, not in `main` and not on the site: the security review with its fixes, class abilities taken by hand, live updates, the DM summary table and three small tasks; the owner's checks are in `Test-plan.md`. The security fixes also wait on their own branch to go to the site ahead of the wave. The sheet pages Preview, Home, Spells Known with Memorization, Combat and Progression History are designed with the owner and planned (`PLAN.md` section 15), not built. A commit is offered after each Summary update.
+Last updated: 2026-12-05. The app is hosted at https://anybrew.quest and people use it; since this day the site is the master of the data and the owner's PC holds nightly copies. All of wave 2 and the deployment are in `main`. The owner closed every open check. Rounds A and B of wave 3 are built and in the branch `wave-3`, not in `main` and not on the site: the security review with its fixes, class abilities taken by hand, live updates, the DM summary table; and the owner's designed sheet pages Preview, Combat, Spells Known with Memorization and Progression History by date, giving a character to a player, and limited uses with rests. The owner's checks are in `Test-plan.md`. The security fixes also wait on their own branch to go to the site ahead of the wave. Home (U6) is designed and comes in round C. A commit is offered after each Summary update.
 A short picture of the project as it stands. The full plan and every decision are in `PLAN.md`; open work is in `TODOs.md`; the full plan of class abilities and handbooks is in `Class-abilities-plan.md`; the decisions on process and infrastructure are in `Teuz_plan.md`; how to run the app is in `..\README.md`.
 
 ## What it is
@@ -189,8 +189,15 @@ Missing: a backup to storage off both the server and the PC (F2, put off by the 
   - **Class abilities:** the automatic "from class" rows are gone. The DM adds abilities from an Add panel, one or all up to the character's level; each is logged with the class and the level gained. Only the DM adds and removes features on a character.
   - **Live updates:** an open page hears within seconds that something it shows has changed and asks for it again through the usual filtered calls; the connection itself carries no content. Without a connection the 10-second refresh stays.
   - **DM summary table:** a switch "Cards / Table" on the Characters page; the DM picks the columns, and each cell is the field itself, saved and logged as on the sheet.
-- **Round B:** choices inside an ability (C7), limited uses with rest buttons (C8), saved views and bulk actions of the DM table (D3, D4).
-- **Round C:** handbooks (M4).
+- **Round B, built 2026-12-05 by six cloud flows, in `wave-3`** (the owner put the designed sheet pages ahead of all else, `PLAN.md` section 15): with all six merged, 481 server tests and 55 browser tests pass.
+  - **Giving a character (U14):** Owner is the first field of Home, Basic Info and Stats, changed by the DM in Read mode; the People tab lists each player's characters with "Give a character…" and "Take back"; the Characters page has "No owner" and "Give to…"; an invite link may carry a character.
+  - **Preview (U5):** the DM chooses once for the System which fields other players receive of every character; new Public title, Gender and up to 3 marked gallery pictures.
+  - **Combat (U9):** conditions, exhaustion, concentration, defences, Damage / Heal / Temp; combat modifiers with a target that, while active, change the shown stat everywhere, in a colour of its own. Stored values stay as they are.
+  - **Spells Known and Memorization (U12):** the full list with a "Today" tick against a limit that comes from the class's "Spells prepared" formula; a second page where spells are cast into slots, with upcast, Regain and "New day".
+  - **Progression History (U13):** the Date of a session log is a real date, and an entry shows the session whose date is the latest on or before its own.
+  - **Limited uses (C8):** Uses and Recharge on a feature, a counter on the character, "Short rest" and "Long rest".
+- **Round C, next:** the Home page by the owner's design (U6), choices inside an ability (C7), saved views and bulk actions of the DM table (D3, D4).
+- **Round D:** handbooks (M4).
 - **On the PC, next to the wave:** the release workflow (F16) before the wave is put on the site, because the wave brings table migrations and the site's database is the master; then Alternate Wizard again in the version 2 class file (C9), and the "2014 …" classes (C10), both on the site's data.
 - The security fixes do not wait for the wave: they are on the branch `f6-security-fixes`, made from `main` and green on CI, and go to the site on the owner's word.
 
