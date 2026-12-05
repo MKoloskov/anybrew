@@ -170,14 +170,15 @@ export function CharacterList({ system, view = 'cards' }: { system: System; view
         )}
         {canCreate && (
           <form
-            className="flex gap-2"
+            // Wraps on a phone: with the owner choice of the DM the form is wider than a phone screen.
+            className="flex max-w-full flex-wrap gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               if (name.trim())
                 create.mutate({ systemId: system.id, typeKey: 'character', name, campaignIds: chosenCampaign ? [chosenCampaign.id] : [], ownerId: isDm && newOwner ? newOwner : null });
             }}
           >
-            <input className="input w-48" placeholder="New character…" value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="input w-48 min-w-0" placeholder="New character…" value={name} onChange={(e) => setName(e.target.value)} />
             {isDm && <NewOwnerChoice system={system} value={newOwner} onChange={setNewOwner} />}
             <button className="btn btn-primary" disabled={!name.trim() || create.isPending}>
               Add
@@ -318,7 +319,7 @@ function CharacterCard({ system, row: e, bilingual }: CardProps) {
   // Only the DM receives who can see a character; one that players cannot see is tinted and outlined, with its chip.
   const secret = entityMark(system, e);
   return (
-    <li data-entity={e.name} className="flex flex-col">
+    <li data-entity={e.name} className="flex min-w-0 flex-col">
       <Link href={`/s/${system.id}/characters/${e.id}`} className={`card flex flex-1 flex-col overflow-hidden hover:border-accent ${secret ? 'secret' : ''}`}>
         <div className="portrait-frame aspect-square w-full bg-surface-2">
           {card?.portrait ? (

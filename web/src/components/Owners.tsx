@@ -98,7 +98,7 @@ export function GiveTo({ system, row }: { system: System; row: Character }) {
   // A controlled choice: when the DM says no to moving the character, it shows the owner it had.
   return (
     <select
-      className="input mt-1 w-full py-1 text-xs"
+      className="input mt-1 w-full min-w-0 py-1 text-xs"
       aria-label={`Give ${row.name} to`}
       data-give-to
       value={row.ownerId ?? ''}
