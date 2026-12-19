@@ -1,0 +1,102 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-4:refs/remotes/origin/wave-4 &&
+git checkout -b f31-table-saves origin/wave-4` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: the rows F31 (open) and F24 (in "Done") of `TODOs.md`; `TableInput` and what calls it in `web/src/components/EntityEditor.tsx`; how a field is saved (`entity.setField` in `server/src/routers/entity.ts`, and the mutation and its cache handling in the web app); `web/src/live.ts` (answers on their way must not undo a value just typed: read how D1 handled counters); `e2e/sheet.spec.ts` (the test that failed once: the last cell of the Proficiency Bonus table was empty on the server).
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks built, with their file names). The
+app is live at a public address with real accounts, so treat every rule about who may see what
+as a rule that real players will test.
+
+## Task F31: a table saves one request at a time, so no cell is lost
+The fault: every changed cell of a table field saves the whole table as its own request.
+F24 made each change build on the newest table in the browser, but two requests can still
+reach the server in the other order, and then the older table wins; and a cell typed just
+before leaving the page may not be sent at all.
+1. One save at a time per table field: while a save is on its way, later changes are kept
+   and sent as ONE next save (the newest table) when the answer is back. No change is
+   dropped, and the table shown never goes back to an older state while saves wait.
+2. A failed save: the error is shown as today, the newest table stays in the editor, and
+   the next change (or a retry you add) sends it again; a failure must not block the queue
+   for good.
+3. Leaving: when the editor goes away (another page of the sheet, Done, another entry, the
+   browser tab closed or reloaded) with a change not yet sent or not yet answered, it is
+   still sent. Inside the app, finish the queue; for a closed tab use what the browser
+   offers for a last request, as far as tRPC and the session cookie allow, and say what is
+   covered and what is not.
+4. Look whether other editors that save a whole value per change have the same fault (list
+   fields, the lists of combat modifiers and attacks, the class list, tick boxes of
+   "several of a fixed list"), and put them on the same mechanism where they do: one small
+   helper, not a copy per editor. Name each editor you looked at and what you found.
+5. The server side stays as it is unless you find that it must change; a version check on
+   the server ("this save was built on an older table") is NOT wanted now.
+
+## Tests
+A browser test that proves the order: with the save requests of one table held back by
+`page.route` so that the first answer arrives after the second request would have gone,
+type three cells quickly, release, reload, and find all three; and a second case that types
+a cell and at once opens another page of the sheet, then finds the cell saved. If the
+helper can be tested without a browser (a plain function with injected "send"), add a unit
+test for it where the web tests of the repository live; if the web workspace has no test
+runner, do not add one: test it through the browser test only, and say so. `e2e/sheet.spec.ts`
+must keep passing unchanged.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- A new file is named `e2e/w4-f31-table-saves.spec.ts`: it must sort after the `w3-…` files and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w3-c8-limited-uses.spec.ts` or `e2e/w3-d2-dm-table.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+
+## Rules
+- Work only on the branch `f31-table-saves`. Never commit or push to `main` or `wave-4`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, Class-abilities-plan.md, Security-review.md, the mock-ups, the flow prompts) or CLAUDE.md.
+- Database: none.
+- Other flows work at the same time: C7 (choices inside a class ability), D3/D4 (saved views and bulk actions of the DM table), F27 (limits on logins and uploads, server only) and U15 (the sticky bar "Search this character / Edit" on a phone, around line 690 of `EntityEditor.tsx`). You are F31 and share `EntityEditor.tsx` with U15: stay inside the table editor and your new helper file.
+  Keep your changes in shared files (`server/src/schemas/character.ts`,
+  `server/src/routers/entity.ts`, `server/src/router.ts`, `web/src/components/EntityEditor.tsx`,
+  `SheetPages.tsx`, `SheetViews.tsx`, `snapshot.json`, `server/src/db/schema.ts`, the security
+  test lists) small and local, and put new code into new files where you can, so the merge
+  stays simple.
+- Live updates exist (`server/src/live-updates.ts`, `web/src/live.ts`): a new query of yours
+  takes `refetchInterval: liveInterval` like its neighbours, and a new area of data is added to
+  `touches()` in `web/src/live.ts` so that open pages hear of its changes. Never send content
+  over the socket.
+- The security tests keep lists of every procedure and route (`server/test/security-*.test.ts`,
+  `server/test/security-world.ts`): a new procedure or route must be put on them, with its test
+  as a player who may not see or do the thing, or `npm test` fails.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`, `server/src/secrets.ts`, `server/src/mentions.ts`), not by hiding
+  things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm run lint`,
+  `npm test`, `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `F31:`, then `git push -u origin f31-table-saves`.
+  Do not open a pull request. Do not send push notifications.
+- After the push, write your final report also into the file `REPORT-F31.md` in the root of
+  the repository, commit it (`F31: report`) and push again. The coordinator reads it there
+  and removes it at the merge.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

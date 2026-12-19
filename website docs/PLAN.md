@@ -605,7 +605,7 @@ The rules are in `CLAUDE.md` (Rule 6 above all). The tasks, their rounds and the
 | Starting a flow | The `RemoteTrigger` tool. It is deferred: load it with `ToolSearch`, query `select:RemoteTrigger`. |
 | Cloud environment | `env_013vNneQBWL7WXCxCZNb3Qzv` ("Default") |
 | Model ids | `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`, `claude-fable-5-2`. Use the model of the task's row. |
-| GitHub CLI | `X:\Campaign Manager\tools\gh\bin\gh.exe`, with `GH_CONFIG_DIR` set to `X:\Campaign Manager\tools\gh-config` |
+| GitHub CLI | `X:\!Claude\tools\gh\bin\gh.exe`, with `GH_CONFIG_DIR` set to `X:\!Claude\tools\gh-config` (moved there on 2026-12-19, shared by all projects) |
 | Temporary files | `X:\Campaign Manager\tmp`. Never drive C: or D: (`CLAUDE.md` Rule 5). |
 
 What does not work, so do not try it again:

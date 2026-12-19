@@ -1,0 +1,114 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-4:refs/remotes/origin/wave-4 &&
+git checkout -b f27-limits origin/wave-4` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `website docs/Security-review.md` (points A and E are your task; read "In short" and the list of routes too); the rows F27 and F6 of `TODOs.md`; `server/src/auth.ts`, `server/src/routers/auth.ts`, `server/src/server.ts`, `server/src/security-headers.ts`, the upload routes (`server/src/files.ts`, `images.ts`, `login-pictures.ts`, `archive.ts`, the request pictures), `server/src/trpc.ts`, `deploy/compose.yml`, `deploy/Caddyfile`, `Dockerfile`, and the tests `server/test/security-*.test.ts` with `security-world.ts`.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks built, with their file names). The
+app is live at a public address with real accounts, so treat every rule about who may see what
+as a rule that real players will test.
+
+## Task F27: limits on logins, uploads and request sizes
+The app runs as one Node process behind Caddy (a second Docker container) for about 15
+accounts. Build the limits the security review asked for:
+1. Failed logins: at most 10 per login name and at most 10 per address in 15 minutes; then
+   the login answers "too many attempts, try again in N minutes" for that name or address
+   without checking the password, until the window has passed. A successful login clears
+   the count of its name. The same for joining with an invite link and for the first setup,
+   as far as they take a password or can be used to guess. Counting in memory is enough
+   (one process; a restart clears it): no table. A limit on a name lets an outsider lock a
+   known name out for 15 minutes by guessing; weigh that, keep it if you find nothing
+   simpler that is as safe, and say in the report what you chose and what a locked-out DM
+   does (the review's point C is about passwords and is not your task).
+2. The address: the server must know the visitor's address behind the proxy. Tell Fastify
+   to trust exactly the proxy in front of it, by a setting from the environment that
+   `deploy/compose.yml` sets for the site and that is off by default (on the PC there is no
+   proxy, and a header a visitor sends must then not be believed). Say what Caddy sends and
+   how you made sure a visitor cannot forge the address on the site.
+3. Point E: the login takes equally long for a name that exists and one that does not (the
+   password hash is checked against a fixed dummy hash for an unknown name).
+4. Uploads: a number of picture uploads per account per day, over all upload routes
+   together (choose the number generously for honest use, such as a DM filling galleries,
+   and name it); a refused upload says why. The login and the membership are checked before
+   a picture body is read, on every upload route (the review found the ZIP import reading
+   first; that one is fixed, check the others).
+5. Sizes: smaller body limits for tRPC calls and for link data, chosen from what the app
+   really sends (formatted texts and tables can be long: measure the largest honest call
+   in the tests' data and leave room), each named in the report. The limits are constants
+   in one place.
+6. `npm audit fix` for the ZIP package `fflate` only (no `--force`, no other upgrades);
+   say what `npm audit` reports before and after.
+Out of scope: points B, C, F, I and J of the review (other tasks), a content security
+policy, anything in the web app beyond showing the new refusals in the words the server
+sends.
+
+## Tests
+Server tests in a new file `server/test/limits.test.ts`, with a clock you can move instead
+of waiting: the tenth and the eleventh failed login by name and by address; the window
+passing; a success clearing the name; that a forged `X-Forwarded-For` is ignored without
+the setting and used with it; equal work for a known and an unknown name (assert that the
+hash check runs in both cases, not a measured time); the upload count per day and its
+reset; each upload route refusing a visitor before the body is read; the body limits. The
+existing tests log in many times: make sure the limits do not make them fail or slow, and
+that the browser tests (one worker, many logins as `dm` from one address, some with wrong
+passwords on purpose: read `e2e/phase0.spec.ts`) stay far below the limits.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- A new file is named `e2e/(no new browser test is expected; if you add one: w4-f27-limits.spec.ts)`: it must sort after the `w3-…` files and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w3-c8-limited-uses.spec.ts` or `e2e/w3-d2-dm-table.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+
+## Rules
+- Work only on the branch `f27-limits`. Never commit or push to `main` or `wave-4`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, Class-abilities-plan.md, Security-review.md, the mock-ups, the flow prompts) or CLAUDE.md.
+- Database: none: no table migration and no schema change.
+- Other flows work at the same time: C7 (choices inside a class ability), D3/D4 (saved views and bulk actions of the DM table), F31 (the table editor in `EntityEditor.tsx`) and U15 (the sticky search bar of the sheet on a phone). You are F27: the only flow that changes `server/src/server.ts`, `auth.ts`, `deploy/` and `package-lock.json`. The next round changes `server.ts` again (F30 splits the start from the set-up, F29 adds a content security policy), so keep your changes there small and in functions of their own.
+  Keep your changes in shared files (`server/src/schemas/character.ts`,
+  `server/src/routers/entity.ts`, `server/src/router.ts`, `web/src/components/EntityEditor.tsx`,
+  `SheetPages.tsx`, `SheetViews.tsx`, `snapshot.json`, `server/src/db/schema.ts`, the security
+  test lists) small and local, and put new code into new files where you can, so the merge
+  stays simple.
+- Live updates exist (`server/src/live-updates.ts`, `web/src/live.ts`): a new query of yours
+  takes `refetchInterval: liveInterval` like its neighbours, and a new area of data is added to
+  `touches()` in `web/src/live.ts` so that open pages hear of its changes. Never send content
+  over the socket.
+- The security tests keep lists of every procedure and route (`server/test/security-*.test.ts`,
+  `server/test/security-world.ts`): a new procedure or route must be put on them, with its test
+  as a player who may not see or do the thing, or `npm test` fails.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`, `server/src/secrets.ts`, `server/src/mentions.ts`), not by hiding
+  things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm run lint`,
+  `npm test`, `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `F27:`, then `git push -u origin f27-limits`.
+  Do not open a pull request. Do not send push notifications.
+- After the push, write your final report also into the file `REPORT-F27.md` in the root of
+  the repository, commit it (`F27: report`) and push again. The coordinator reads it there
+  and removes it at the merge.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

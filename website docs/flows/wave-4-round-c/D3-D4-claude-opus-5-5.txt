@@ -1,0 +1,111 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-4:refs/remotes/origin/wave-4 &&
+git checkout -b d3-dm-table-views origin/wave-4` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: `PLAN.md` section 4.6; the rows D2 and S2 of the "Done" table and the rows D3 and D4 of `TODOs.md`; `server/src/dm-table.ts`, `server/src/routers/dm-table.ts`, `web/src/components/DmTable.tsx`, `CharacterList.tsx` (the filters of the Characters page and the "Cards / Table" switch), the saved views of the spell table as the model for storing views (`server/src/spell-table.ts`, `server/src/routers/spell-view.ts`, `SpellTable.tsx`), `setField` in `server/src/routers/entity.ts`, `server/src/combat.ts` (Conditions), `server/test/dm-table.test.ts` and `e2e/w3-d2-dm-table.spec.ts`.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks built, with their file names). The
+app is live at a public address with real accounts, so treat every rule about who may see what
+as a rule that real players will test.
+
+## Task D3/D4: saved views and bulk actions of the DM summary table
+Today the DM table has one choice of columns for the System. Build, in this commit order so
+that the first part stands alone if the second runs into trouble:
+
+D3, saved views.
+1. A view is a name, the columns in their order, and the rows: the filters of the Characters
+   page as they stand (the kind tab, the ticked tags, the campaign, "No owner"; not the name
+   search). The DM saves the current table as a new view, renames, overwrites and deletes
+   views. They are kept in the settings of the System like the spell views, are for all DMs
+   of the System, and travel with the export and both imports. Three start views are offered
+   while none is saved: "Combat", "Travel", "Downtime", each with fitting columns chosen from
+   the fields that exist (name which).
+2. Choosing a view sets the columns and the filters; the view last used is remembered in the
+   browser. Changing columns or filters afterwards shows the view as changed, with "Save".
+   The existing single choice of columns stays as the table without a view.
+3. Only the DM: a player has none of it, and the server refuses the calls.
+
+D4, bulk actions.
+4. A tick box per row and one for all rows shown. With rows ticked, a bar: choose one of the
+   table's columns and an action. For a number or a pool: "set to" a value, or "change by" a
+   delta (−8 on hit points); a pool's current value stays within 0 and its maximum as the
+   field does today. For a tick box: set or clear. For a choice or short text: set. For a
+   field of several fixed options (Conditions): add one option or remove one. Computed
+   fields are not offered.
+5. One server procedure, DM only. It is applied to every ticked character that has the field
+   (a character without the field's module is skipped and counted), each through the same
+   code as `entity.setField` with its own change log entry, so History of each character
+   shows it and can undo it. All of it in one transaction: either every character is
+   changed or none. The answer says how many were changed and how many skipped; the bar shows
+   it.
+6. Open sheets follow through the live notices, as they do for a single cell.
+Out of scope: bulk actions on anything but the table's columns; views per DM.
+
+## Tests
+Server tests in `server/test/dm-table.test.ts` or a new file beside it: save, rename,
+overwrite and delete a view; a view with a column that no longer exists is read without
+it; views in the export and the copy import; every bulk action kind, the skip of a character
+without the field, the clamp of a pool, one failing value changes nobody, one change log
+entry per character and its undo; a player is refused everything and receives no view.
+Browser test: the DM saves a view "Combat", reloads and finds it, ticks two characters,
+takes 3 hit points from both, and one of the sheets shows the new value.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- A new file is named `e2e/w4-d3-dm-table-views.spec.ts`: it must sort after the `w3-…` files and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w3-c8-limited-uses.spec.ts` or `e2e/w3-d2-dm-table.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+
+## Rules
+- Work only on the branch `d3-dm-table-views`. Never commit or push to `main` or `wave-4`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, Class-abilities-plan.md, Security-review.md, the mock-ups, the flow prompts) or CLAUDE.md.
+- Database: no table migration and no schema change entry is expected: views are a value in the settings of the System.
+- Other flows work at the same time: C7 (choices inside a class ability: `class-abilities.ts`, `ClassAbilities.tsx`, the class file), F27 (limits on logins, uploads and request sizes: `server/src/auth.ts`, `server.ts`), F31 (the table editor `TableInput` in `EntityEditor.tsx` saves one request at a time; a cell of your table that holds a table field is not your concern) and U15 (the sticky search bar of the sheet on a phone). You are D3/D4 and meet none of them closely.
+  Keep your changes in shared files (`server/src/schemas/character.ts`,
+  `server/src/routers/entity.ts`, `server/src/router.ts`, `web/src/components/EntityEditor.tsx`,
+  `SheetPages.tsx`, `SheetViews.tsx`, `snapshot.json`, `server/src/db/schema.ts`, the security
+  test lists) small and local, and put new code into new files where you can, so the merge
+  stays simple.
+- Live updates exist (`server/src/live-updates.ts`, `web/src/live.ts`): a new query of yours
+  takes `refetchInterval: liveInterval` like its neighbours, and a new area of data is added to
+  `touches()` in `web/src/live.ts` so that open pages hear of its changes. Never send content
+  over the socket.
+- The security tests keep lists of every procedure and route (`server/test/security-*.test.ts`,
+  `server/test/security-world.ts`): a new procedure or route must be put on them, with its test
+  as a player who may not see or do the thing, or `npm test` fails.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`, `server/src/secrets.ts`, `server/src/mentions.ts`), not by hiding
+  things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm run lint`,
+  `npm test`, `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `D3/D4:`, then `git push -u origin d3-dm-table-views`.
+  Do not open a pull request. Do not send push notifications.
+- After the push, write your final report also into the file `REPORT-D3-D4.md` in the root of
+  the repository, commit it (`D3/D4: report`) and push again. The coordinator reads it there
+  and removes it at the merge.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

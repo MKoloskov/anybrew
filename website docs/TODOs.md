@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — TODOs
 
-Last updated: 2026-12-05 (wave 3, rounds A and B, is in `main` and on the site since 2026-12-05, deployed with the new release steps of F16; U6, the Home page, is in `main` since 2026-12-05, not deployed yet; the rest of round C is next: C7, D3 and D4; new: U15; new: F31; V12 is in `main`, not deployed yet).
+Last updated: 2026-12-20 (U6 and V12 are on the site since 2026-12-20, commit `e3501aa`; wave 4 is planned and started on the owner's word of that day: round C with C7, D3 and D4, F27, F31 and U15, then round D with M4, F29 and F30; the wave branch is `wave-4`; the leftover branches are deleted).
 The single list of open work for this project. Every new task goes here, not into other files.
 One exception (owner, 2026-11-27): the owner's checks of what is built are in `Test-plan.md`, with their steps. A new owner check goes there, not here; a fault found by a check becomes a task here.
 First filled from `PLAN.md`, the README and the Chronica import documents; the code itself was not audited, so a task marked "check" may turn out to be done.
@@ -41,21 +41,31 @@ The mock-ups of the designed pages: https://claude.ai/artifact/3BBBXkAZNgCJirbXC
 
 **Round B — done 2026-12-05:** six flows side by side (U5, U9, U12, U13, U14, C8), all merged into `wave-3`; the type check, lint, 481 server tests, the schema and migration checks and all 55 browser tests pass on the PC and on GitHub. Their rows are in "Done", their checks in `Test-plan.md`, their prompts in `website docs/flows/wave-3-round-b`, the mock-ups in `website docs/mockups`. The first start on 2026-12-04 stopped after three minutes: the account's 5-hour limit was used up; started again the next morning, all six pushed within half an hour. By hand at the merges: the table migration of U14 renumbered to 0013 after U13's 0012; the schema changes numbered 2 (U13, session date), 3 (U9, combat modifiers) and 4 (U12, "Can memorize"), with their tests; the joins in `entity.ts`, `EntityEditor.tsx` and the security lists. Before the merges a fault of the inventory was fixed that failed a browser test now and then (the open "This copy" form closed when its row was drawn anew).
 
-**Round C — three flows, next:**
+**Rounds C and D moved to wave 4 (2026-12-20).** U6 of round C was built ahead of the round on 2026-12-05 and is on the site with V12 since 2026-12-20. `wave-3` reached `main` by a rebase and was deleted; what was left of rounds C and D runs on the new wave branch `wave-4`, made from `main`.
+
+## Wave 4: choices, the DM table, limits, handbooks (planned and started 2026-12-20)
+
+On the owner's word of 2026-12-20: "step 0, then round C, then round D", without waiting for answers in between. Step 0, done that day: the PC's `main` brought up to GitHub; `main` (V12 and U6) deployed through the test site, the counts the same before and after (6 accounts, 6 memberships, 274 entries, 194 links, 433 logged changes); `wave-4` made; every leftover branch deleted on the PC and on GitHub, after all of them were saved into `X:\Campaign Manager\backups\branches-before-cleanup-2026-12-20.bundle`. The wave reaches `main`, and then the site, on the owner's word.
+
+**Round C — five flows side by side:**
 
 | Task | What | Model | Needs |
 |---|---|---|---|
-| U6 | Home page of the sheet by the owner's design. Done 2026-12-05, built ahead of the round in a cloud session with the owner; in `main`, not deployed. | Opus 5.5 (medium) | U9, U12, C8 |
 | C7 | Choices inside an ability: options, linked spells and feats. | Fable 5.2 | C6, C8 |
 | D3, D4 | Saved views and bulk actions of the DM table, one flow. | Opus 5.5 (medium) | D2 |
+| F27 | Limits on logins, uploads and request sizes, from the security review. | Fable 5.2 | F6 |
+| F31 | One save at a time per table, so no cell is lost. | Opus 5.5 (medium) | |
+| U15 | The sticky search bar of the sheet on a phone. | Sonnet 5.5 | |
 
-C7 and C8 both change the feature schema, the class file and the ability row on the sheet; C7 starts from the wave with C8 in it.
-
-**Round D — one flow, after round C:**
+**Round D — three flows, after round C is merged:**
 
 | Task | What | Model | Needs |
 |---|---|---|---|
 | M4 | Handbooks: the handbook page, the handbook file and its import. | Fable 5.2 | C6 to C8 |
+| F29 | Links in a new tab, a content security policy, always HTTPS, one answer in the translation import. | Opus 5.5 (medium) | F27 |
+| F30 | `/api/live` on the security lists; the server's start split from its set-up. | Sonnet 5.5 | F27 |
+
+F29 and F30 change the same server set-up as F27, so they start from the wave with F27 in it.
 
 **On the PC, by the coordinator, next to the wave:**
 - F26, done 2026-12-04: the site's data is copied to the PC.

@@ -1,0 +1,94 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-4:refs/remotes/origin/wave-4 &&
+git checkout -b u15-phone-search-bar origin/wave-4` (the migration check compares with origin/main). Read `CLAUDE.md`
+(Rule 6 is about you) and these parts first: the row U15 of `TODOs.md`; the sticky bar in `web/src/components/EntityEditor.tsx` (the `div` with `sticky top-0`, around line 690) and everything inside it (the search field, the match counter and its arrows, the Edit / Done button); `web/src/components/SheetPages.tsx` (the page menu, a drop-down on a phone, and the sheet header); `e2e/u3-sheet-pages.spec.ts` and `e2e/read-mode.spec.ts`, which use this bar.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks built, with their file names). The
+app is live at a public address with real accounts, so treat every rule about who may see what
+as a rule that real players will test.
+
+## Task U15: the sticky bar "Search this character / Edit" on a phone
+On a phone the bar with the sheet search and the Edit button sticks to the top and covers a
+large part of the screen while scrolling: its parts wrap onto several lines. It is used by
+every entity page, not only characters.
+1. Below the tablet width the bar is ONE line of at most 44 px while it sticks: the search
+   field takes the room that is left and shrinks, the match counter and arrows show only
+   while a search is typed, and Edit / Done stays reachable with its name (an icon alone is
+   not enough for the owner; a short label is). Whatever else sits in the bar today moves
+   out of the sticking part on a phone or under a single "more" control: decide, and name it.
+2. It must not cover the page menu drop-down or the header of the sheet when the page is at
+   the top, and a field focused by the search ("jump to the match") must not end up hidden
+   under the bar: give the scroll target the room of the bar.
+3. On wider screens nothing changes.
+4. Both colour modes, and Russian reading on (labels are longer).
+
+## Tests
+A browser test on a 390 px wide context: on a character sheet with enough content to
+scroll, after scrolling the bar is in view and its box is at most 44 px high; the Edit
+button can be pressed from there and Done likewise; a search with a match further down
+scrolls it into view below the bar, not under it (compare the boxes). The same height check
+on one entity page that is not a character (an item or a rule). On a 1280 px context the
+bar's height and content are as before (assert what the existing specs rely on). The
+existing specs that use the bar must keep passing; adjust them only if a name they look for
+had to change, and say so.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- A new file is named `e2e/w4-u15-phone-bar.spec.ts`: it must sort after the `w3-…` files and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w3-c8-limited-uses.spec.ts` or `e2e/w3-d2-dm-table.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Check that the existing specs still hold with your change (read the ones that touch the same
+  screen) and adjust them only where your task changes what they look at.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+
+## Rules
+- Work only on the branch `u15-phone-search-bar`. Never commit or push to `main` or `wave-4`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, Class-abilities-plan.md, Security-review.md, the mock-ups, the flow prompts) or CLAUDE.md.
+- Database: none.
+- Other flows work at the same time: C7 (choices inside a class ability), D3/D4 (saved views and bulk actions of the DM table), F27 (limits on logins and uploads, server only) and F31 (the table editor `TableInput` in `EntityEditor.tsx` saves one request at a time). You are U15 and share `EntityEditor.tsx` with F31: stay inside the bar and its styles.
+  Keep your changes in shared files (`server/src/schemas/character.ts`,
+  `server/src/routers/entity.ts`, `server/src/router.ts`, `web/src/components/EntityEditor.tsx`,
+  `SheetPages.tsx`, `SheetViews.tsx`, `snapshot.json`, `server/src/db/schema.ts`, the security
+  test lists) small and local, and put new code into new files where you can, so the merge
+  stays simple.
+- Live updates exist (`server/src/live-updates.ts`, `web/src/live.ts`): a new query of yours
+  takes `refetchInterval: liveInterval` like its neighbours, and a new area of data is added to
+  `touches()` in `web/src/live.ts` so that open pages hear of its changes. Never send content
+  over the socket.
+- The security tests keep lists of every procedure and route (`server/test/security-*.test.ts`,
+  `server/test/security-world.ts`): a new procedure or route must be put on them, with its test
+  as a player who may not see or do the thing, or `npm test` fails.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`, `server/src/secrets.ts`, `server/src/mentions.ts`), not by hiding
+  things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm run lint`,
+  `npm test`, `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `U15:`, then `git push -u origin u15-phone-search-bar`.
+  Do not open a pull request. Do not send push notifications.
+- After the push, write your final report also into the file `REPORT-U15.md` in the root of
+  the repository, commit it (`U15: report`) and push again. The coordinator reads it there
+  and removes it at the merge.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.
