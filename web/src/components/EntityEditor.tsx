@@ -689,9 +689,10 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
         </>
       )}
 
-      <div className="sticky top-0 z-10 -mx-1 mb-4 flex flex-wrap items-center gap-2 bg-bg/95 px-1 py-2 text-sm">
+      <div className="sticky top-0 z-10 -mx-1 mb-4 flex flex-wrap items-center gap-2 bg-bg/95 px-1 py-2 text-sm max-md:h-11 max-md:flex-nowrap max-md:py-1" data-search-bar>
+        {/* Below the tablet width the bar is one line of 44 px: the field takes what is left, the counter and arrows show only while a search is typed. */}
         <input
-          className="input max-w-xs"
+          className="input max-w-xs max-md:min-w-0 max-md:flex-1"
           type="search"
           placeholder={`Search this ${noun}…`}
           aria-label={`Search this ${noun}`}
@@ -704,17 +705,19 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
         />
         {q && (
           <>
-            <span className="muted">
+            <span className="muted max-md:shrink-0 max-md:whitespace-nowrap">
               {matchCount ? `${matchCount} found` : sheet && otherMatches ? 'Nothing on this page' : 'Nothing found'}
-              {sheet && otherMatches > 0 && ` · ${otherMatches} on other pages`}
+              {sheet && otherMatches > 0 && <span className="max-md:hidden">{` · ${otherMatches} on other pages`}</span>}
             </span>
             {matchCount > 1 && (
               <>
-                <button className="btn px-2 py-0.5 text-xs" onClick={() => setStep(step - 1)}>
-                  Previous
+                <button className="btn px-2 py-0.5 text-xs max-md:shrink-0" aria-label="Previous" onClick={() => setStep(step - 1)}>
+                  <span aria-hidden className="md:hidden">↑</span>
+                  <span className="max-md:hidden">Previous</span>
                 </button>
-                <button className="btn px-2 py-0.5 text-xs" onClick={() => setStep(step + 1)}>
-                  Next
+                <button className="btn px-2 py-0.5 text-xs max-md:shrink-0" aria-label="Next" onClick={() => setStep(step + 1)}>
+                  <span aria-hidden className="md:hidden">↓</span>
+                  <span className="max-md:hidden">Next</span>
                 </button>
               </>
             )}
@@ -722,7 +725,7 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
         )}
         {canChange && (
           <button
-            className={`btn ml-auto ${editing ? 'btn-primary' : ''}`}
+            className={`btn ml-auto max-md:shrink-0 ${editing ? 'btn-primary' : ''}`}
             aria-pressed={editing}
             title={editing ? 'Back to reading' : `Change this ${noun}`}
             onClick={() => setEditing(!editing)}

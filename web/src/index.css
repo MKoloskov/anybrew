@@ -188,6 +188,10 @@
 }
 
 /* Sheet search: every match is tinted, the one the view jumped to gets a ring. */
+/* A match that the search jumps to keeps the room of the sticky search bar (44 px on a phone) above it. */
+[data-match] {
+  scroll-margin-block: 4rem;
+}
 .match-target[data-match] {
   background-color: rgb(253 224 71 / 0.35);
 }
