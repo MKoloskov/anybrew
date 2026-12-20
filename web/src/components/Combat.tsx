@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { liveInterval } from '../live';
+import { saveField, useNewest } from '../save-in-order';
 import { trpc, type Entity } from '../trpc';
 import { hasField } from './SheetViews';
 import { shownHint, shownNumber, shownOf, type Shown } from '../shown-stat';
@@ -122,7 +123,8 @@ export function CombatPage({ entity: e, systemId, onChanged }: PageProps) {
   const v = e.values;
   const has = (id: string) => hasField(e, id);
   const can = (id: string) => e.editableFields.includes(id);
-  const save = (fieldId: string, value: unknown) => setField.mutate({ id: e.id, fieldId, value });
+  // One save at a time per field, as in Edit (F31): quick presses on the same counter arrive in order.
+  const save = (fieldId: string, value: unknown) => saveField(e.id, fieldId, setField.mutateAsync)(value);
   const error = setField.error ?? hpChange.error ?? setActive.error;
 
   type TileSpec = { id: string; label: string; signed?: boolean; unit?: string };
@@ -482,20 +484,11 @@ type InputProps = { field: Field; value: unknown; broken: string[]; disabled: bo
  * here, so a second change made before the first save came back does not undo the first.
  */
 export function ModifiersInput({ field, value: stored, broken, disabled, reading, onSave: send }: InputProps) {
-  const [rows, setRows] = useState(() => modifiersOf(stored));
-  const awaited = useRef<{ json: string; at: number } | null>(null);
-  const storedJson = JSON.stringify(modifiersOf(stored));
-  useEffect(() => {
-    const a = awaited.current;
-    if (a && storedJson !== a.json && Date.now() - a.at < 5000) return;
-    awaited.current = null;
-    setRows(JSON.parse(storedJson) as Modifier[]);
-  }, [storedJson]);
-  const save = (next: Modifier[]) => {
-    awaited.current = { json: JSON.stringify(next), at: Date.now() };
-    setRows(next);
-    send(next.length ? next : null);
-  };
+  // Each change builds on the rows here and is saved one at a time; an older answer of the server does not
+  // move the rows back while saves wait (F31, save-in-order.ts).
+  const [own, saveOwn] = useNewest<unknown>(send, stored);
+  const rows = modifiersOf(own);
+  const save = (next: Modifier[]) => saveOwn(next.length ? next : null);
   const targets = field.options ?? [];
   if (reading || disabled)
     return <ModifierList modifiers={rows} targets={targets} broken={broken} canTick={!disabled} onTick={(id, active) => save(rows.map((m) => (m.id === id ? { ...m, active } : m)))} />;

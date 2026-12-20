@@ -33,6 +33,7 @@ import { SeveralInput, severalText } from './SeveralInput';
 import { MentionedIn } from './Mentions';
 import { RichTextEditor, RichTextView } from './RichText';
 import { TalentTree, talentText, type Picks, type TalentData } from './TalentTree';
+import { newestOf, saveField, useNewest } from '../save-in-order';
 
 type Props = {
   entityId: string;
@@ -314,7 +315,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
     const editable = e.editableFields.includes(node.id);
     // In Read mode only counters (tick boxes, pips, pools) and talent picks stay usable.
     const disabled = !editable || (!editing && !COUNTERS.has(node.type));
-    const onSave = (next: unknown) => setField.mutate({ id: e.id, fieldId: node.id, value: next });
+    // One save at a time per field, the newest change last (F31, save-in-order.ts).
+    const onSave = saveField(e.id, node.id, setField.mutateAsync);
     if (node.type === 'talents')
       return (
         <TalentTree
@@ -322,7 +324,7 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
           picks={(e.values[`${node.id}_taken`] as Picks | undefined) ?? {}}
           canPick={e.editableFields.includes(`${node.id}_taken`)}
           canLoad={isDm && editing}
-          onPicks={(picks) => setField.mutate({ id: e.id, fieldId: `${node.id}_taken`, value: picks })}
+          onPicks={saveField(e.id, `${node.id}_taken`, setField.mutateAsync)}
           onLoad={(markdown) => importTalents.mutate({ id: e.id, markdown })}
           loadMessage={talentMessage}
         />
@@ -1034,7 +1036,8 @@ function FieldInput({ field, value, disabled, reading, onSave, suggestions, show
     if (type === 'select') return <span className="block py-1 text-sm">{field.options?.find((o) => o.value === value)?.label ?? (asText || '–')}</span>;
     if (type === 'multiselect') return <span className="block py-1 text-sm" data-several={field.id}>{severalText(field, value) || '–'}</span>;
     if (type === 'richtext') return asText ? <RichTextView html={asText} glossary /> : <p className="text-sm text-muted">–</p>;
-    if (type === 'table') return <TableView value={value as TableValue | null} />;
+    // Done pressed just after a change: the table shows the change while it is still being saved (F31).
+    if (type === 'table') return <TableView value={newestOf(onSave, value) as TableValue | null} />;
     if (type === 'list' && Array.isArray(value))
       return (
         <ul className="list-disc pl-5 text-sm">
@@ -1274,23 +1277,11 @@ type TableValue = { columns: string[]; rows: string[][] };
 
 /** A free table. A cell is saved when it loses focus; rows and columns are added and removed with the buttons. */
 function TableInput({ value: stored, columns: start, disabled, onSave: send }: { value: TableValue | null; columns?: string[]; disabled: boolean; onSave: (value: unknown) => void }) {
-  // Every change saves the whole table. A change builds on the table as it is here, not as the server last
-  // sent it: otherwise a second cell typed before the first save has come back would undo the first (F24).
-  // While a save is awaited, an older table from the server is not taken; after five seconds it is, so a
-  // refused save does not hold the table back for good.
-  const [value, setValue] = useState(stored);
-  const awaited = useRef<{ json: string; at: number } | null>(null);
-  useEffect(() => {
-    const a = awaited.current;
-    if (a && JSON.stringify(stored) !== a.json && Date.now() - a.at < 5000) return;
-    awaited.current = null;
-    setValue(stored);
-  }, [stored]);
-  const onSave = (next: TableValue | null) => {
-    awaited.current = { json: JSON.stringify(next), at: Date.now() };
-    setValue(next);
-    send(next);
-  };
+  // Every change saves the whole table, built on the table as it is here (F24), one save at a time (F31,
+  // save-in-order.ts): changes made while a save is on its way leave together when it is answered, and
+  // the server's older table is not taken meanwhile. A cell still being typed in is kept as a draft, so it
+  // is saved also when the editor goes away or the tab closes before the cell loses focus.
+  const [value, onSave, draft] = useNewest<TableValue | null>(send, stored);
   if (!value && disabled) return <span className="text-sm text-muted">no table</span>;
   if (!value)
     return (
@@ -1299,9 +1290,16 @@ function TableInput({ value: stored, columns: start, disabled, onSave: send }: {
       </button>
     );
   const { columns, rows } = value;
-  const setHeading = (c: number, text: string) => text !== columns[c] && onSave({ columns: columns.map((x, i) => (i === c ? text : x)), rows });
-  const setCell = (r: number, c: number, text: string) =>
-    text !== rows[r]![c] && onSave({ columns, rows: rows.map((row, i) => (i === r ? row.map((x, j) => (j === c ? text : x)) : row)) });
+  const withHeading = (c: number, text: string) => ({ columns: columns.map((x, i) => (i === c ? text : x)), rows });
+  const withCell = (r: number, c: number, text: string) => ({ columns, rows: rows.map((row, i) => (i === r ? row.map((x, j) => (j === c ? text : x)) : row)) });
+  const setHeading = (c: number, text: string) => {
+    draft(undefined);
+    if (text !== columns[c]) onSave(withHeading(c, text));
+  };
+  const setCell = (r: number, c: number, text: string) => {
+    draft(undefined);
+    if (text !== rows[r]![c]) onSave(withCell(r, c, text));
+  };
   const cellClass = 'input rounded-none border-0 px-2 py-1';
   return (
     <div>
@@ -1316,6 +1314,7 @@ function TableInput({ value: stored, columns: start, disabled, onSave: send }: {
                     aria-label={`Heading of column ${c + 1}`}
                     defaultValue={heading}
                     disabled={disabled}
+                    onChange={(e) => draft(withHeading(c, e.target.value))}
                     onBlur={(e) => setHeading(c, e.target.value)}
                   />
                 </th>
@@ -1333,6 +1332,7 @@ function TableInput({ value: stored, columns: start, disabled, onSave: send }: {
                       aria-label={`Row ${r + 1}, column ${c + 1}`}
                       defaultValue={cell}
                       disabled={disabled}
+                      onChange={(e) => draft(withCell(r, c, e.target.value))}
                       onBlur={(e) => setCell(r, c, e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                     />

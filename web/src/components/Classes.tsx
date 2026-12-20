@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useBilingual } from '../lang';
+import { useNewest } from '../save-in-order';
 import { trpc, type Out } from '../trpc';
 import { liveInterval } from '../live';
 import { FillFromTables } from './ClassFills';
@@ -15,15 +16,10 @@ type ClassesInputProps = { entityId: string; systemId: string; value: unknown; d
  */
 export function ClassesInput({ entityId, systemId, value, disabled, onSave: save }: ClassesInputProps) {
   // Two quick changes in a row (subclass, then level) must not undo each other: the second one
-  // builds on what was just chosen, not on what the server last sent.
-  const [pending, setPending] = useState<ClassPick[] | null>(null);
-  const stored = JSON.stringify(value ?? null);
-  useEffect(() => setPending(null), [stored]);
-  const picks = pending ?? (Array.isArray(value) ? (value as ClassPick[]) : []);
-  const onSave = (next: ClassPick[]) => {
-    setPending(next);
-    save(next);
-  };
+  // builds on what was just chosen, not on what the server last sent. They are saved one at a time,
+  // and an older answer of the server does not move the list back while saves wait (F31).
+  const [own, onSave] = useNewest<unknown>(save, value);
+  const picks = Array.isArray(own) ? (own as ClassPick[]) : [];
   const rules = trpc.entity.list.useQuery({ systemId, typeKey: 'rule' });
   const info = trpc.entity.classInfo.useQuery({ id: entityId }, { refetchInterval: liveInterval });
   const bilingual = useBilingual();

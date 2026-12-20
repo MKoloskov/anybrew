@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useNewest } from '../save-in-order';
 
 // The "several of a fixed list" field (multiselect, task S1): tick boxes while editing, one line of text while reading.
 
@@ -17,16 +17,14 @@ export function severalText(field: Several, value: unknown): string {
 
 /** A tick box per option; every tick is saved at once, as the whole choice in the order of the options. */
 export function SeveralInput({ field, value, disabled, onSave }: { field: Several; value: unknown; disabled: boolean; onSave: (value: unknown) => void }) {
-  const stored = chosenOf(value);
-  const [chosen, setChosen] = useState(stored);
-  // Kept locally, so quick ticks build on each other before the server answers.
-  const storedKey = stored.join('\n');
-  useEffect(() => setChosen(storedKey ? storedKey.split('\n') : []), [storedKey]);
+  // Kept locally, so quick ticks build on each other before the server answers; saved one at a time,
+  // and an older answer of the server does not untick what was just ticked (F31, save-in-order.ts).
+  const [own, save] = useNewest<unknown>(onSave, value);
+  const chosen = chosenOf(own);
 
   const toggle = (option: string) => {
     const next = (field.options ?? []).map((o) => o.value).filter((v) => (v === option ? !chosen.includes(v) : chosen.includes(v)));
-    setChosen(next);
-    onSave(next.length ? next : null);
+    save(next.length ? next : null);
   };
   return (
     <div role="group" aria-label={field.label} className="flex flex-wrap gap-1.5 py-0.5" data-several={field.id}>
