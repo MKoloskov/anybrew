@@ -37,6 +37,14 @@ Decided by the flow: every field keeps its own queue, so while a save is on its 
 
 Decided by the flow: the search field takes the room that is left; the bar is 44 px high on a phone.
 
+### F30 and F33 — the server's set-up, a log line for a lockout
+
+- [ ] `npm run dev:copy` on the wave branch: the app starts, you can log in, and live updates still work (open a character in two tabs, change a number in one).
+- [ ] Fail a login 10 times: the window of `npm run dev:copy` shows one line about the lockout with the name and the address, and no password.
+- [ ] Try an 11th time: the page says "Too many attempts", and no second line appears.
+
+Decided by the flow: the line is written at the tenth failure; a name and an address closed by the same attempt make one line.
+
 ### F32 — npm audit fix
 
 - [ ] `npm run dev:copy` on the wave branch starts, and a page opens and works.
