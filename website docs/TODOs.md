@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — TODOs
 
-Last updated: 2026-12-21 (the Model rating narrowed on the owner's word of 2026-12-21: Fable 5.2 for design tasks and reviews only, building goes to Opus 5.5; U6 and V12 are on the site since 2026-12-20, commit `e3501aa`; wave 4 is planned and started on the owner's word of that day: round C with C7, D3 and D4, F27, F31 and U15, then round D with M4, F29 and F30; the wave branch is `wave-4`; the leftover branches are deleted).
+Last updated: 2026-12-24 (F31 and U15 done in `wave-4`; new tasks F32, F33, C11, C12, D5 from the round C reports; round D changed: F32 added, F33 joined to F30, on the owner's word of that day). Before: 2026-12-21 (the Model rating narrowed on the owner's word of 2026-12-21: Fable 5.2 for design tasks and reviews only, building goes to Opus 5.5; U6 and V12 are on the site since 2026-12-20, commit `e3501aa`; wave 4 is planned and started on the owner's word of that day: round C with C7, D3 and D4, F27, F31 and U15, then round D with M4, F29 and F30; the wave branch is `wave-4`; the leftover branches are deleted).
 The single list of open work for this project. Every new task goes here, not into other files.
 One exception (owner, 2026-11-27): the owner's checks of what is built are in `Test-plan.md`, with their steps. A new owner check goes there, not here; a fault found by a check becomes a task here.
 First filled from `PLAN.md`, the README and the Chronica import documents; the code itself was not audited, so a task marked "check" may turn out to be done.
@@ -57,15 +57,20 @@ On the owner's word of 2026-12-20: "step 0, then round C, then round D", without
 | F31 | One save at a time per table, so no cell is lost. | Opus 5.5 (medium) | |
 | U15 | The sticky search bar of the sheet on a phone. | Sonnet 5.5 | |
 
-**Round D — three flows, after round C is merged:**
+State on 2026-12-24: all five were built on 2026-12-20 and are green on GitHub. F31 and U15 were merged into `wave-4` that day; C7, D3/D4 and F27 are merged in the night of 2026-12-24 (owner's word of that day: finish round C, then round D, unattended; round D starts only when round C is fully merged).
+
+**Round D — four flows, after round C is merged (changed on the owner's word of 2026-12-24: F32 added, F33 joined to F30, every flow on Opus or Sonnet):**
 
 | Task | What | Model | Needs |
 |---|---|---|---|
 | M4 | Handbooks: the handbook page, the handbook file and its import. | Opus 5.5 (medium) | C6 to C8 |
 | F29 | Links in a new tab, a content security policy, always HTTPS, one answer in the translation import. | Opus 5.5 (medium) | F27 |
-| F30 | `/api/live` on the security lists; the server's start split from its set-up. | Sonnet 5.5 | F27 |
+| F30, F33 | `/api/live` on the security lists; the server's start split from its set-up; a log line for a lockout. One flow. | Sonnet 5.5 | F27 |
+| F32 | `npm audit fix` for `cross-spawn` and `minimatch`. | Sonnet 5.5 | F27 |
 
 F29 and F30 change the same server set-up as F27, so they start from the wave with F27 in it.
+
+**Later, after the owner has checked C7 and D3/D4 (owner, 2026-12-24):** C11, C12 and D5, the follow-ups those flows found.
 
 **On the PC, by the coordinator, next to the wave:**
 - F26, done 2026-12-04: the site's data is copied to the PC.
@@ -122,7 +127,8 @@ Order of the F tasks (owner, 2026-11-27):
 | F30 | The security lists and the live connection: put `/api/live` on the list of routes in `server/test/security-http.test.ts` with a test that loads the real server (`server.ts` starts it when loaded, so the tests cannot load it today: split the start from the set-up), and with it test the cookie flags and the static files, which the review only read. | P3 | 2 | Sonnet 5.5 |
 | F2 | Scheduled nightly backup (`npm run backup`) and a copy of the result to storage off the server, an S3-type object storage: the database copies and the shared `backups\uploads` picture folder (copy only new files). Put off by the owner on 2026-12-04: not needed while the content on the PC and on the site is the same; The nightly copy of the site to the PC (F26) is the backup off the server meanwhile; this task adds storage off both. | P3 | 2 | Sonnet 5.5 |
 | F16 | Release workflow, what is left of it (the main part is done, see "Done"): a `release` branch that only moves forward to a checked commit of `main`; the table migrations run as a step of their own before the app starts; a short smoke test that logs in. Today the deployment takes `main`, and the migrations run at the start of the app, after the copy of the database. | P3 | 2 | Sonnet 5.5 |
-| F31 | A table cell typed just before another, or just before leaving the page, is now and then not saved. Seen once on GitHub on 2026-12-05 (`e2e/sheet.spec.ts`: the last cell of the Proficiency Bonus table was empty on the server; the same code passed there before and after, and 6 of 6 times on the PC). Every cell saves the whole table as its own request (F24, on the site since wave 2, not new in wave 3); two such requests can reach the server in the other order, and the older table then wins. Proposal: one save at a time per table, the next one sent when the answer is back. | P2 | 2 | Opus 5.5 (medium) |
+| F32 | `npm audit fix` for `cross-spawn` (critical on paper: command injection on Windows; used by the development tools, and the owner's PC is Windows) and `minimatch` (low), both without a breaking change. `esbuild` under `drizzle-kit` (moderate, development only) needs a breaking change of `drizzle-kit` and stays. Found by the F27 flow. | P2 | 1 | Sonnet 5.5 |
+| F33 | Log a lockout: when a login name or an address reaches the limit of F27, write one line to the server log with the name and the address, so the owner sees an attack and knows which address to block. The tRPC context has no logger today. Found by the F27 flow. | P3 | 1 | Sonnet 5.5 |
 | F10 | Schema migrations for removing or renaming a whole entity type. The schema check refuses such a change until this exists; build it when a type first has to go or change its key. | P4 | 3 | Opus 5.5 (medium) |
 | F7 | Delete picture files that no field holds any more (replaced or removed pictures stay in `server\data\uploads`; they are no longer served). The same for the pictures of deleted requests (`request_files`, U4b): the rows go with the request, the files stay. Pictures uploaded for a message that was never sent are already removed a day later, with their uploader's next upload; one who never uploads again leaves up to 20 behind, which this task can clear as well. Keep the ones an undo in the change log could bring back, or delete only after a set time. The backup folder `backups\uploads` is never pruned either; decide whether it follows, and the same for the copy in `X:\Campaign Manager\backups\uploads`. Until 2026-11-27 the browser tests also wrote their uploaded pictures into the live `server\data\uploads`; those files belong to no live field and can go too. | P4 | 2 | Sonnet 5.5 |
 
@@ -133,6 +139,8 @@ Order of the F tasks (owner, 2026-11-27):
 | C5 | Convert further class handbooks from PDF to class files and import them (one PDF per session). After C9, in the version 2 format. | P3 | 2 | Opus 5.5 (medium) |
 | C7 | Choices inside an ability (`PLAN.md` 13.2): options as features of their own tied to the parent by a link `option_of`; the parent says how many to pick and at which levels; adding asks for the choice; chosen options listed under the parent; a choice of a spell or a feat is a real link to the library entry, shown under the ability (the parent says which type is chosen from); a typed "Choice" text on the character's copy only for what has no library entry, such as the ability score raised. Class file and import take `options`. After C6. | P2 | 4 | Fable 5.2 |
 | C9 | Convert Alternate Wizard again into the version 2 class file and import it: Ability Score Improvement at 4, 8, 12, 16, 19; Signature Spell at 7, 11, 15; the missing "Focus School" (10, 18); options and uses. Then add Calissa's abilities with "Add all". The PDF is in `X:\Campaign Manager\Rules imports\PDFs`. On the PC (`Rules imports`, live data). After C6 to C8. | P2 | 2 | Opus 5.5 (medium) |
+| C11 | "Characters that chose it" on the page of an option, a feat or a spell: today such a page does not say who chose it (C7, decision 15). Found by the C7 flow. | P3 | 2 | Sonnet 5.5 |
+| C12 | Tie an existing feature as an option from the parent's page: the server allows it (`entity.link`, kind `option_of`), the page only makes new options by name. Found by the C7 flow. | P3 | 2 | Sonnet 5.5 |
 | C10 | Make the classes "2014 Wizard", "2014 Sorcerer", "2014 Warlock", "2014 Monk", "2014 Rogue" and "2014 Cleric" and set the Class of the old features of the Chronica import to them (5, 9, 8, 13, 8 and 6 features; `PLAN.md` 13.3). Live data, on the PC. | P3 | 1 | Sonnet 5.5 |
 
 ## U. Character UX rework and Player Requests (PLAN.md section 10)
@@ -141,7 +149,6 @@ Decisions are in `PLAN.md` section 10.7. Build in this order; each step leaves t
 
 | ID | Task | Priority | Complexity | Model |
 |---|---|---|---|---|
-| U15 | On a phone the sticky bar "Search this character / Edit" covers part of the sheet while scrolling, on every page of the sheet (seen on the Home screenshot of U6, 2026-12-05). Make it take less room or not stick on a phone. | P3 | 2 | Sonnet 5.5 |
 | U10 | Apply the two-level layout (list, then focused page) to other sections, if the owner asks for it. | P4 | 3 | Opus 5.5 (medium) |
 
 ## V. Look and theme: Slate & Brass (PLAN.md section 11)
@@ -181,6 +188,7 @@ Also in other tasks: portrait frames (cards in U2, sheet header in U3b), d20 div
 |---|---|---|---|---|
 | D3 | Saved views ("Combat", "Travel", "Downtime"). | P3 | 2 | Sonnet 5.5 |
 | D4 | Bulk actions: a value or a delta applied to selected rows. | P3 | 2 | Opus 5.5 (medium) |
+| D5 | The Conditions cell of the DM table is read-only text; edit it in place with a small picker like the Combat page's. Found by the D3/D4 flow. | P4 | 2 | Sonnet 5.5 |
 
 ## M. Import screen (phase 6)
 
@@ -213,6 +221,8 @@ Not tasks until the owner asks:
 
 | ID | Task | Finished |
 |---|---|---|
+| F31 | One save at a time per field, so no table cell is lost (seen once on GitHub on 2026-12-05: two saves of a table reached the server in the other order, and the older table won). A queue per field (`web/src/save-in-order.ts`): while a save is on its way the later changes wait and only the newest leaves; a refused save never blocks the next; a cell still being typed is kept as a draft and saved when the editor goes away, and sent with a keepalive request when the tab closes. The table, the combat modifiers, the class list and the tick boxes of "several of a list" keep their own newest value while saves wait (`EntityEditor.tsx`, `Combat.tsx`, `Classes.tsx`, `SeveralInput.tsx`). The server is unchanged. Browser test `e2e/w4-f31-table-saves.spec.ts`. Built on 2026-12-20 (Fable 5.2). In `wave-4`. | 2026-12-20 |
+| U15 | On a phone the sticky bar "Search this character / Edit" is one line of 44 px: the search field takes the room that is left, the counter and the arrows show only while a search is typed, Edit and Done keep their word, and a match jumped to keeps room under the bar. Wider screens unchanged (`EntityEditor.tsx`, `index.css`). Browser test `e2e/w4-u15-phone-bar.spec.ts`; fixed at the merge: its wide-screen part searched on the wrong page of the sheet. Built on 2026-12-20 (Fable 5.2). In `wave-4`. | 2026-12-20 |
 | U6 | The Home page by the owner's design (`PLAN.md` 15.3). The line under the title (class and level, race, allegiance, tags); the tiles Level, Armor Class, Hit Points, Initiative, Proficiency, Speed, Passive Perception, Spell save DC; one stripe of the six saving throws; one stripe of six skills chosen per character by its owner or the DM with "Choose skills…" (a new field `home_skills`, written only by `home.setSkills`; until a choice is made the proficient and the highest skills are shown). "At hand" works in Read mode: Damage and Heal with an amount, spell slots with Use and Regain, hit dice, limited uses, Inspiration, Short rest, Long rest, New day. "Today" (memorized count, conditions, concentration), Attacks, Carrying (weight with the encumbrance state, money) and the latest progression entry, each with a link to its page. No abilities. A stat changed by an active combat modifier is drawn as on Combat. Home stores nothing but the skill choice; in Edit it is the fields of other pages as before. No table migration; the field is an addition to the schema snapshot. 6 server tests in `server/test/home.test.ts`, browser test `e2e/w3-u6-home.spec.ts`; all 56 browser tests pass. Built in a cloud session (Fable 5.2) on the owner's word, ahead of round C. In `main`, not deployed. | 2026-12-05 |
 | V12 | The small portrait in the header of a character sheet is always upright, 4 wide to 5 high (64 × 80 px on a phone, 80 × 100 px otherwise), whatever the shape of the picture; it was a square (owner, 2026-12-05). The cards of the Characters page get the same frame (owner, same day): a tall picture made its card taller than the others, so the cards had different shapes; now every card has the 4 to 5 frame, with or without a picture, and the picture is cut to fill it from its top edge. Built on the branch `v12-header-portrait` with the browser test `e2e/w3-v12-portrait-shapes.spec.ts` (a tall, a wide and no picture) and a line in `e2e/u3-sheet-pages.spec.ts`. In `main` and pushed on the owner's word; not on the site yet: the deploy waits for the owner's word. The gallery thumbnails and the small pictures of the DM table stay square. | 2026-12-05 |
 | Wave 3, rounds A and B, on the site | On the owner's word `wave-3` was rebased onto `main` (its F6 commit was the same change as the one in `main` and dropped out), `main` was moved forward to it and pushed, and the site runs it (commit `59218d2`). The System went from schema version 1 to 4 and the tables to migration 0013. Before and after: 5 accounts, 5 memberships, 274 entries, 194 links, 422 logged changes, and the 8 open logins. The site had no session logs, combat modifiers or "Can memorize" numbers, so the three conversions changed no entry. The owner checked the wave on the test site first. The database as it was before is on the server in `/srv/anybrew/pre-release` and on the PC. | 2026-12-05 |

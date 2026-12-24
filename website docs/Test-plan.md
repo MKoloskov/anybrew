@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Test plan
 
-Last updated: 2026-12-05 (the check of U6, the Home page, added; wave 3, rounds A and B, is on the site; the owner checked it on the test site that day).
+Last updated: 2026-12-24 (wave 4: the checks of F31 and U15 added).
 The owner's checks of what is built: what to do in the app, and what should happen. Automated tests already cover each of these; this list is for the owner's own eyes and hands.
 
 ## How to use it
@@ -14,9 +14,30 @@ The owner's checks of what is built: what to do in the app, and what should happ
 
 ## Open checks
 
-The checks of wave 3 are below. Everything older was closed by the owner on 2026-12-04; a fault met later becomes a task in `TODOs.md`.
+The checks of waves 4 and 3 are below. Everything older was closed by the owner on 2026-12-04; a fault met later becomes a task in `TODOs.md`.
 
-## Wave 3, round C (U6 in `main` since 2026-12-05, not on the site)
+## Wave 4 (on the branch `wave-4`, not in `main`)
+
+Open the wave on a copy of the data: in `X:\Campaign Manager\anybrew`, `git checkout wave-4`, then `npm run dev:copy`, and open http://localhost:5174.
+
+### F31 — a table saves one change at a time
+
+- [ ] On a character, open a page with a table (Stats, the Proficiency Bonus table of a class, or Attacks). Type into three cells quickly one after another, pressing Tab between them, then reload: all three are kept.
+- [ ] Type into a cell and, without leaving it, click another page of the sheet. Come back: the value is there.
+- [ ] Type into a cell and close the tab at once. Open the character again: the value is there.
+- [ ] Tick and untick several Combat modifiers and several boxes of a "several of a list" field quickly; after a reload the last state is kept.
+
+Decided by the flow: every field keeps its own queue, so while a save is on its way the later changes wait and only the newest is sent; a refused save does not block the next one. The server is unchanged.
+
+### U15 — the search bar on a phone
+
+- [ ] On a phone (or a narrow window), open a character and scroll down: the bar "Search this character / Edit" is one thin line and covers little of the page.
+- [ ] Type a search: the match counter and the arrows appear only now; a match you jump to is not hidden under the bar.
+- [ ] Edit and Done still say their word. On a wide screen the bar is as before.
+
+Decided by the flow: the search field takes the room that is left; the bar is 44 px high on a phone.
+
+## Wave 3, round C (U6 on the site since 2026-12-20)
 
 ### U6 — Home
 
