@@ -50,6 +50,8 @@ export function Gallery({ entityId, fieldId, pictures, main, disabled, canSetMai
     const taken = images.slice(0, Math.max(0, room));
     let failed = images.length - taken.length;
     let tooLarge = false;
+    // Too many uploads in a day (429): the server says so, and for how long.
+    let refused: string | undefined;
     for (const [i, file] of taken.entries()) {
       setMessage(taken.length > 1 ? `Uploading ${i + 1} of ${taken.length}…` : 'Uploading…');
       const response = await fetch(`/api/upload?entityId=${encodeURIComponent(entityId)}&fieldId=${encodeURIComponent(fieldId)}`, {
@@ -60,6 +62,7 @@ export function Gallery({ entityId, fieldId, pictures, main, disabled, canSetMai
       if (!response.ok) {
         failed++;
         if (response.status === 413) tooLarge = true;
+        if (response.status === 429) refused = ((await response.json().catch(() => ({}))) as { error?: string }).error;
       }
       onChanged();
     }
@@ -70,7 +73,9 @@ export function Gallery({ entityId, fieldId, pictures, main, disabled, canSetMai
           ? `The gallery is full: ${GALLERY_MAX} pictures at most. ${failed} not added.`
           : tooLarge
             ? `${failed} not added: a picture may be 8 MB at most.`
-            : `${failed} not added. Use PNG, JPEG, WebP or GIF pictures.`,
+            : refused
+              ? `${failed} not added. ${refused}`
+              : `${failed} not added. Use PNG, JPEG, WebP or GIF pictures.`,
     );
   };
 

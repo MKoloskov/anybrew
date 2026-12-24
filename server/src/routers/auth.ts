@@ -2,8 +2,9 @@ import { TRPCError } from '@trpc/server';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { z } from 'zod';
-import { createSession, destroySession, destroyUserSessions, hashPassword, verifyPassword } from '../auth';
+import { checkLoginPassword, createSession, destroySession, destroyUserSessions, hashPassword, verifyPassword } from '../auth';
 import { campaignMembers, campaigns, systems, invites, members, users } from '../db/schema';
+import { attempt } from '../limits';
 import { giveOnJoin } from '../owners';
 import { currentSchemaVersion } from '../schemas/versions';
 import { authedProcedure, publicProcedure, router } from '../trpc';
@@ -29,6 +30,10 @@ export const authRouter = router({
   setup: publicProcedure
     .input(z.object({ username, displayName, password, systemName: z.string().trim().min(1).max(80) }))
     .mutation(async ({ ctx, input }) => {
+      // Asked before the password is hashed, so that after the first setup this call is cheap to refuse.
+      // It takes no password that exists and tells nothing, so it needs no count of attempts.
+      if (ctx.db.select({ n: sql<number>`count(*)` }).from(users).get()!.n > 0)
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Setup is already done' });
       const passwordHash = await hashPassword(input.password);
       const userId = nanoid();
       const systemId = nanoid();
@@ -46,9 +51,13 @@ export const authRouter = router({
     }),
 
   login: publicProcedure.input(z.object({ username, password: z.string().max(200) })).mutation(async ({ ctx, input }) => {
+    // At most 10 failed logins per name and per address in 15 minutes (limits.ts); then no password is checked.
+    const guess = attempt(ctx.db, 'login', { name: input.username, ip: ctx.ip });
     const user = ctx.db.select().from(users).where(eq(users.username, input.username)).get();
-    const ok = user ? await verifyPassword(user.passwordHash, input.password) : false;
+    // A name that does not exist costs the same hash check as one that does.
+    const ok = await checkLoginPassword(user?.passwordHash, input.password);
     if (!user || !ok) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Wrong name or password' });
+    guess.passed();
     ctx.setSession(createSession(ctx.db, user.id));
     return { ok: true };
   }),
@@ -67,9 +76,12 @@ export const authRouter = router({
   changePassword: authedProcedure
     .input(z.object({ current: z.string().max(200), next: password }))
     .mutation(async ({ ctx, input }) => {
+      // Someone at an open browser cannot guess the current password without end either.
+      const guess = attempt(ctx.db, 'password', { name: ctx.user.id });
       const user = ctx.db.select().from(users).where(eq(users.id, ctx.user.id)).get()!;
       if (!(await verifyPassword(user.passwordHash, input.current)))
         throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Wrong current password' });
+      guess.passed();
       ctx.db.update(users).set({ passwordHash: await hashPassword(input.next) }).where(eq(users.id, user.id)).run();
       destroyUserSessions(ctx.db, user.id);
       ctx.setSession(createSession(ctx.db, user.id));
@@ -92,6 +104,10 @@ export const authRouter = router({
   acceptInvite: publicProcedure
     .input(z.object({ token: z.string(), username, displayName, password }))
     .mutation(async ({ ctx, input }) => {
+      // A link that does not work and a name that is taken count per address, like a failed login,
+      // and the link is looked at before the password is hashed.
+      const guess = attempt(ctx.db, 'invite', { ip: ctx.ip });
+      if (!findOpenInvite(ctx.db, input.token)) throw new TRPCError({ code: 'NOT_FOUND', message: 'This invite link is used or expired' });
       const passwordHash = await hashPassword(input.password);
       const userId = nanoid();
       const systemId = ctx.db.transaction((tx) => {
@@ -108,13 +124,15 @@ export const authRouter = router({
         tx.update(invites).set({ usedBy: userId }).where(eq(invites.token, invite.token)).run();
         return invite.systemId;
       });
+      guess.passed();
       ctx.setSession(createSession(ctx.db, userId));
       return { systemId };
     }),
 
   /** An already logged-in user joins another system through an invite link. */
   joinWithInvite: authedProcedure.input(z.object({ token: z.string() })).mutation(({ ctx, input }) => {
-    return ctx.db.transaction((tx) => {
+    const guess = attempt(ctx.db, 'invite', { ip: ctx.ip });
+    const joined = ctx.db.transaction((tx) => {
       const invite = findOpenInvite(tx, input.token);
       if (!invite) throw new TRPCError({ code: 'NOT_FOUND', message: 'This invite link is used or expired' });
       const existing = tx
@@ -139,6 +157,8 @@ export const authRouter = router({
         tx.update(invites).set({ usedBy: ctx.user.id }).where(eq(invites.token, invite.token)).run();
       return { systemId: invite.systemId };
     });
+    guess.passed();
+    return joined;
   }),
 });
 

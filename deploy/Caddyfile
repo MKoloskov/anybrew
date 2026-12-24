@@ -1,5 +1,8 @@
 # Caddy gets and renews the HTTPS certificates by itself and passes every request to the app.
 # It sets no size limit of its own: the app has one per route (pictures, System archives).
+# To the app it sends the visitor's address in the header X-Forwarded-For: the address the connection
+# comes from, written by Caddy itself in place of whatever the visitor sent in that header. The app
+# believes this header from Caddy alone (TRUST_PROXY in compose.yml) and counts failed logins by it.
 anybrew.quest {
 	encode zstd gzip
 	reverse_proxy app:3001

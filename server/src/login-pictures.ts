@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import fs from 'node:fs';
@@ -7,6 +7,7 @@ import { userFromToken } from './auth';
 import type { DB } from './db';
 import { loginPictures } from './db/schema';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES } from './images';
+import { countUpload, uploadRefusal } from './limits';
 import { viewerFor } from './trpc';
 
 export { LOGIN_PICTURES_FOLDER } from './backup-uploads';
@@ -90,26 +91,44 @@ export function registerLoginPictureRoutes(app: FastifyInstance, db: DB, cookieN
     return reply.header('cache-control', 'no-store').send(ofSystem(systemId));
   });
 
-  app.post('/api/login-pictures/:systemId', (req, reply) => {
+  // Asked twice: before the body of the request is read (so only a DM's picture is taken in at all,
+  // task F27) and again when the picture is stored.
+  const NOT_A_PICTURE = 'Send a PNG, JPEG, WebP or GIF image';
+  const mayAdd = (req: FastifyRequest) => {
+    const refusal = (refused: number, error: string) => ({ refused, error });
     const user = userOf(req.cookies);
-    if (!user) return reply.code(401).send({ error: 'Log in first' });
+    if (!user) return refusal(401, 'Log in first');
     const { systemId } = req.params as { systemId: string };
-    if (!isDm(user.id, systemId)) return notFound(reply);
+    if (!isDm(user.id, systemId)) return refusal(404, 'Not found');
     const mime = String(req.headers['content-type'] ?? '').split(';')[0]!.trim();
     const extension = IMAGE_TYPES[mime];
-    if (!extension || !Buffer.isBuffer(req.body) || req.body.length === 0)
-      return reply.code(400).send({ error: 'Send a PNG, JPEG, WebP or GIF image' });
+    if (!extension) return refusal(400, NOT_A_PICTURE);
     const title = cleanTitle((req.query as { title?: unknown }).title ?? '');
-    if (title === null) return reply.code(400).send({ error: `A title holds ${MAX_LOGIN_TITLE} characters at most` });
+    if (title === null) return refusal(400, `A title holds ${MAX_LOGIN_TITLE} characters at most`);
     const inSystem = eq(loginPictures.systemId, systemId);
     const { n, last } = db.select({ n: sql<number>`count(*)`, last: sql<number | null>`max(${loginPictures.position})` }).from(loginPictures).where(inSystem).get()!;
-    if (n >= MAX_LOGIN_PICTURES) return reply.code(400).send({ error: `The login page holds ${MAX_LOGIN_PICTURES} pictures of a system at most` });
+    if (n >= MAX_LOGIN_PICTURES) return refusal(400, `The login page holds ${MAX_LOGIN_PICTURES} pictures of a system at most`);
+    const tooMany = uploadRefusal(db, user.id);
+    if (tooMany) return refusal(429, tooMany);
+    return { user, systemId, mime, extension, title, last };
+  };
+  const addFirst = async (req: FastifyRequest, reply: FastifyReply) => {
+    const may = mayAdd(req);
+    if ('refused' in may) return reply.code(may.refused).send({ error: may.error });
+  };
+
+  app.post('/api/login-pictures/:systemId', { onRequest: addFirst }, (req, reply) => {
+    const may = mayAdd(req);
+    if ('refused' in may) return reply.code(may.refused).send({ error: may.error });
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) return reply.code(400).send({ error: NOT_A_PICTURE });
+    const { user, systemId, mime, extension, title, last } = may;
 
     const id = nanoid();
     fs.writeFileSync(path.join(dir, `${id}.${extension}`), req.body);
     db.insert(loginPictures)
       .values({ id, systemId, title, position: (last ?? -1) + 1, mime, size: req.body.length, createdBy: user.id, createdAt: Date.now() })
       .run();
+    countUpload(db, user.id);
     return reply.send({ id, title });
   });
 

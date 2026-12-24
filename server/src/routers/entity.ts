@@ -11,6 +11,7 @@ import { campaigns, changes, entities, files, links, members, systems, translati
 import { combatView, fitsModifiers } from '../combat';
 import { evaluate, type Tables } from '../formula';
 import { linkDataFor, nextLinkData } from '../inventory';
+import { checkLinkDataSize } from '../limits';
 import { checkCounterData, counterOf, isRest, OWN_MAX, undoRest, USED } from '../limited-uses';
 import { checkPrepared, checkToday, PREPARED, preparedRule } from '../memorization';
 import { itemColumnValues } from '../inventory-columns';
@@ -1196,6 +1197,7 @@ export const entityRouter = router({
       // A player cannot give a copy a secret block they could not read (secrets.ts).
       const checked = keepLinkSecrets(to.viewer, to.row, {}, nextLinkData(input.kind, {}, input.data, to.row, to.viewer));
       const data = mapLinkTexts(checked, to.row, (html) => ownMentions(ctx.db, to.row.systemId, html));
+      checkLinkDataSize(data);
       // A spell ticked for today as it is added counts against the limit like any other tick (U12).
       if (input.kind === KNOWS) checkToday(ctx.db, from.row, null, {}, data, to.row);
       const id = nanoid();
@@ -1312,6 +1314,7 @@ export const entityRouter = router({
         keepHiddenMentions(ctx.db, to.row.systemId, to.viewer, seen, html) as string,
       );
       const data = mapLinkTexts(kept, to.row, (html) => ownMentions(ctx.db, to.row.systemId, html));
+      checkLinkDataSize(data);
       if (JSON.stringify(data) === JSON.stringify(link.data)) return { ok: true };
       // A "Today" tick over the limit of its class is refused (U12).
       if (link.kind === KNOWS) checkToday(ctx.db, from.row, link.id, link.data, data, to.row);

@@ -7,6 +7,12 @@ services:
     image: ${ANYBREW_IMAGE}
     restart: unless-stopped
     init: true
+    environment:
+      # The app believes the visitor's address (the header X-Forwarded-For) only from this proxy:
+      # the Caddy container below, found by its name on the network of this file. The limit on
+      # failed logins counts per address (task F27). Without this line every visitor would count
+      # as one address, Caddy's.
+      TRUST_PROXY: caddy
     volumes:
       # The database, the uploaded pictures, the login page pictures and the backups.
       - /srv/anybrew/data:/data

@@ -13,6 +13,20 @@ export const NO_PASSWORD = '';
 export const verifyPassword = async (passwordHash: string, password: string) =>
   passwordHash !== NO_PASSWORD && (await verify(passwordHash, password));
 
+// A hash no password is known for. The login checks the password of a name that does not exist
+// against it, so that it takes as long as for a name that exists (Security-review.md, point E).
+let dummyHash: Promise<string> | undefined;
+/**
+ * The password check of the login: `passwordHash` is undefined for a name that does not exist.
+ * The hash check runs in every case, and only the right password of a real account passes.
+ */
+export async function checkLoginPassword(passwordHash: string | undefined, password: string): Promise<boolean> {
+  const real = passwordHash !== undefined && passwordHash !== NO_PASSWORD;
+  dummyHash ??= hash(randomBytes(32).toString('base64url'));
+  const matches = await verify(real ? passwordHash : await dummyHash, password);
+  return real && matches;
+}
+
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
 export function newToken(): string {

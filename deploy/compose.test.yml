@@ -10,6 +10,9 @@ services:
     image: ${ANYBREW_TEST_IMAGE}
     restart: unless-stopped
     init: true
+    environment:
+      # As in compose.yml: the visitor's address is believed from the Caddy of the live site only.
+      TRUST_PROXY: caddy
     volumes:
       - /srv/anybrew/data-test:/data
     ports:

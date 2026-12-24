@@ -14,6 +14,8 @@ export type Ctx = {
   token: string | null;
   /** Sets the session cookie, or clears it when given null. */
   setSession: (token: string | null) => void;
+  /** The address of the caller, for the limit on failed logins (limits.ts). The tests' callers have none. */
+  ip?: string;
 };
 
 // isDev: false keeps server stack traces out of error responses in every environment.

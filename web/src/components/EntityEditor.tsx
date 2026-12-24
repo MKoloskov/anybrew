@@ -1235,7 +1235,9 @@ function ImageInput({ entityId, fieldId, value, disabled, onChanged, onSave }: I
       headers: { 'content-type': file.type },
       body: file,
     });
-    setMessage(response.ok ? null : response.status === 413 ? 'The picture is larger than 8 MB.' : 'Not uploaded. Use a PNG, JPEG, WebP or GIF picture.');
+    // Too many uploads in a day (429): the server says so, and for how long.
+    const refused = response.status === 429 ? ((await response.json().catch(() => ({}))) as { error?: string }).error : undefined;
+    setMessage(response.ok ? null : response.status === 413 ? 'The picture is larger than 8 MB.' : (refused ?? 'Not uploaded. Use a PNG, JPEG, WebP or GIF picture.'));
     if (response.ok) onChanged();
   };
   return (

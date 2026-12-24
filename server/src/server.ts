@@ -9,7 +9,9 @@ import { openDb } from './db';
 import { registerArchiveRoutes } from './archive';
 import { registerFileRoutes } from './files';
 import { registerLive } from './live-updates';
+import { LIMITS } from './limits';
 import { LOGIN_PICTURES_FOLDER, registerLoginPictureRoutes } from './login-pictures';
+import { registerBodyLimits, trustedProxy } from './request-limits';
 import { appRouter, type AppRouter } from './router';
 import { registerSecurityHeaders } from './security-headers';
 import type { Ctx } from './trpc';
@@ -22,13 +24,16 @@ const COOKIE = 'sid';
 
 const db = openDb(DB_FILE);
 
-// A system export can be large, so the body limit is 50 MB.
+// The sizes and the trusted proxy are task F27: limits.ts holds the numbers, request-limits.ts the rules.
+// TRUST_PROXY is empty on the PC and names Caddy on the site (deploy/compose.yml).
 const app = Fastify({
   logger: { level: 'warn' },
-  bodyLimit: 50 * 1024 * 1024,
+  bodyLimit: LIMITS.otherBodyBytes,
+  trustProxy: trustedProxy(process.env.TRUST_PROXY),
   routerOptions: { maxParamLength: 5000 },
 });
 await app.register(cookie);
+registerBodyLimits(app, db, COOKIE);
 // Live updates: a WebSocket at /api/live that tells the open pages what to ask for again (task D1).
 // Registered before the routes, so that it sees every one of them.
 await registerLive(app, db, COOKIE);
@@ -44,6 +49,7 @@ await app.register(fastifyTRPCPlugin, {
         db,
         token,
         user: userFromToken(db, token ?? undefined),
+        ip: req.ip,
         setSession: (next) => {
           if (next)
             res.setCookie(COOKIE, next, {

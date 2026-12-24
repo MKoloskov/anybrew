@@ -93,13 +93,10 @@ function Composer({
         }
         if (!response?.ok) {
           setUploading(false);
-          const reason =
-            response?.status === 413
-              ? 'it is larger than 8 MB'
-              : response?.status === 429
-                ? 'too many pictures are waiting to be sent; try again tomorrow'
-                : 'the server did not take it';
-          return setMessage(`Not sent: picture ${i + 1} was not uploaded (${reason}).`);
+          // A 429 is one of two limits (pictures waiting to be sent, uploads in a day): the server says which.
+          const said = response?.status === 429 ? ((await response.json().catch(() => ({}))) as { error?: string }).error : undefined;
+          const reason = response?.status === 413 ? 'it is larger than 8 MB' : 'the server did not take it';
+          return setMessage(said ? `Not sent: picture ${i + 1} was not uploaded. ${said}` : `Not sent: picture ${i + 1} was not uploaded (${reason}).`);
         }
         p.id = ((await response.json()) as { id: string }).id;
       }
