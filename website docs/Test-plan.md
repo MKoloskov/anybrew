@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Test plan
 
-Last updated: 2026-12-24 (wave 4, round C: the checks of F31, U15, F27, D3/D4 and C7 added).
+Last updated: 2026-12-24 (wave 4: the checks of rounds C and D added).
 The owner's checks of what is built: what to do in the app, and what should happen. Automated tests already cover each of these; this list is for the owner's own eyes and hands.
 
 ## How to use it
@@ -36,6 +36,19 @@ Decided by the flow: every field keeps its own queue, so while a save is on its 
 - [ ] Edit and Done still say their word. On a wide screen the bar is as before.
 
 Decided by the flow: the search field takes the room that is left; the bar is 44 px high on a phone.
+
+### F29 — links in a new tab, the content security policy, always HTTPS
+
+- [ ] Write a text with an outside link (on a sheet's Description, a wiki page or a request message), save it, and click the link in Read mode: it opens in a new tab.
+- [ ] A link written before this change also opens in a new tab: an old wiki page, and an old request message.
+- [ ] Click a mention (`@name`) in a text: it opens in the same tab.
+- [ ] On the test site (`npm run dev:copy` does not send the policy: Vite serves the page there), open the browser's developer tools, Console, and go through Home, a sheet, a wiki page, the editor, Requests (choose a picture, see its preview), Data, and the login page with its pictures: no "Refused to…" or "Content Security Policy" message.
+- [ ] Light and dark mode still switch, and a reload does not flash the wrong colours.
+- [ ] Live updates still work: change a number in one browser and see it in another.
+- [ ] After the next deployment: `curl -sI https://anybrew.quest` shows `strict-transport-security: max-age=31536000` and `content-security-policy: …`. The same for the test site.
+- [ ] Import a translation file with a line of another System's entry and one of a deleted entry: both are listed under "entry or field not found in this System, or not a long text".
+
+Decided by the flow: texts stored before get the new-tab attributes when they are read; the theme script is a file of its own, so the policy needs no exception; no inline styles allowed; the policy is on every answer; HSTS for one year, without subdomains and preload; an id of another System counts as gone in the translation import.
 
 ### M4 — handbooks
 
