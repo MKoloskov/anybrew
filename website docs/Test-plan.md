@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Test plan
 
-Last updated: 2026-12-24 (wave 4: the checks of F31, U15 and F27 added).
+Last updated: 2026-12-24 (wave 4: the checks of F31, U15, F27 and D3/D4 added).
 The owner's checks of what is built: what to do in the app, and what should happen. Automated tests already cover each of these; this list is for the owner's own eyes and hands.
 
 ## How to use it
@@ -55,6 +55,25 @@ On the site, after the deployment (only these prove that the app sees the visito
 - [ ] On the phone, 15 minutes later, the login works again.
 
 Decided by the flow: a login name is closed for 15 minutes after 10 failures even when an outsider makes them (a logged-in browser keeps working; a restart of the app clears the counts); a successful login does not clear the count of its address; an IPv6 address counts by its /64 range; players behind one home router share one count; 300 picture uploads per account in 24 hours; a tRPC call holds 1 MB, a file import 50 MB (DM only); the counts are kept in memory.
+
+### D3 and D4 — saved views and bulk actions of the DM table
+
+- [ ] As the DM, open Characters → Table. Above the table, "Table view" offers "No view: the System's columns" and the start views Combat, Travel and Downtime.
+- [ ] Choose "View: Combat (start view)". The columns become HP, max HP, temp HP, AC, Initiative, Conditions, Concentration and the death saves, and the kind tab goes to All.
+- [ ] Choose "Travel". Only PCs are shown, with speed, passive Perception, Survival, hit dice and exhaustion.
+- [ ] Tick a tag or change the kind tab. "Changed" and "Save" appear. Press "Save": the view is now a saved "Travel", and the other two start views are gone from the list.
+- [ ] "Save as new view…", name it, and save. Then "Rename view…" and "Delete view" work. Reload the page: the view last used is still chosen.
+- [ ] With a view chosen, "Columns…" changes only that view's columns (shown as "Changed" until saved). With "No view" it changes the System's columns as before.
+- [ ] Tick two characters. The bar shows "2 ticked". Choose "Current HP", "Change by" and −8, then Apply. The bar says "2 changed" and the cells show the new values.
+- [ ] Open one of the two sheets in another tab beforehand. It shows the new hit points without a reload. Its History has the change, and "Undo this" gives the old value back for that character only.
+- [ ] Tick a character with the Spellcasting module and one without. Change "Spell Slots – 1st Circle" by −1. The bar shows "1 changed, 1 skipped (no such field)", and the current slots never go below 0 or above the maximum.
+- [ ] Add the condition "Poisoned" to several characters, then remove it. The Conditions column and the Combat page show it.
+- [ ] A tick box column ("Tick"/"Clear"), a choice ("Status") and a short text ("Background") can be set for all ticked rows.
+- [ ] On a phone the view bar and the bulk bar wrap inside the screen.
+- [ ] As a player: no table, no views, no bulk bar.
+- [ ] Export the System and import it as a copy. The saved views are there, and a view with a campaign points at the copy's campaign.
+
+Decided by the flow: the views are shared by all DMs; choosing a view does not change the System's column choice; the start views Combat, Travel and Downtime cannot be renamed or deleted and are gone once a view is saved; the Conditions are a read-only column changed only by a bulk add or remove; a character without the field, or on which it cannot be changed, is skipped and counted; a pool never filled in stays empty; a bulk action is all or nothing.
 
 ## Wave 3, round C (U6 on the site since 2026-12-20)
 
