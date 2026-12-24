@@ -37,6 +37,12 @@ Decided by the flow: every field keeps its own queue, so while a save is on its 
 
 Decided by the flow: the search field takes the room that is left; the bar is 44 px high on a phone.
 
+### F32 — npm audit fix
+
+- [ ] `npm run dev:copy` on the wave branch starts, and a page opens and works.
+
+Decided by the flow: `domutils` was raised too, since `npm audit fix` did it without a breaking change.
+
 ### C7 — choices inside an ability
 
 On the wave branch with `npm run dev:copy`, as the DM unless it says otherwise.
