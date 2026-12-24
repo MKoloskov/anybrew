@@ -162,7 +162,7 @@ type RowProps = {
 
 function EntryRow({ entry: e, systemId, isDm, canChange, bySession, sessions, onSession, onNote, onHidden }: RowProps) {
   const words = WORDS[e.kind];
-  const levels = words.thing === 'a class' ? classLevels(e) : words.thing === 'a feature' ? gainedFrom(e) : '';
+  const levels = words.thing === 'a class' ? classLevels(e) : words.thing === 'a feature' || words.thing === 'a spell' ? gainedFrom(e) : '';
   const said = e.name === null ? unnamed(e.kind) : `${words.verb} ${e.name}`;
   // The typed text of the note; null while it shows what the server holds.
   const [note, setNote] = useState<string | null>(null);

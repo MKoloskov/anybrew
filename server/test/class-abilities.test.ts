@@ -134,7 +134,7 @@ describe('the Add panel', () => {
 
     // The DM adds one; the owner sees it on the sheet, with the level gained.
     const [first] = (await dm.classAbility.offered({ id: sheet })).class[0]!.abilities;
-    expect(await dm.classAbility.add({ id: sheet, classId: wizard, part: 'class', only: { featureId: first!.featureId, level: first!.level } })).toEqual({ added: 1 });
+    expect(await dm.classAbility.add({ id: sheet, classId: wizard, part: 'class', only: { featureId: first!.featureId, level: first!.level } })).toEqual({ added: 1, ask: [] });
     expect(await has(alice)).toEqual(['C6 Spellcasting · 1']);
     expect((await alice.entity.links({ id: sheet }))[0]!.data).toEqual({ classId: wizard, level: 1 });
   });
@@ -164,7 +164,7 @@ describe('the Add panel', () => {
     ]);
 
     // "Add all up to level 8": everything left in the block, and only that block.
-    expect(await dm.classAbility.add({ id: sheet, classId: wizard, part: 'class' })).toEqual({ added: 4 });
+    expect(await dm.classAbility.add({ id: sheet, classId: wizard, part: 'class' })).toEqual({ added: 4, ask: [] });
     expect(await has()).toEqual([
       'C6 Ability Score Improvement · 4',
       'C6 Ability Score Improvement · 8',
@@ -177,8 +177,8 @@ describe('the Add panel', () => {
     expect(lines(offered.class, rogue)).toEqual(['C6 Sneak Attack · 1']);
     expect(lines(offered.subclass, wizard)).toEqual(['C6 Sculpt Spells · 2']);
     // Pressed again, it adds nothing.
-    expect(await dm.classAbility.add({ id: sheet, classId: wizard, part: 'class' })).toEqual({ added: 0 });
-    expect(await dm.classAbility.add({ id: sheet, classId: wizard, part: 'subclass' })).toEqual({ added: 1 });
+    expect(await dm.classAbility.add({ id: sheet, classId: wizard, part: 'class' })).toEqual({ added: 0, ask: [] });
+    expect(await dm.classAbility.add({ id: sheet, classId: wizard, part: 'subclass' })).toEqual({ added: 1, ask: [] });
     expect(await has()).toHaveLength(6);
 
     // After a level-up the panel holds the new abilities; nothing is added by itself.

@@ -132,6 +132,9 @@ export function ClassesInput({ entityId, systemId, value, disabled, onSave: save
   );
 }
 
+/** What an ability of a class file lets choose from (C7), in the words of the review screen. */
+const CHOOSE_WORDS = { options: 'of its own options', feat: 'a feat of the library', spell: 'a spell of the library', text: 'a typed text' } as const;
+
 /**
  * Rules tab, DM only: brings in a class file (a class handbook converted from PDF). The file is
  * shown for review first; nothing is saved until the DM confirms, and single features can be left out.
@@ -245,7 +248,16 @@ export function ClassImport({ systemId, onImported }: { systemId: string; onImpo
                       />
                     </td>
                     <td className="py-1">{f.levels.join(', ')}</td>
-                    <td className="py-1 font-medium">{f.name}</td>
+                    <td className="py-1 font-medium" data-review-feature={f.name}>
+                      {f.name}
+                      {f.choose && (
+                        <span className="block text-xs font-normal text-muted" data-review-choose>
+                          Choose {f.choose.count}: {CHOOSE_WORDS[f.choose.from]}
+                          {f.choose.label ? ` (${f.choose.label})` : ''}
+                          {f.options.length > 0 && ` · ${f.options.map((o) => (o.status === 'new' ? o.name : `${o.name} (updates)`)).join(', ')}`}
+                        </span>
+                      )}
+                    </td>
                     <td className="py-1 text-muted">{f.subclass ?? ''}</td>
                     <td className="py-1 text-xs text-muted">{f.status === 'new' ? 'new' : 'updates the existing one'}</td>
                   </tr>

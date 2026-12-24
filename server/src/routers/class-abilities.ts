@@ -1,8 +1,10 @@
 import { TRPCError } from '@trpc/server';
 import { nanoid } from 'nanoid';
+import { inArray } from 'drizzle-orm';
 import { z } from 'zod';
+import { chooseOf } from '../choices';
 import { HAS, offeredAbilities } from '../class-abilities';
-import { links } from '../db/schema';
+import { entities, links } from '../db/schema';
 import { recordLink } from '../progression';
 import { authedProcedure, requireDm, router } from '../trpc';
 import { loadVisible, logChange } from './entity';
@@ -23,6 +25,7 @@ export const classAbilityRouter = router({
    * Adds abilities of one block of the panel: the one named by `only`, or all of the block ("Add all up
    * to level N"). Only what the block offers can be added here. Each ability is a link of its own with
    * its own change-log entry, so each can be undone in History, and its own Progression History entry.
+   * `ask` are the new links whose ability holds a choice, in the order added: the panel asks for each (C7).
    */
   add: authedProcedure
     .input(
@@ -44,14 +47,18 @@ export const classAbilityRouter = router({
         const wanted = only ? block.abilities.filter((a) => a.featureId === only.featureId && a.level === only.level) : block.abilities;
         if (only && !wanted.length) throw new TRPCError({ code: 'BAD_REQUEST', message: 'This ability is not offered: it is taken already, or above the level' });
         const now = Date.now();
+        const features = wanted.length ? tx.select().from(entities).where(inArray(entities.id, [...new Set(wanted.map((a) => a.featureId))])).all() : [];
+        const asks = new Set(features.filter((f) => chooseOf(f.values)).map((f) => f.id));
+        const ask: string[] = [];
         for (const a of wanted) {
           const id = nanoid();
           const data = { classId: block.classId, level: a.level };
           tx.insert(links).values({ id, systemId: row.systemId, fromId: row.id, kind: HAS, toId: a.featureId, data, createdAt: now }).run();
           const changeId = logChange(tx, row, ctx.user.id, 'link', id, null, { kind: HAS, toId: a.featureId, data });
           recordLink(tx, row, { kind: HAS, toId: a.featureId, data }, true, ctx.user.id, changeId);
+          if (asks.has(a.featureId)) ask.push(id);
         }
-        return { added: wanted.length };
+        return { added: wanted.length, ask };
       });
     }),
 });

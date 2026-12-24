@@ -1,4 +1,5 @@
 import { authRouter } from './routers/auth';
+import { choiceRouter } from './routers/choices';
 import { classAbilityRouter } from './routers/class-abilities';
 import { combatRouter } from './routers/combat';
 import { systemRouter } from './routers/system';
@@ -31,6 +32,7 @@ export const appRouter = router({
   spellView: spellViewRouter,
   classAbility: classAbilityRouter,
   limitedUses: limitedUsesRouter,
+  choice: choiceRouter,
   dmTable: dmTableRouter,
   owner: ownerRouter,
   combat: combatRouter,

@@ -310,6 +310,9 @@
    "modules": [],
    "nodes": {
     "action": {"k":"field","p":"feature","t":"text"},
+    "choose_count": {"k":"field","p":"feature","t":"number"},
+    "choose_from": {"k":"field","p":"feature","t":"select","o":["options","feat","spell","text"]},
+    "choose_label": {"k":"field","p":"feature","t":"text"},
     "class": {"k":"field","p":"feature","t":"text"},
     "description": {"k":"field","p":"feature","t":"richtext"},
     "feature": {"k":"group","p":null},

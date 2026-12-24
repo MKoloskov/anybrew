@@ -2,7 +2,9 @@ import { TRPCError } from '@trpc/server';
 import { and, desc, eq, isNull, or } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { z } from 'zod';
-import { checkHasData, GAINED_KEYS, isFeatureOfCharacter, levelsOf } from '../class-abilities';
+import { canUndoChoice, CHOICE_TEXT, CHOSE, checkOptionOf, chooseOf, isChoiceChange, OF, OPTION_OF, optionIds, removeChoicesOf, undoChoice } from '../choices';
+import { checkHasData, GAINED_KEYS, isFeatureOfCharacter } from '../class-abilities';
+import { abilityFinder, cleanValues, importAbility, reviewAbility, upsertEntity } from '../class-import';
 import { classFills, fillableFields, filledBy, fillsOf, proposeFills } from '../class-fills';
 import { classText } from '../classText';
 import { CLASS_MODULE, classFile, classPicks, featureKey, parseSaves, picksOf, tableRowFor, type ClassPick } from '../classes';
@@ -27,7 +29,7 @@ import { KNOWS, knownSpellInfo, spellsPageOpen } from '../spells-known';
 import { cleanHtml, htmlToText } from '../richtext';
 import { effectiveSchema, getSchema, listModules, listSchemas } from '../schemas';
 import { CARD_FIELDS, type CardFieldKey } from '../schemas/character';
-import { CLASS_FEATURE, LINK_KIND } from '../schemas/library';
+import { LINK_KIND } from '../schemas/library';
 import { allFields, findField, hasNode, type EntitySchema, type SchemaField, type SchemaGroup } from '../schemas/types';
 import { parseTalents, type TalentPicks } from '../talents';
 import { authedProcedure, requireDm, router, viewerFor } from '../trpc';
@@ -491,6 +493,9 @@ export const entityRouter = router({
       const card = cardsOf(ctx.db, input.systemId, viewer);
       const parentOf = parentsFor(ctx.db, input.systemId, viewer);
       const listsOf = listsFor(ctx.db, input.systemId, viewer);
+      // The features that are options of another one (C7); read only when the list holds features.
+      let options: Set<string> | null = null;
+      const isOption = (id: string) => (options ??= optionIds(ctx.db, input.systemId)).has(id);
       let resolve: MentionResolver | undefined;
       const resolver = () => (resolve ??= mentionResolver(ctx.db, input.systemId, viewer));
       return ctx.db
@@ -533,6 +538,8 @@ export const entityRouter = router({
           holderIds: row.typeKey in LINK_KIND ? holders(row.id) : [],
           // A rules document that characters can take as a class.
           isClass: isClass(row),
+          // An option of an ability: chosen inside it, and not offered as a feature to add (C7).
+          isOption: row.typeKey === 'feature' && isOption(row.id),
           // The parent of a wiki page, only when the viewer may see the parent.
           parentId: row.typeKey === WIKI ? parentOf(row.id) : null,
           wiki: row.typeKey === WIKI ? wikiInfo(seen) : null,
@@ -941,6 +948,8 @@ export const entityRouter = router({
           c.target === 'name' ||
           (c.target === 'link' && c.oldValue !== null && c.newValue !== null) ||
           (c.target === 'link' && !!c.key && live.has(c.key) && isFeatureAdded(row, c)) ||
+          // A choice inside an ability: its choosing and its removing (C7).
+          canUndoChoice(c, live) ||
           isRest(c),
       }));
   }),
@@ -964,9 +973,13 @@ export const entityRouter = router({
         // The adding of a feature is taken back: the link goes, and its Progression History entry is marked as undone.
         const link = tx.select().from(links).where(eq(links.id, change.key)).get();
         if (!link || link.fromId !== row.id) throw new TRPCError({ code: 'BAD_REQUEST', message: 'This feature is no longer on the character' });
+        // What was chosen inside the ability goes with it (C7).
+        removeChoicesOf(tx, row, link, ctx.user.id, true);
         tx.delete(links).where(eq(links.id, link.id)).run();
         logChange(tx, row, ctx.user.id, 'link', link.id, { kind: link.kind, toId: link.toId, data: link.data }, null);
         recordLinkUndo(tx, row.id, change.id);
+      } else if (change.key && isChoiceChange(change)) {
+        undoChoice(tx, row, change, ctx.user.id);
       } else if (isRest(change)) {
         // A rest is undone as a whole: every counter it reset gets its count back (C8).
         undoRest(tx, row, change, (t, r, target, key, oldValue, newValue) => logChange(t, r, ctx.user.id, target, key, oldValue, newValue));
@@ -1058,9 +1071,8 @@ export const entityRouter = router({
       const data = parsed.data;
       const all = ctx.db.select().from(entities).where(and(eq(entities.systemId, input.systemId), isNull(entities.deletedAt))).all();
       const oldRule = all.find((e) => e.typeKey === 'rule' && sameText(e.name, data.name));
-      const oldFeature = (f: { name: string }) => all.find((e) => e.typeKey === 'feature' && sameText(e.name, f.name) && sameText(e.values.class, data.name));
-      /** Every level a feature of the file is given at: `level` and `levels` together, lowest first. */
-      const fileLevels = (f: { level: number | null; levels: number[] }) => (f.levels.length ? levelsOf({ tier: f.level, levels: f.levels }) : f.level ? [f.level] : []);
+      // The reading and the writing of one ability are in class-import.ts, for the handbook import to share.
+      const find = abilityFinder(ctx.db, input.systemId, all, data.name);
       const review = {
         name: data.name,
         status: oldRule ? ('update' as const) : ('new' as const),
@@ -1068,35 +1080,14 @@ export const entityRouter = router({
         saves: data.saves.map((s) => s.toUpperCase()).join(', '),
         tableLevels: data.table?.rows.length ?? 0,
         subclasses: data.subclasses,
-        features: data.features.map((f) => ({
-          key: featureKey(f),
-          name: f.name,
-          level: f.level ?? fileLevels(f)[0] ?? null,
-          levels: fileLevels(f),
-          subclass: f.subclass,
-          uses: f.uses || null,
-          recharge: f.recharge,
-          status: oldFeature(f) ? ('update' as const) : ('new' as const),
-        })),
+        features: data.features.map((f) => reviewAbility(find, f)),
       };
       if (input.dryRun) return { ...review, ruleId: null as string | null };
 
-      const now = Date.now();
+      const env = { systemId: input.systemId, userId: ctx.user.id, now: Date.now() };
       const skip = new Set(input.skip);
-      /** Values checked against the schema of the type, exactly as if typed into the sheet. */
-      const shape = { systemId: input.systemId, customSchema: [] };
-      const clean = (typeKey: string, modules: string[], values: Record<string, unknown>) => {
-        const schema = effectiveSchema(typeKey, modules)!;
-        const out: Record<string, unknown> = {};
-        for (const [key, raw] of Object.entries(values)) {
-          const empty = raw === null || raw === '' || (Array.isArray(raw) && !raw.length);
-          const value = empty ? null : settleField(ctx.db, { ...shape, typeKey, modules }, key, checkValue(findField(schema, key)!, raw));
-          if (value !== null) out[key] = value;
-        }
-        return out;
-      };
       checkPrepared(data.spellsPrepared);
-      const ruleValues = clean('rule', [CLASS_MODULE], {
+      const ruleValues = cleanValues(ctx.db, input.systemId, 'rule', [CLASS_MODULE], {
         body: data.body,
         table: data.table,
         hit_die: data.hitDie,
@@ -1109,57 +1100,10 @@ export const entityRouter = router({
         subclasses: data.subclasses,
         spells_prepared: data.spellsPrepared,
       });
-      const ruleId = oldRule?.id ?? nanoid();
-      ctx.db.transaction((tx) => {
-        const upsert = (old: EntityRow | undefined, id: string, typeKey: string, name: string, nameRu: string | null, modules: string[], values: Record<string, unknown>) => {
-          if (old) {
-            for (const [key, value] of Object.entries(values)) writeField(tx, old.id, key, value, ctx.user.id);
-            const withModules = [...new Set([...old.modules, ...modules])];
-            if (withModules.length !== old.modules.length) {
-              tx.update(entities).set({ modules: withModules, updatedAt: now }).where(eq(entities.id, old.id)).run();
-              logChange(tx, old, ctx.user.id, 'modules', null, old.modules, withModules);
-            }
-            return;
-          }
-          const row = {
-            id,
-            systemId: input.systemId,
-            typeKey,
-            name,
-            nameRu,
-            ownerId: null,
-            campaignIds: [],
-            visibility: EVERYONE,
-            fieldVisibility: {},
-            modules,
-            customSchema: [],
-            values,
-            createdAt: now,
-            updatedAt: now,
-          };
-          tx.insert(entities).values(row).run();
-          logChange(tx, row, ctx.user.id, 'create', null, null, { name, typeKey, source: 'Class file' });
-          if (Object.values(values).some(hasMention)) indexMentions(tx, id);
-        };
-        upsert(oldRule, ruleId, 'rule', data.name, data.nameRu, [CLASS_MODULE], ruleValues);
-        for (const f of data.features) {
-          if (skip.has(featureKey(f))) continue;
-          const values = clean('feature', [], {
-            ftype: CLASS_FEATURE,
-            class: data.name,
-            subclass: f.subclass,
-            tier: fileLevels(f)[0] ?? null,
-            // Only a file that lists the levels writes them; a file without `levels` imports as before.
-            levels: f.levels.length ? fileLevels(f).map(String) : null,
-            action: f.action,
-            // Limited uses (C8); a file without them leaves the feature as it is.
-            uses: f.uses,
-            recharge: f.recharge,
-            summary: f.summary,
-            description: f.description,
-          });
-          upsert(oldFeature(f), nanoid(), 'feature', f.name, f.nameRu, [], values);
-        }
+      const ruleId = ctx.db.transaction((tx) => {
+        const id = upsertEntity(tx, env, oldRule, { id: nanoid(), typeKey: 'rule', name: data.name, nameRu: data.nameRu, modules: [CLASS_MODULE], values: ruleValues });
+        for (const f of data.features) if (!skip.has(featureKey(f))) importAbility(tx, env, find, data.name, f);
+        return id;
       });
       return { ...review, ruleId: ruleId as string | null };
     }),
@@ -1185,6 +1129,18 @@ export const entityRouter = router({
         requireDm(from.viewer);
         checkHasData(input.data);
         checkCounterData(input.data);
+        // A typed choice is set with "Choose…" (choices.ts).
+        if (CHOICE_TEXT in input.data) throw new TRPCError({ code: 'BAD_REQUEST', message: 'A choice is set with “Choose…” on the ability' });
+      }
+      // What a character chose inside an ability is the DM's, and has its own route, which checks it (C7).
+      if (input.kind === CHOSE) {
+        requireDm(from.viewer);
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'A choice is set with “Choose…” on the ability' });
+      }
+      // The options of a feature are the DM's to arrange.
+      if (input.kind === OPTION_OF) {
+        requireDm(from.viewer);
+        checkOptionOf(ctx.db, from.row, to.row);
       }
       // The wiki tree is the DM's to arrange.
       if (input.kind === PARENT) {
@@ -1224,7 +1180,9 @@ export const entityRouter = router({
     if (!link) throw new TRPCError({ code: 'NOT_FOUND' });
     const from = loadVisible(ctx.db, ctx.user.id, link.fromId);
     if (!canEditEntity(from.viewer, from.row)) throw new TRPCError({ code: 'FORBIDDEN' });
-    if (link.kind === PARENT || link.kind === INVOLVES || link.kind === TOUCHES) requireDm(from.viewer);
+    if (link.kind === PARENT || link.kind === INVOLVES || link.kind === TOUCHES || link.kind === OPTION_OF || link.kind === CHOSE) requireDm(from.viewer);
+    // A choice is taken away with "Choose…" on its ability, which keeps Progression History right (C7).
+    if (link.kind === CHOSE) throw new TRPCError({ code: 'BAD_REQUEST', message: 'A choice is changed with “Choose…” on the ability' });
     // Only the DM takes a feature off a character; the feature is read deleted or not.
     const toType = ctx.db.select({ typeKey: entities.typeKey }).from(entities).where(eq(entities.id, link.toId)).get()?.typeKey;
     if (isFeatureOfCharacter(from.row.typeKey, toType)) requireDm(from.viewer);
@@ -1238,6 +1196,8 @@ export const entityRouter = router({
         indexMentions(tx, item.id);
         return;
       }
+      // An ability takes what was chosen inside it along (C7).
+      removeChoicesOf(tx, from.row, link, ctx.user.id, false);
       tx.delete(links).where(eq(links.id, link.id)).run();
       const changeId = logChange(tx, from.row, ctx.user.id, 'link', link.id, { kind: link.kind, toId: link.toId, data: link.data }, null);
       recordLink(tx, from.row, link, false, ctx.user.id, changeId);
@@ -1310,11 +1270,21 @@ export const entityRouter = router({
       const from = loadVisible(ctx.db, ctx.user.id, link.fromId);
       if (!canEditEntity(from.viewer, from.row)) throw new TRPCError({ code: 'FORBIDDEN' });
       const to = loadVisible(ctx.db, ctx.user.id, link.toId);
+      // A choice names the ability it belongs to: that is not changed by hand (C7).
+      if (link.kind === CHOSE) {
+        requireDm(from.viewer);
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'A choice is changed with “Choose…” on the ability' });
+      }
       // The class and the level gained of a character's feature are the DM's.
       if (isFeatureOfCharacter(from.row.typeKey, to.row.typeKey)) {
         if (GAINED_KEYS.some((key) => key in input.data)) requireDm(from.viewer);
         // The use counter has its own routes, which check it against the maximum (limited-uses.ts).
         if (USED in input.data || OWN_MAX in input.data) throw new TRPCError({ code: 'BAD_REQUEST', message: 'The use counter is changed with its own buttons' });
+        // So has the typed choice, which is the DM's (C7).
+        if (CHOICE_TEXT in input.data) {
+          requireDm(from.viewer);
+          throw new TRPCError({ code: 'BAD_REQUEST', message: 'A choice is set with “Choose…” on the ability' });
+        }
         checkHasData(Object.fromEntries(Object.entries(input.data).filter(([, v]) => v !== null)));
       }
       // In the own texts of the copy, the mentions and the secret blocks hidden from the caller stay.
@@ -1365,6 +1335,8 @@ export const entityRouter = router({
         data: mapLinkSecrets(linkDataFor(l.kind, l.data, item, viewer), item, (html) => mentions(texts(cleanHtml(html)))),
         // The use counter of a feature of this character (C8).
         uses: row.typeKey === 'character' && l.fromId === row.id && l.kind === LINK_KIND.feature && other.typeKey === 'feature' ? counterOf(l.data, seen, characterValue, tables) : null,
+        // The choice a feature of this character asks for, as this viewer may read the feature (C7).
+        choose: row.typeKey === 'character' && l.fromId === row.id && l.kind === LINK_KIND.feature && other.typeKey === 'feature' ? chooseOf(seen) : null,
         other: {
           id: other.id,
           name: other.name,
@@ -1382,7 +1354,10 @@ export const entityRouter = router({
         },
       });
     }
-    return out;
+    // What was chosen inside an ability is sent with that ability only: a choice whose ability link this
+    // viewer does not receive (its feature is hidden from them) stays on the server (C7).
+    const sent = new Set(out.map((l) => l.id));
+    return out.filter((l) => l.kind !== CHOSE || (typeof l.data[OF] === 'string' && sent.has(l.data[OF])));
   }),
 });
 

@@ -33,8 +33,10 @@ export function classLevels(e: Entry): string {
 
 /** After a feature taken from a class (C6): the class and the level gained, "Alternate Wizard, level 4". */
 export function gainedFrom(e: Entry): string {
-  const { className, gained } = e.detail;
-  return [className ?? '', gained !== undefined ? `level ${gained}` : ''].filter(Boolean).join(', ');
+  const { className, gained, choice, ofName } = e.detail;
+  // An option, feat or spell chosen inside an ability (C7): "chosen for Signature Spell".
+  const chosen = choice ? (ofName ? `chosen for ${ofName}` : 'chosen inside an ability') : '';
+  return [className ?? '', gained !== undefined ? `level ${gained}` : '', chosen].filter(Boolean).join(', ');
 }
 
 /** "Session 14", or the title of a log without a number. */

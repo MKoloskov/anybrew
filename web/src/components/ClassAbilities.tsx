@@ -5,7 +5,8 @@ type Props = {
   entityId: string;
   /** Class Abilities lists the classes of the character, Subclass Abilities its chosen subclasses. */
   part: 'class' | 'subclass';
-  onAdded: () => void;
+  /** `ask`: the links of the added abilities that hold a choice (C7). */
+  onAdded: (ask: string[]) => void;
 };
 
 /**
@@ -19,10 +20,10 @@ export function ClassAbilityAdd({ entityId, part, onAdded }: Props) {
   const offered = trpc.classAbility.offered.useQuery({ id: entityId });
   const bilingual = useBilingual();
   const add = trpc.classAbility.add.useMutation({
-    onSuccess: () => {
+    onSuccess: ({ ask }) => {
       void utils.classAbility.offered.invalidate({ id: entityId });
       void utils.progression.list.invalidate({ id: entityId });
-      onAdded();
+      onAdded(ask);
     },
   });
   const blocks = offered.data?.[part] ?? [];

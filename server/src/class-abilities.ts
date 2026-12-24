@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { CLASS_MODULE, picksOf } from './classes';
 import type { DB } from './db';
 import { entities, links } from './db/schema';
-import { CLASS_FEATURE, LINK_KIND } from './schemas/library';
+import { CLASS_FEATURE, LINK_KIND, OPTION_OF } from './schemas/library';
 
 type Tx = Parameters<Parameters<DB['transaction']>[0]>[0];
 type EntityRow = typeof entities.$inferSelect;
@@ -83,6 +83,8 @@ export function offeredAbilities(db: DB | Tx, row: EntityRow): { class: OfferedB
     .where(and(eq(entities.systemId, row.systemId), eq(entities.typeKey, 'feature'), isNull(entities.deletedAt)))
     .all()
     .filter((f) => sameText(f.values.ftype, CLASS_FEATURE));
+  // An option of an ability is chosen inside it, and is no line of its own (C7).
+  const options = new Set(db.select({ fromId: links.fromId }).from(links).where(and(eq(links.systemId, row.systemId), eq(links.kind, OPTION_OF))).all().map((l) => l.fromId));
   const taken = new Map<string, { levels: Set<number>; plain: number }>();
   for (const l of db.select().from(links).where(and(eq(links.fromId, row.id), eq(links.kind, HAS))).all()) {
     const t = taken.get(l.toId) ?? { levels: new Set<number>(), plain: 0 };
@@ -103,7 +105,7 @@ export function offeredAbilities(db: DB | Tx, row: EntityRow): { class: OfferedB
       subclass,
       level: pick.level,
       abilities: features
-        .filter((f) => sameText(f.values.class, doc.name) && (subclass === null ? !text(f.values.subclass) : sameText(f.values.subclass, subclass)))
+        .filter((f) => !options.has(f.id) && sameText(f.values.class, doc.name) && (subclass === null ? !text(f.values.subclass) : sameText(f.values.subclass, subclass)))
         .flatMap((f) => {
           const has = taken.get(f.id);
           const open = levelsOf(f.values).filter((level) => level <= pick.level && !has?.levels.has(level));

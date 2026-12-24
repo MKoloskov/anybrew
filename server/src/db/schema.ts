@@ -260,8 +260,9 @@ export const progression = sqliteTable(
     subjectName: text('subject_name').notNull().default(''),
     // For a class: the level in that class after the change, and the one before it.
     // For a feature taken from a class (C6): that class, its name as it was, and the level gained.
+    // For an option, feat or spell chosen inside an ability (C7): the mark, that ability and its name as it was.
     detail: text('detail', { mode: 'json' })
-      .$type<{ classLevel?: number; from?: number; classId?: string; className?: string; gained?: number }>()
+      .$type<{ classLevel?: number; from?: number; classId?: string; className?: string; gained?: number; choice?: boolean; ofId?: string; ofName?: string }>()
       .notNull()
       .default({}),
     // The row of `changes` that caused it: entries of one change sit together, and its undo marks them.

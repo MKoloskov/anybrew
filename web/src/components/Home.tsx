@@ -532,7 +532,7 @@ export function HomePage({ entity: e, onChanged, pageHref }: Props) {
 /** What one entry says, in one line: "Level up in Wizard (level 6 → 7)". */
 function entryText(e: Entry): string {
   const words = WORDS[e.kind];
-  const levels = words.thing === 'a class' ? classLevels(e) : words.thing === 'a feature' ? gainedFrom(e) : '';
+  const levels = words.thing === 'a class' ? classLevels(e) : words.thing === 'a feature' || words.thing === 'a spell' ? gainedFrom(e) : '';
   return `${e.name === null ? unnamed(e.kind) : `${words.verb} ${e.name}`}${levels ? ` (${levels})` : ''}`;
 }
 

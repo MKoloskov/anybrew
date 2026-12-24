@@ -4,6 +4,7 @@ import { featureHeading, featurePart, type SheetPart } from '../features';
 import { useBilingual } from '../lang';
 import { tabOfType } from '../tabs';
 import { trpc, type Out, type System } from '../trpc';
+import { ChoiceDialog, ChosenUnder, FeatureOptions } from './Choices';
 import { ClassAbilityAdd } from './ClassAbilities';
 import { OwnMax, RestButtons, UsesCounter } from './LimitedUses';
 import { liveInterval } from '../live';
@@ -59,6 +60,8 @@ export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, isDm,
     void utils.classAbility.offered.invalidate();
   };
   const unlink = trpc.entity.unlink.useMutation({ onSuccess: refresh });
+  // The ability links whose choice the DM is asked for, one dialog after the other (C7).
+  const [asking, setAsking] = useState<string[]>([]);
   const bilingual = useBilingual();
   // A character has a class ability only when it was added: every row is a link (C6).
   const rows = links.data ?? [];
@@ -95,6 +98,9 @@ export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, isDm,
           {secret && <VisChip mark={secret} className="ml-1.5" />}
           {l.direction === 'out' && l.uses && <UsesCounter linkId={l.id} name={l.other.name} counter={l.uses} canUse={canUse} onChanged={refresh} />}
           {l.direction === 'out' && l.other.typeKey === 'feature' && isDm && canEdit && <OwnMax linkId={l.id} name={l.other.name} counter={l.uses} onChanged={refresh} />}
+          {typeKey === 'character' && l.direction === 'out' && l.kind === 'has' && l.other.typeKey === 'feature' && (
+            <ChosenUnder link={l} rows={rows} systemId={systemId} canChoose={isDm && canEdit} onChoose={() => setAsking([l.id])} />
+          )}
         </span>
         {removable && (
           <button
@@ -118,8 +124,12 @@ export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, isDm,
 
   if (typeKey !== 'character') {
     const holders = rows.filter((l) => l.direction === 'in' && l.other.typeKey === 'character');
-    if (!holders.length && !canAddHolders) return null;
+    // A feature lists its options, or what it is an option of (C7).
+    const options = typeKey === 'feature' ? <FeatureOptions entityId={entityId} systemId={systemId} rows={rows} canChange={canAddHolders} onChanged={refresh} /> : null;
+    if (!holders.length && !canAddHolders) return options;
     return (
+      <>
+      {options}
       <section className="card mb-3 p-3 text-sm" data-links="Characters">
         <h3 className="mb-2 font-semibold">
           Characters that have it <span className="font-normal text-muted">· {holders.length}</span>
@@ -138,6 +148,7 @@ export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, isDm,
           />
         )}
       </section>
+      </>
     );
   }
 
@@ -179,7 +190,17 @@ export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, isDm,
                 </div>
               ))}
             </div>
-            {canChange && (part === 'class' || part === 'subclass') && <ClassAbilityAdd entityId={entityId} part={part} onAdded={refresh} />}
+            {canChange && (part === 'class' || part === 'subclass') && (
+              <ClassAbilityAdd
+                entityId={entityId}
+                part={part}
+                onAdded={(ask) => {
+                  refresh();
+                  // Each added ability that holds a choice asks for it.
+                  setAsking(ask);
+                }}
+              />
+            )}
             {canChange && (
               <AddLink
                 entityId={entityId}
@@ -194,6 +215,17 @@ export function LinksPanel({ system, entityId, systemId, typeKey, canEdit, isDm,
           </section>
         );
       })}
+      {asking.length > 0 && (
+        <ChoiceDialog
+          key={asking[0]}
+          linkId={asking[0]!}
+          more={asking.length - 1}
+          onDone={() => {
+            setAsking((a) => a.slice(1));
+            refresh();
+          }}
+        />
+      )}
     </>
   );
 }
@@ -232,7 +264,8 @@ export function AddLink(props: AddLinkProps) {
         + Add {noun}
       </button>
     );
-  const free = (list.data ?? []).filter((x) => !props.taken.has(x.id) && !x.oneOff && (!props.accept || props.accept(x.info)));
+  // An option of an ability is chosen inside it, not added as a feature of its own (C7).
+  const free = (list.data ?? []).filter((x) => !props.taken.has(x.id) && !x.oneOff && !x.isOption && (!props.accept || props.accept(x.info)));
   return (
     <form
       className="mt-2 flex flex-wrap items-center gap-2"

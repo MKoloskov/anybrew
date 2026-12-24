@@ -14,6 +14,15 @@ export const RECHARGE = [
 ] as const;
 export type Recharge = (typeof RECHARGE)[number]['value'];
 
+/** What an ability lets a character choose from (C7): its own options, feats or spells of the library, or a typed text. */
+export const CHOOSE_FROM = [
+  { value: 'options', label: 'Its own options' },
+  { value: 'feat', label: 'Feats of the library' },
+  { value: 'spell', label: 'Spells of the library' },
+  { value: 'text', label: 'A typed text' },
+] as const;
+export type ChooseFrom = (typeof CHOOSE_FROM)[number]['value'];
+
 const f = (id: string, label: string, type: SchemaField['type'], ru?: string): SchemaField => ({ kind: 'field', id, label, type, ru });
 
 export const feature: EntitySchema = {
@@ -44,6 +53,11 @@ export const feature: EntitySchema = {
         // worked out for the character that has the feature, and when its counter is reset.
         f('uses', 'Uses', 'text', 'Использования'),
         { ...f('recharge', 'Recharge', 'select', 'Восстановление'), options: RECHARGE.map((r) => ({ value: r.value, label: r.label })) },
+        // A choice inside the ability (C7): from what the character chooses, how many (empty is one), and for a
+        // typed text what it is called on the sheet ("Ability scores raised"). No "Choose from" is no choice.
+        { ...f('choose_from', 'Choose from', 'select', 'Выбор из'), options: CHOOSE_FROM.map((c) => ({ value: c.value, label: c.label })) },
+        f('choose_count', 'Choose how many', 'number', 'Сколько выбрать'),
+        f('choose_label', 'Choice label', 'text', 'Название выбора'),
         f('tags', 'Tags', 'list', 'Теги'),
         f('summary', 'Summary', 'longtext', 'Кратко'),
         f('description', 'Description', 'richtext', 'Описание'),
@@ -106,7 +120,18 @@ export const item: EntitySchema = {
 /** The link kind that ties a character to a library entity of each type. */
 export const LINK_KIND: Record<string, string> = { feature: 'has', spell: 'knows', item: 'owns' };
 
+/**
+ * The link kinds of choices inside an ability (C7, choices.ts). `option_of`: an option (a feature) → the
+ * feature it is an option of. `chose`: a character → the option, feat or spell chosen inside one of its
+ * abilities; neither `has` nor `knows`, so it is no row of the ability pages and no known spell.
+ */
+export const OPTION_OF = 'option_of';
+export const CHOSE = 'chose';
+
 export const CLASS_FEATURE = 'Class feature';
+/** The Type of a feature that is an option of another one (C7). */
+export const OPTION_TYPE = 'Option';
+export const FEAT_TYPE = 'Feat';
 
 /**
  * Type and class of a feature from the name of the old library section it was filed under:

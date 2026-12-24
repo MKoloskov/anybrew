@@ -469,6 +469,8 @@ describe('every answer of the server', () => {
       { systemId: s.systemId, query: 'data-secret' },
       { token: 'none' },
       { id: requestId },
+      // A link of a character, for the queries about one (the choices of an ability, C7).
+      { linkId },
       ...everything.map((id) => ({ id })),
     ];
     const procedures = (appRouter as unknown as { _def: { procedures: Record<string, { _def: { type: string } }> } })._def.procedures;

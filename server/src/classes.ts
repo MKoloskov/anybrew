@@ -81,6 +81,66 @@ const RECHARGE_WORDS: Record<string, 'short' | 'long' | 'none'> = {
 const cell = z.string().max(500);
 const short = z.string().trim().max(500).default('');
 
+/**
+ * One ability of a class file. On its own so that a handbook file (M4) can read the same part.
+ * `choose` and `options` are the choice inside the ability (C7); a file without them imports as before.
+ */
+export const classFileAbility = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    nameRu: z.string().trim().max(200).nullable().default(null),
+    level: z.number().int().min(1).max(40).nullable().default(null),
+    /** Every level the class gives it at, for a feature given several times. A file without it gives the feature once, at `level`. */
+    levels: z.array(z.number().int().min(1).max(40)).max(40).default([]),
+    /** Null for a feature of the class itself. */
+    subclass: z.string().trim().min(1).max(200).nullable().default(null),
+    action: z.string().trim().max(500).nullable().default(null),
+    /** Limited uses (C8): a number or a formula of the sheet, as "2" or "prof_bonus". A file without it imports as before. */
+    uses: z
+      .union([z.number().int().min(0).max(999).transform(String), z.string().trim().max(200)])
+      .nullable()
+      .default(null),
+    /** When the uses come back: "short rest", "long rest", or "none" for a counter reset by hand. */
+    recharge: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .transform((r, c) => {
+        const found = RECHARGE_WORDS[r.replace(/\s+/g, ' ')];
+        if (!found) c.addIssue({ code: 'custom', message: 'Recharge is "short rest", "long rest" or "none"' });
+        return found ?? 'none';
+      })
+      .nullable()
+      .default(null),
+    /** The choice the ability asks for: how many, from what ("options", "feat", "spell" or "text"), and the label of a typed choice. */
+    choose: z
+      .object({
+        count: z.number().int().min(1).max(20).default(1),
+        from: z.enum(['options', 'feat', 'spell', 'text']),
+        label: z.string().trim().max(200).nullable().default(null),
+      })
+      .nullable()
+      .default(null),
+    /** The ability's own options: each becomes a feature of its own, tied to this one. */
+    options: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1).max(200),
+          nameRu: z.string().trim().max(200).nullable().default(null),
+          summary: z.string().max(5000).default(''),
+          description: z.string().max(500_000).default(''),
+        }),
+      )
+      .max(100)
+      .refine((list) => new Set(list.map((o) => o.name.toLowerCase())).size === list.length, 'Two options of one ability share a name')
+      .default([]),
+    summary: z.string().max(5000).default(''),
+    description: z.string().max(500_000).default(''),
+  })
+  // Options without `choose` are a choice of one of them.
+  .transform((f) => (f.options.length && !f.choose ? { ...f, choose: { count: 1, from: 'options' as const, label: null } } : f));
+export type ClassFileAbility = z.infer<typeof classFileAbility>;
+
 /** A class file: what a converted class handbook contains. Read by the review screen and the import. */
 export const classFile = z.object({
   anybrew: z.literal('class'),
@@ -105,40 +165,7 @@ export const classFile = z.object({
     .refine((t) => t.rows.every((r) => r.length === t.columns.length), 'Every row of the table needs one cell per column')
     .nullable()
     .default(null),
-  features: z
-    .array(
-      z.object({
-        name: z.string().trim().min(1).max(200),
-        nameRu: z.string().trim().max(200).nullable().default(null),
-        level: z.number().int().min(1).max(40).nullable().default(null),
-        /** Every level the class gives it at, for a feature given several times. A file without it gives the feature once, at `level`. */
-        levels: z.array(z.number().int().min(1).max(40)).max(40).default([]),
-        /** Null for a feature of the class itself. */
-        subclass: z.string().trim().min(1).max(200).nullable().default(null),
-        action: z.string().trim().max(500).nullable().default(null),
-        /** Limited uses (C8): a number or a formula of the sheet, as "2" or "prof_bonus". A file without it imports as before. */
-        uses: z
-          .union([z.number().int().min(0).max(999).transform(String), z.string().trim().max(200)])
-          .nullable()
-          .default(null),
-        /** When the uses come back: "short rest", "long rest", or "none" for a counter reset by hand. */
-        recharge: z
-          .string()
-          .trim()
-          .toLowerCase()
-          .transform((r, c) => {
-            const found = RECHARGE_WORDS[r.replace(/\s+/g, ' ')];
-            if (!found) c.addIssue({ code: 'custom', message: 'Recharge is "short rest", "long rest" or "none"' });
-            return found ?? 'none';
-          })
-          .nullable()
-          .default(null),
-        summary: z.string().max(5000).default(''),
-        description: z.string().max(500_000).default(''),
-      }),
-    )
-    .max(500)
-    .default([]),
+  features: z.array(classFileAbility).max(500).default([]),
 });
 export type ClassFile = z.infer<typeof classFile>;
 

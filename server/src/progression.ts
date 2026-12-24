@@ -114,6 +114,22 @@ export function recordLink(
 }
 
 /**
+ * Called when an option, a feat or a spell is chosen inside an ability of a character, or such a choice
+ * is removed (C7). The entry is a feature or a spell "added" or "removed" that is marked as a choice and
+ * names the ability it was chosen for; a reader gets that name only when they may see the ability.
+ */
+export function recordChoice(tx: Tx, from: EntityRow, toId: string, abilityId: string | null, added: boolean, userId: string, changeId: number) {
+  if (from.typeKey !== CHARACTER) return;
+  const to = tx.select({ typeKey: entities.typeKey, name: entities.name }).from(entities).where(eq(entities.id, toId)).get();
+  if (!to || (to.typeKey !== 'feature' && to.typeKey !== 'spell')) return;
+  const kind = `${to.typeKey}_${added ? 'added' : 'removed'}` as ProgressionKind;
+  const values = tx.select({ values: entities.values }).from(entities).where(eq(entities.id, from.id)).get()?.values ?? from.values;
+  const ofName = abilityId ? nameOf(tx, abilityId) : '';
+  const detail = { choice: true, ...(abilityId && ofName ? { ofId: abilityId, ofName } : {}) };
+  write(tx, from, totalLevel(values), [{ kind, subjectId: toId, subjectName: to.name, detail }], userId, changeId);
+}
+
+/**
  * Called after History took back the adding of a feature (`changeId` is the change that added it): its
  * entry is marked as undone, and no "lost the feature" entry is written next to it.
  */
@@ -197,7 +213,7 @@ export function readProgression(db: DB, row: EntityRow, viewer: Viewer) {
   if (!page) return null;
   const rows = db.select().from(progression).where(eq(progression.entityId, row.id)).orderBy(desc(progression.id)).all();
   // The class a feature came from is looked up like a subject: its name leaves only when the viewer may see it.
-  const subjectIds = [...new Set(rows.filter((r) => !TALENT_KINDS.includes(r.kind)).flatMap((r) => [r.subjectId, r.detail.classId]).filter((id): id is string => !!id))];
+  const subjectIds = [...new Set(rows.filter((r) => !TALENT_KINDS.includes(r.kind)).flatMap((r) => [r.subjectId, r.detail.classId, r.detail.ofId]).filter((id): id is string => !!id))];
   const subjects = new Map<string, EntityRow>();
   for (let i = 0; i < subjectIds.length; i += 500)
     for (const e of db.select().from(entities).where(inArray(entities.id, subjectIds.slice(i, i + 500))).all())
@@ -209,11 +225,16 @@ export function readProgression(db: DB, row: EntityRow, viewer: Viewer) {
   const logs = sessionLogs(db, row, viewer);
 
   /** The detail of an entry without the class of a feature, unless the viewer may know that class. */
-  const gainedFor = ({ classId, className, ...rest }: Row['detail']): Omit<Row['detail'], 'classId'> => {
-    if (!classId) return rest;
-    const cls = subjects.get(classId);
-    return (cls ? canSeeEntity(viewer, cls) : viewer.role === 'dm') ? { ...rest, className } : rest;
+  const known = (id: string) => {
+    const e = subjects.get(id);
+    return e ? canSeeEntity(viewer, e) : viewer.role === 'dm';
   };
+  const gainedFor = ({ classId, className, ofId, ofName, ...rest }: Row['detail']): Omit<Row['detail'], 'classId' | 'ofId'> => ({
+    ...rest,
+    ...(classId && known(classId) ? { className } : {}),
+    // The ability a choice was made for (C7), by the same rule.
+    ...(ofId && known(ofId) ? { ofName } : {}),
+  });
 
   const entries = rows
     .filter((r) => r.kind !== 'start' && (viewer.role === 'dm' || r.hiddenAt === null))
@@ -280,6 +301,9 @@ export const progressionExport = z.array(
         classId: z.string().optional(),
         className: z.string().optional(),
         gained: z.number().optional(),
+        choice: z.boolean().optional(),
+        ofId: z.string().optional(),
+        ofName: z.string().optional(),
       })
       .default({}),
     // The place of its change in the `changes` list of the file: the ids of changes do not travel.
