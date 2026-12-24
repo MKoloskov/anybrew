@@ -29,7 +29,7 @@ export const LIMITS = {
 } as const;
 
 /** The tRPC procedures that take a whole file. Only a DM may call them, so only a DM gets their limit. */
-export const FILE_PROCEDURES = ['system.import', 'translation.importFile', 'entity.importTalents', 'entity.importClass'];
+export const FILE_PROCEDURES = ['system.import', 'translation.importFile', 'entity.importTalents', 'entity.importClass', 'handbook.import'];
 
 /** The clock of the limits. The tests move it instead of waiting. */
 export const limitClock = { now: () => Date.now() };

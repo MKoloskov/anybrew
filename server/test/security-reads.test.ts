@@ -43,6 +43,7 @@ beforeAll(async () => {
     for (const id of entityIds) {
       await ask(`entity.get(${id})`, () => c.entity.get({ id }));
       await ask(`entity.links(${id})`, () => c.entity.links({ id }));
+      await ask(`handbook.page(${id})`, () => c.handbook.page({ id }));
       await ask(`entity.history(${id})`, () => c.entity.history({ id }));
       await ask(`entity.classInfo(${id})`, () => c.entity.classInfo({ id }));
       await ask(`entity.classFillOptions(${id})`, () => c.entity.classFillOptions({ id }));

@@ -1,6 +1,12 @@
 import { CLASS_MODULE } from '../classes';
 import type { EntitySchema, SheetModule } from './types';
 
+/**
+ * The key of the rule module that makes a rules document a handbook (M4): the entries its handbook file
+ * brought are linked to it (`in_handbook`), and its page lists them. Its own text is the document's Text.
+ */
+export const HANDBOOK_MODULE = 'handbook';
+
 // A rules document: text plus an optional table. Rules are campaign-agnostic content of the system.
 // A table with a formula name can feed sheets: lookup('proficiency_bonus', level) reads the
 // "Proficiency Bonus from Level" table, so changing the table changes every character sheet.
@@ -68,6 +74,24 @@ export const ruleModules: SheetModule[] = [
             columns: ['Table column', 'Sheet field'],
             dmEditOnly: true,
           },
+        ],
+      },
+    ],
+  },
+  {
+    key: HANDBOOK_MODULE,
+    name: 'Handbook (lists what its file brought)',
+    forType: 'rule',
+    groups: [
+      {
+        kind: 'group',
+        id: 'handbook',
+        label: 'Handbook',
+        children: [
+          // Where the handbook comes from: the book, its publisher or author, a web page.
+          { kind: 'field', id: 'handbook_source', label: 'Source', type: 'text' },
+          // Which edition or version of the rules it is for, as "5e (2014)" or "v1.2".
+          { kind: 'field', id: 'handbook_edition', label: 'Edition', type: 'text' },
         ],
       },
     ],

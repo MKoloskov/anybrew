@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { Centered } from '../App';
 import { ClassImport } from '../components/Classes';
+import { HandbookImport } from '../components/Handbook';
 import { EntityEditor, markNew } from '../components/EntityEditor';
 import { GlobalSearch } from '../components/GlobalSearch';
 import { CharacterList } from '../components/CharacterList';
@@ -238,6 +239,7 @@ function EntityTab({ system, entityId, def }: EntityTabProps) {
     const secret = entityMark(system, e);
     const facts = [
       e.isClass ? 'Class' : null,
+      e.isHandbook ? 'Handbook' : null,
       secret ? null : e.ownerId ? `Owner: ${memberName(e.ownerId) ?? 'former member'}` : 'Shared',
       e.campaignIds.length > 0 ? campaignNames(e.campaignIds) : null,
     ].filter(Boolean);
@@ -284,6 +286,7 @@ function EntityTab({ system, entityId, def }: EntityTabProps) {
         )}
         {typeKey === 'spell' && system.role === 'dm' && <SpellListsPanel system={system} />}
         {typeKey === 'rule' && system.role === 'dm' && <ClassImport systemId={system.id} onImported={(id) => navigate(href(id))} />}
+        {typeKey === 'rule' && system.role === 'dm' && <HandbookImport systemId={system.id} onImported={(id) => navigate(href(id))} />}
         {system.campaigns.length > 0 && (
           <div className="mb-3">
             <select className="input" aria-label="Campaign filter" value={filter} onChange={(e) => setFilter(e.target.value)}>

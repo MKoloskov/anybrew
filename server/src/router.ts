@@ -4,6 +4,7 @@ import { classAbilityRouter } from './routers/class-abilities';
 import { combatRouter } from './routers/combat';
 import { systemRouter } from './routers/system';
 import { entityRouter } from './routers/entity';
+import { handbookRouter } from './routers/handbooks';
 import { homeRouter } from './routers/home';
 import { limitedUsesRouter } from './routers/limited-uses';
 import { dmTableRouter } from './routers/dm-table';
@@ -37,6 +38,7 @@ export const appRouter = router({
   owner: ownerRouter,
   combat: combatRouter,
   home: homeRouter,
+  handbook: handbookRouter,
 });
 
 export type AppRouter = typeof appRouter;

@@ -445,7 +445,7 @@ describe('the size of a call', () => {
 
   it('a file call holds 50 MB, but only from someone who runs a System', async () => {
     expect(LIMITS.trpcFileBodyBytes).toBe(50 * 1024 * 1024);
-    expect([...FILE_PROCEDURES].sort()).toEqual(['entity.importClass', 'entity.importTalents', 'system.import', 'translation.importFile']);
+    expect([...FILE_PROCEDURES].sort()).toEqual(['entity.importClass', 'entity.importTalents', 'handbook.import', 'system.import', 'translation.importFile']);
     const s = await server();
     const file = { data: { padding: 'x'.repeat(2 * LIMITS.trpcBodyBytes) } };
     const inputs: Record<string, unknown> = {
@@ -453,6 +453,7 @@ describe('the size of a call', () => {
       'translation.importFile': { systemId: s.systemId, ...file },
       'entity.importTalents': { systemId: s.systemId, dryRun: true, ...file },
       'entity.importClass': { systemId: s.systemId, dryRun: true, ...file },
+      'handbook.import': { systemId: s.systemId, dryRun: true, ...file },
     };
     for (const procedure of FILE_PROCEDURES) {
       // The DM's file is read (and is not a file of that kind); a player's and a visitor's is not read.

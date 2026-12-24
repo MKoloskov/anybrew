@@ -128,6 +128,12 @@ export const LINK_KIND: Record<string, string> = { feature: 'has', spell: 'knows
 export const OPTION_OF = 'option_of';
 export const CHOSE = 'chose';
 
+/**
+ * The link kind of a handbook (M4, handbooks.ts): an entry → the handbook whose file brought it. One
+ * link per entry and handbook; the handbook's page lists the entries, an entry's page names its handbooks.
+ */
+export const IN_HANDBOOK = 'in_handbook';
+
 export const CLASS_FEATURE = 'Class feature';
 /** The Type of a feature that is an option of another one (C7). */
 export const OPTION_TYPE = 'Option';

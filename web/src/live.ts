@@ -42,6 +42,8 @@ function touches(n: Notice, key: readonly unknown[]): boolean {
   if (area === 'classAbility') return true;
   // What can be chosen inside an ability, and what is chosen (C7).
   if (area === 'choice') return true;
+  // What a handbook lists, and the handbooks of an entry (M4).
+  if (area === 'handbook') return true;
   // The limits of today's list of spells (U12): a tick, a class level or an ability score changes them.
   if (area === 'spells') return true;
   if (area === 'mention') return name === 'in';

@@ -13,6 +13,7 @@ import { COMBAT_GROUPS, shownHint, shownNumber, shownOf, type Shown } from '../s
 import { ShownInline } from './ShownStat';
 import { CustomFields, type CustomGroup } from './CustomFields';
 import { Inventory, linkChangeText } from './Inventory';
+import { HandbookPanel } from './Handbook';
 import { LinksPanel } from './LinksPanel';
 import { OneOffNote } from './OneOff';
 import { OwnerField } from './Owners';
@@ -855,6 +856,8 @@ export function EntityEditor({ entityId, system, noun, onClose, back, page, page
       {['character', 'feature', 'spell', 'item'].includes(e.typeKey) && (
         <LinksPanel system={system} entityId={e.id} systemId={e.systemId} typeKey={e.typeKey} canEdit={e.canEdit && editing} isDm={isDm} canAddHolders={isDm && editing} />
       )}
+
+      {['rule', 'feature', 'spell'].includes(e.typeKey) && <HandbookPanel entityId={e.id} systemId={e.systemId} />}
 
       {e.typeKey === 'spell' && <SpellInLists system={system} spellId={e.id} canEdit={isDm && editing} />}
       {e.typeKey === 'spelllist' && <SpellsOfList system={system} listId={e.id} canEdit={isDm && editing} />}

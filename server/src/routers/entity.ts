@@ -4,7 +4,7 @@ import { nanoid } from 'nanoid';
 import { z } from 'zod';
 import { canUndoChoice, CHOICE_TEXT, CHOSE, checkOptionOf, chooseOf, isChoiceChange, OF, OPTION_OF, optionIds, removeChoicesOf, undoChoice } from '../choices';
 import { checkHasData, GAINED_KEYS, isFeatureOfCharacter } from '../class-abilities';
-import { abilityFinder, cleanValues, importAbility, reviewAbility, upsertEntity } from '../class-import';
+import { classDocValues, reviewClassFile, writeClassFile } from '../class-import';
 import { classFills, fillableFields, filledBy, fillsOf, proposeFills } from '../class-fills';
 import { classText } from '../classText';
 import { CLASS_MODULE, classFile, classPicks, featureKey, parseSaves, picksOf, tableRowFor, type ClassPick } from '../classes';
@@ -29,7 +29,8 @@ import { KNOWS, knownSpellInfo, spellsPageOpen } from '../spells-known';
 import { cleanHtml, htmlToText } from '../richtext';
 import { effectiveSchema, getSchema, listModules, listSchemas } from '../schemas';
 import { CARD_FIELDS, type CardFieldKey } from '../schemas/character';
-import { LINK_KIND } from '../schemas/library';
+import { IN_HANDBOOK, LINK_KIND } from '../schemas/library';
+import { HANDBOOK_MODULE } from '../schemas/rule';
 import { allFields, findField, hasNode, type EntitySchema, type SchemaField, type SchemaGroup } from '../schemas/types';
 import { parseTalents, type TalentPicks } from '../talents';
 import { authedProcedure, requireDm, router, viewerFor } from '../trpc';
@@ -291,7 +292,6 @@ export function checkValue(field: SchemaField, value: unknown): unknown {
 /** The Class text of a sheet is written from its class list while that list is not empty. */
 const classTextLocked = (row: EntityRow) => picksOf(row.values.classes).length > 0 && !!findField(schemaOf(row), 'classes');
 
-const sameText = (a: unknown, b: unknown) => typeof a === 'string' && typeof b === 'string' && a.trim().toLowerCase() === b.trim().toLowerCase();
 const isClass = (row: EntityRow) => row.typeKey === 'rule' && row.modules.includes(CLASS_MODULE);
 
 /** The class document behind a pick, when the viewer may see it; null otherwise. */
@@ -538,6 +538,8 @@ export const entityRouter = router({
           holderIds: row.typeKey in LINK_KIND ? holders(row.id) : [],
           // A rules document that characters can take as a class.
           isClass: isClass(row),
+          // A rules document that lists what its handbook file brought (M4).
+          isHandbook: row.typeKey === 'rule' && row.modules.includes(HANDBOOK_MODULE),
           // An option of an ability: chosen inside it, and not offered as a feature to add (C7).
           isOption: row.typeKey === 'feature' && isOption(row.id),
           // The parent of a wiki page, only when the viewer may see the parent.
@@ -1070,41 +1072,14 @@ export const entityRouter = router({
       }
       const data = parsed.data;
       const all = ctx.db.select().from(entities).where(and(eq(entities.systemId, input.systemId), isNull(entities.deletedAt))).all();
-      const oldRule = all.find((e) => e.typeKey === 'rule' && sameText(e.name, data.name));
-      // The reading and the writing of one ability are in class-import.ts, for the handbook import to share.
-      const find = abilityFinder(ctx.db, input.systemId, all, data.name);
-      const review = {
-        name: data.name,
-        status: oldRule ? ('update' as const) : ('new' as const),
-        hitDie: data.hitDie,
-        saves: data.saves.map((s) => s.toUpperCase()).join(', '),
-        tableLevels: data.table?.rows.length ?? 0,
-        subclasses: data.subclasses,
-        features: data.features.map((f) => reviewAbility(find, f)),
-      };
+      // The reading and the writing of a class file are in class-import.ts, shared with the handbook import (M4).
+      const review = reviewClassFile(ctx.db, input.systemId, all, data);
       if (input.dryRun) return { ...review, ruleId: null as string | null };
 
       const env = { systemId: input.systemId, userId: ctx.user.id, now: Date.now() };
       const skip = new Set(input.skip);
-      checkPrepared(data.spellsPrepared);
-      const ruleValues = cleanValues(ctx.db, input.systemId, 'rule', [CLASS_MODULE], {
-        body: data.body,
-        table: data.table,
-        hit_die: data.hitDie,
-        class_saves: data.saves.map((s) => s.toUpperCase()).join(', '),
-        class_armor: data.armor,
-        class_weapons: data.weapons,
-        class_tools: data.tools,
-        class_skills: data.skills,
-        subclass_title: data.subclassTitle,
-        subclasses: data.subclasses,
-        spells_prepared: data.spellsPrepared,
-      });
-      const ruleId = ctx.db.transaction((tx) => {
-        const id = upsertEntity(tx, env, oldRule, { id: nanoid(), typeKey: 'rule', name: data.name, nameRu: data.nameRu, modules: [CLASS_MODULE], values: ruleValues });
-        for (const f of data.features) if (!skip.has(featureKey(f))) importAbility(tx, env, find, data.name, f);
-        return id;
-      });
+      const ruleValues = classDocValues(ctx.db, input.systemId, data);
+      const ruleId = ctx.db.transaction((tx) => writeClassFile(tx, env, all, data, ruleValues, (f) => skip.has(featureKey(f))));
       return { ...review, ruleId: ruleId as string | null };
     }),
 
@@ -1141,6 +1116,11 @@ export const entityRouter = router({
       if (input.kind === OPTION_OF) {
         requireDm(from.viewer);
         checkOptionOf(ctx.db, from.row, to.row);
+      }
+      // What a handbook brought is the DM's to arrange, and only a handbook takes it (M4).
+      if (input.kind === IN_HANDBOOK) {
+        requireDm(from.viewer);
+        if (to.row.typeKey !== 'rule' || !to.row.modules.includes(HANDBOOK_MODULE) || to.row.id === from.row.id) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Not a handbook' });
       }
       // The wiki tree is the DM's to arrange.
       if (input.kind === PARENT) {
@@ -1180,7 +1160,7 @@ export const entityRouter = router({
     if (!link) throw new TRPCError({ code: 'NOT_FOUND' });
     const from = loadVisible(ctx.db, ctx.user.id, link.fromId);
     if (!canEditEntity(from.viewer, from.row)) throw new TRPCError({ code: 'FORBIDDEN' });
-    if (link.kind === PARENT || link.kind === INVOLVES || link.kind === TOUCHES || link.kind === OPTION_OF || link.kind === CHOSE) requireDm(from.viewer);
+    if (link.kind === PARENT || link.kind === INVOLVES || link.kind === TOUCHES || link.kind === OPTION_OF || link.kind === CHOSE || link.kind === IN_HANDBOOK) requireDm(from.viewer);
     // A choice is taken away with "Choose…" on its ability, which keeps Progression History right (C7).
     if (link.kind === CHOSE) throw new TRPCError({ code: 'BAD_REQUEST', message: 'A choice is changed with “Choose…” on the ability' });
     // Only the DM takes a feature off a character; the feature is read deleted or not.

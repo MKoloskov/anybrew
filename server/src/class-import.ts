@@ -5,13 +5,15 @@
 import { and, eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { levelsOf } from './class-abilities';
-import { featureKey, type ClassFileAbility } from './classes';
+import { CLASS_MODULE, featureKey, type ClassFile, type ClassFileAbility } from './classes';
 import type { DB } from './db';
 import { entities, links } from './db/schema';
+import { checkPrepared } from './memorization';
 import { hasMention, indexMentions, settleField } from './mentions';
 import { checkValue, logChange, writeField } from './routers/entity';
 import { effectiveSchema } from './schemas';
 import { CLASS_FEATURE, OPTION_OF, OPTION_TYPE } from './schemas/library';
+import { HANDBOOK_MODULE } from './schemas/rule';
 import { findField } from './schemas/types';
 import { EVERYONE } from './visibility';
 
@@ -36,7 +38,15 @@ export function cleanValues(db: DB | Tx, systemId: string, typeKey: string, modu
   return out;
 }
 
-export type ImportEnv = { systemId: string; userId: string; now: number };
+export type ImportEnv = {
+  systemId: string;
+  userId: string;
+  now: number;
+  /** What the change log names as the source of a new entry; "Class file" when not given. */
+  source?: string;
+  /** Collects the id of every entry the import writes, created or updated (the handbook import links them, M4). */
+  written?: string[];
+};
 
 /**
  * Writes an entry of an import file: one that exists gets the values of the file, each as a logged
@@ -44,6 +54,7 @@ export type ImportEnv = { systemId: string; userId: string; now: number };
  */
 export function upsertEntity(tx: Tx, env: ImportEnv, old: EntityRow | undefined, entry: { id: string; typeKey: string; name: string; nameRu: string | null; modules: string[]; values: Values }): string {
   if (old) {
+    env.written?.push(old.id);
     for (const [key, value] of Object.entries(entry.values)) writeField(tx, old.id, key, value, env.userId);
     const withModules = [...new Set([...old.modules, ...entry.modules])];
     if (withModules.length !== old.modules.length) {
@@ -69,7 +80,8 @@ export function upsertEntity(tx: Tx, env: ImportEnv, old: EntityRow | undefined,
     updatedAt: env.now,
   };
   tx.insert(entities).values(row).run();
-  logChange(tx, row, env.userId, 'create', null, null, { name: entry.name, typeKey: entry.typeKey, source: 'Class file' });
+  env.written?.push(entry.id);
+  logChange(tx, row, env.userId, 'create', null, null, { name: entry.name, typeKey: entry.typeKey, source: env.source ?? 'Class file' });
   if (Object.values(entry.values).some(hasMention)) indexMentions(tx, entry.id);
   return entry.id;
 }
@@ -135,11 +147,20 @@ export function importAbility(tx: Tx, env: ImportEnv, find: AbilityFinder, class
     description: f.description,
   });
   const id = upsertEntity(tx, env, old, { id: nanoid(), typeKey: 'feature', name: f.name, nameRu: f.nameRu, modules: [], values });
-  for (const o of f.options) {
+  // An option is filed with its class, under a Type of its own: it is no ability the class gives by itself.
+  importOptions(tx, env, find, old, id, f.options, { ftype: OPTION_TYPE, class: className, subclass: f.subclass });
+  return id;
+}
+
+/**
+ * Writes the options of a feature of an import file as features tied to it (`option_of`). An option
+ * that exists under the same name is updated, not doubled; a new one gets `filed` (its Type and class).
+ */
+export function importOptions(tx: Tx, env: ImportEnv, find: AbilityFinder, old: EntityRow | undefined, id: string, options: ClassFileAbility['options'], filed: Values) {
+  for (const o of options) {
     const oldOption = find.option(old, o);
     const optionValues = cleanValues(tx, env.systemId, 'feature', [], {
-      // An option is filed with its class, under a Type of its own: it is no ability the class gives by itself.
-      ...(oldOption ? {} : { ftype: OPTION_TYPE, class: className, subclass: f.subclass }),
+      ...(oldOption ? {} : filed),
       summary: o.summary,
       description: o.description,
     });
@@ -149,5 +170,56 @@ export function importAbility(tx: Tx, env: ImportEnv, find: AbilityFinder, class
     tx.insert(links).values({ id: linkId, systemId: env.systemId, fromId: optionId, kind: OPTION_OF, toId: id, data: {}, createdAt: env.now }).run();
     logChange(tx, { id: optionId, systemId: env.systemId }, env.userId, 'link', linkId, null, { kind: OPTION_OF, toId: id, data: {} });
   }
+}
+
+/**
+ * The rules document a class file updates: the class of that name, or else a rules document of that
+ * name that is no handbook (it becomes the class). A handbook is never taken for a class (M4).
+ */
+export function findClassDoc(all: EntityRow[], name: string): EntityRow | undefined {
+  const rules = all.filter((e) => e.typeKey === 'rule' && sameText(e.name, name));
+  return rules.find((e) => e.modules.includes(CLASS_MODULE)) ?? rules.find((e) => !e.modules.includes(HANDBOOK_MODULE));
+}
+
+/** What the review screen shows of a class file. `all` are the entries of the System that are not deleted. */
+export function reviewClassFile(db: DB | Tx, systemId: string, all: EntityRow[], data: ClassFile) {
+  const find = abilityFinder(db, systemId, all, data.name);
+  return {
+    name: data.name,
+    status: findClassDoc(all, data.name) ? ('update' as const) : ('new' as const),
+    hitDie: data.hitDie,
+    saves: data.saves.map((s) => s.toUpperCase()).join(', '),
+    tableLevels: data.table?.rows.length ?? 0,
+    subclasses: data.subclasses,
+    features: data.features.map((f) => reviewAbility(find, f)),
+  };
+}
+
+/** The values of the rules document of a class file, checked as if typed into the page; refuses what does not fit. */
+export function classDocValues(db: DB | Tx, systemId: string, data: ClassFile): Values {
+  checkPrepared(data.spellsPrepared);
+  return cleanValues(db, systemId, 'rule', [CLASS_MODULE], {
+    body: data.body,
+    table: data.table,
+    hit_die: data.hitDie,
+    class_saves: data.saves.map((s) => s.toUpperCase()).join(', '),
+    class_armor: data.armor,
+    class_weapons: data.weapons,
+    class_tools: data.tools,
+    class_skills: data.skills,
+    subclass_title: data.subclassTitle,
+    subclasses: data.subclasses,
+    spells_prepared: data.spellsPrepared,
+  });
+}
+
+/**
+ * Writes a class file: its rules document with the Class section (`values` from classDocValues), and
+ * every ability that is not skipped. Returns the id of the document.
+ */
+export function writeClassFile(tx: Tx, env: ImportEnv, all: EntityRow[], data: ClassFile, values: Values, skip: (f: ClassFileAbility) => boolean): string {
+  const find = abilityFinder(tx, env.systemId, all, data.name);
+  const id = upsertEntity(tx, env, findClassDoc(all, data.name), { id: nanoid(), typeKey: 'rule', name: data.name, nameRu: data.nameRu, modules: [CLASS_MODULE], values });
+  for (const f of data.features) if (!skip(f)) importAbility(tx, env, find, data.name, f);
   return id;
 }

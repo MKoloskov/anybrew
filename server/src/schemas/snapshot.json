@@ -385,7 +385,8 @@
   "rule": {
    "outside": false,
    "modules": [
-    "class"
+    "class",
+    "handbook"
    ],
    "nodes": {
     "body": {"k":"field","p":"rule","t":"richtext"},
@@ -397,6 +398,9 @@
     "class_tools": {"k":"field","p":"class","t":"text"},
     "class_weapons": {"k":"field","p":"class","t":"text"},
     "formula_name": {"k":"field","p":"wiring","t":"text"},
+    "handbook": {"k":"group","p":null},
+    "handbook_edition": {"k":"field","p":"handbook","t":"text"},
+    "handbook_source": {"k":"field","p":"handbook","t":"text"},
     "hit_die": {"k":"field","p":"class","t":"number"},
     "rule": {"k":"group","p":null},
     "spells_prepared": {"k":"field","p":"class","t":"text"},
