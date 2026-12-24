@@ -1,0 +1,124 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-4:refs/remotes/origin/wave-4 &&
+git checkout -b m4-handbooks origin/wave-4` (the migration check compares with origin/main). Read
+`Project rules.md` (part 6 is about you; `CLAUDE.md` only points to it) and these parts first: the rows M4 and C7 of `TODOs.md` (C7 is in "Done"); `website docs/Class-abilities-plan.md` (sections 4 to 6); `PLAN.md` section 13; `server/src/classes.ts`, `server/src/class-import.ts`, `server/src/choices.ts`, the procedure `importClass` in `server/src/routers/entity.ts`, `server/src/schemas/rule.ts` and `library.ts`, `web/src/components/Classes.tsx` (the class import and its review screen), `server/test/class-abilities.test.ts` and `server/test/choices.test.ts`.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks built, with their file names). The
+app is live at a public address with real accounts, so treat every rule about who may see what
+as a rule that real players will test.
+
+## Task M4: handbooks
+What exists today: a class is a rules document (`typeKey` `rule`) with the module "Class"
+(`CLASS_MODULE` in `server/src/classes.ts`, the section in `server/src/schemas/rule.ts`). A class
+file (`classFile` in `server/src/classes.ts`, version 2 with `levels`, `uses`, `recharge`,
+`choose` and `options`) is imported by the DM through `entity.importClass` with a review screen
+in `web/src/components/Classes.tsx` (a dry run lists everything, single features can be
+skipped, a second import updates and does not double). Since C7 the reading and writing of one
+ability is in `server/src/class-import.ts` so that this task can share it. The plan is
+`Class-abilities-plan.md` section 4.4 and `PLAN.md` section 13 (13.1 point 7, 13.2 "Handbook").
+
+Build:
+1. **The Handbook section.** A rules document with a new module "Handbook" is a handbook, as a
+   rules document with "Class" is a class. It needs no new tab: handbooks are listed on the Rules
+   tab like classes. The section holds what a handbook needs beyond the document's own text
+   (for example the source or edition, a short text); decide and name the fields. This is an
+   addition to the schema: a new snapshot with `npm run schema:accept -w server`, no schema
+   change entry in `versions.ts` unless the snapshot check asks for one.
+2. **The handbook file.** One JSON file with several parts: `{ "format": "anybrew-handbook",
+   "version": 1, "name", "description", "classes": [ <class files as today> ], "features": [ ... ],
+   "spells": [ ... ], "rules": [ ... ] }`. Features are those of no class (feats, mechanics): name,
+   Type, text, and the fields a feature already has (`uses`, `recharge`, `choose`, `options` as in
+   the class file). Spells carry their name and any of the spell fields by their ids
+   (`server/src/schemas/spell-properties.ts`); values are checked exactly as if typed into the page.
+   Rules are a name and a text. Write a zod schema for it next to `classFile`, and document the
+   format with a short example at the top of the new file.
+3. **The import, through a review screen** of the same kind as the class import: a dry run lists
+   every part with "new" or "update", the DM leaves out single entries, then imports. Everything
+   the import creates or updates is linked to the handbook (decide the link kind and its
+   direction; one link per entry, not doubled by a second import). Importing the same file again
+   updates the entries and doubles nothing: an entry is found again by its type and name (a class
+   feature also by its class, as `class-import.ts` does). The handbook itself is found by its name.
+   The class part reuses `class-import.ts`; the existing `entity.importClass` keeps working for a
+   single class file (a class file is a handbook with one class; it may simply stay as it is).
+   Only the DM imports. Add the new procedure to `FILE_PROCEDURES` in `server/src/limits.ts`, so
+   it may carry a file of up to 50 MB like the class import. All of it in one transaction, each
+   change logged like the class import logs its changes.
+4. **The handbook's page** lists what is linked to it, grouped by type (classes, features,
+   spells, rules), each opening its own page; **an entry's page** names its handbook. A reader
+   receives only the entries they may see, and an entry names its handbook only when the reader
+   may see the handbook. New entries of the import get the audience the class import gives today.
+5. The export, the copy import and the restore carry the handbook and its links (check how
+   links travel today; probably nothing to add, and a test proves it).
+
+Out of scope: converting any PDF (done in sessions on the owner's PC), M1 to M3, changing the
+class file format beyond what the handbook needs.
+
+## Tests
+Server tests in a new `server/test/handbooks.test.ts`: a dry run changes nothing and lists new and
+update; an import creates the handbook and every part, linked; a second import of the same file
+doubles nothing and updates a changed text; a skipped entry is not written; a player cannot import
+(and gets the refusal the class import gives); a player sees on the handbook page only the entries
+they may see, and a DM-only handbook is not named on an entry's page for them; a bad file is
+refused with nothing written; the export and the copy keep the links. A browser test as the DM:
+import a small handbook file with one class, one feat, one spell and one rule, see the review,
+import, open the handbook page and an entry's page; and as a player on a phone, the handbook page.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- A new file is named `e2e/w4-m4-….spec.ts`: it must sort after the `w3-…` files and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w4-c7-choices.spec.ts` or `e2e/w4-d3-dm-table-views.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+- Since F27 (in the wave) at most 10 failed logins per name and per address in 15 minutes count:
+  a browser test never logs in with a wrong password unless that is what it tests.
+
+## Rules
+- Work only on the branch `m4-handbooks`. Never commit or push to `main` or `wave-4`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, Class-abilities-plan.md, Security-review.md, the mock-ups, the flow prompts), `Project rules.md` or CLAUDE.md.
+- Database: no table migration is expected (entries and links exist). The Handbook section is an addition to the schema: `npm run schema:accept -w server` for a new snapshot; a schema change entry in `versions.ts` only if the check demands one, following the top of that file.
+- Other flows work at the same time: M4 (handbooks: a new section of rules documents, the handbook file and its import), F29 (links in a new tab, a content security policy, always HTTPS, one answer in the translation import), F30/F33 (the server's start split from its set-up in `server/src/server.ts`, `/api/live` on the security lists, a log line for a lockout) and F32 (`npm audit fix`, only `package-lock.json`). You are M4 and the only one of this round who changes the schema (`snapshot.json`) or `routers/entity.ts`; put the handbook code into new files (`server/src/handbooks.ts`, a router of its own, a web component of its own).
+  Keep your changes in shared files (`server/src/server.ts`, `server/src/routers/entity.ts`,
+  `server/src/router.ts`, `web/src/components/EntityEditor.tsx`, `snapshot.json`,
+  `server/src/db/schema.ts`, `package-lock.json`, the security test lists) small and local,
+  and put new code into new files where you can, so the merge stays simple.
+- Live updates exist (`server/src/live-updates.ts`, `web/src/live.ts`): a new query of yours
+  takes `refetchInterval: liveInterval` like its neighbours, and a new area of data is added to
+  `touches()` in `web/src/live.ts` so that open pages hear of its changes. Never send content
+  over the socket.
+- The security tests keep lists of every procedure and route (`server/test/security-*.test.ts`,
+  `server/test/security-world.ts`): a new procedure or route must be put on them, with its test
+  as a player who may not see or do the thing, or `npm test` fails.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`, `server/src/secrets.ts`, `server/src/mentions.ts`), not by hiding
+  things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm run lint`,
+  `npm test`, `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `M4:`, then `git push -u origin m4-handbooks`.
+  Do not open a pull request. Do not send push notifications.
+- After the push, write your final report also into the file `REPORT-M4.md` in the root of
+  the repository, commit it (`M4: report`) and push again. The coordinator reads it there
+  and removes it at the merge.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

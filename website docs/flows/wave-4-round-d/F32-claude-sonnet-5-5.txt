@@ -1,0 +1,67 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-4:refs/remotes/origin/wave-4 &&
+git checkout -b f32-audit-fix origin/wave-4` (the migration check compares with origin/main). Read
+`Project rules.md` (part 6 is about you; `CLAUDE.md` only points to it) and these parts first: the row F32 of `TODOs.md`, the root `package.json` and the `package.json` of `server`, `web` and `e2e` if there.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks built, with their file names). The
+app is live at a public address with real accounts, so treat every rule about who may see what
+as a rule that real players will test.
+
+## Task F32: `npm audit fix`
+`npm audit` reports `cross-spawn` 7.0.0 to 7.1.0 (critical on paper: command injection on Windows;
+used by the development tools, and the owner's PC is Windows) and `minimatch` 11.0.6 to 11.0.9
+(low); both are fixed by `npm audit fix` without a breaking change. `esbuild` under `drizzle-kit`
+(moderate, development only) needs a breaking change of `drizzle-kit`: leave it.
+1. Run `npm audit` and keep its summary. Run `npm audit fix` (never `--force`). Run `npm audit`
+   again and keep its summary.
+2. Only `package-lock.json` should change, and the `package.json` ranges only if npm changes them.
+   If `npm audit fix` wants to change anything else (another package's major version), do not
+   take it: undo and raise only the two packages with `npm update` and name it.
+Out of scope: `drizzle-kit`, any other upgrade.
+
+## Tests
+No new test. The full checks below prove nothing broke; CI runs the browser tests.
+
+## Rules
+- Work only on the branch `f32-audit-fix`. Never commit or push to `main` or `wave-4`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, Class-abilities-plan.md, Security-review.md, the mock-ups, the flow prompts), `Project rules.md` or CLAUDE.md.
+- Database: none.
+- Other flows work at the same time: M4 (handbooks: a new section of rules documents, the handbook file and its import), F29 (links in a new tab, a content security policy, always HTTPS, one answer in the translation import), F30/F33 (the server's start split from its set-up in `server/src/server.ts`, `/api/live` on the security lists, a log line for a lockout) and F32 (`npm audit fix`, only `package-lock.json`). You are F32 and change only `package-lock.json` (and a `package.json` range if npm does).
+  Keep your changes in shared files (`server/src/server.ts`, `server/src/routers/entity.ts`,
+  `server/src/router.ts`, `web/src/components/EntityEditor.tsx`, `snapshot.json`,
+  `server/src/db/schema.ts`, `package-lock.json`, the security test lists) small and local,
+  and put new code into new files where you can, so the merge stays simple.
+- Live updates exist (`server/src/live-updates.ts`, `web/src/live.ts`): a new query of yours
+  takes `refetchInterval: liveInterval` like its neighbours, and a new area of data is added to
+  `touches()` in `web/src/live.ts` so that open pages hear of its changes. Never send content
+  over the socket.
+- The security tests keep lists of every procedure and route (`server/test/security-*.test.ts`,
+  `server/test/security-world.ts`): a new procedure or route must be put on them, with its test
+  as a player who may not see or do the thing, or `npm test` fails.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`, `server/src/secrets.ts`, `server/src/mentions.ts`), not by hiding
+  things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm run lint`,
+  `npm test`, `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `F32:`, then `git push -u origin f32-audit-fix`.
+  Do not open a pull request. Do not send push notifications.
+- After the push, write your final report also into the file `REPORT-F32.md` in the root of
+  the repository, commit it (`F32: report`) and push again. The coordinator reads it there
+  and removes it at the merge.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.

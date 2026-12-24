@@ -1,0 +1,107 @@
+You are one of several parallel flows working on the anybrew repository (a TypeScript app for
+tabletop campaigns: `server` with Fastify, tRPC, SQLite through drizzle and vitest tests; `web`
+with React, Vite and Tailwind; browser tests with Playwright in `e2e`). Nobody can answer
+questions during this run. Decide what the task leaves open yourself, choose the simpler
+option, and name every such decision in the final report.
+
+## Start
+Run `git fetch origin main:refs/remotes/origin/main wave-4:refs/remotes/origin/wave-4 &&
+git checkout -b f29-security-small origin/wave-4` (the migration check compares with origin/main). Read
+`Project rules.md` (part 6 is about you; `CLAUDE.md` only points to it) and these parts first: the row F29 of `TODOs.md`; `website docs/Security-review.md` (points F, I, J and "Checked and found right"); `server/src/richtext.ts`, `server/test/richtext*.test.ts` or the cleaner tests (search for `cleanHtml` in `server/test`), `web/src/components/RichText.tsx`, `server/src/security-headers.ts`, `deploy/Caddyfile`, `server/src/routers/translation.ts`, `web/index.html`, `playwright.config.ts`.
+The project documents are in the folder `website docs/` (`PLAN.md`, `TODOs.md`; the "Done" table of
+`TODOs.md` says in one paragraph each what the earlier tasks built, with their file names). The
+app is live at a public address with real accounts, so treat every rule about who may see what
+as a rule that real players will test.
+
+## Task F29: the smaller points of the security review
+Read `website docs/Security-review.md`, points F, I and J under "Not fixed". Points D, G, H, K, L
+and M need nothing built.
+1. **I. Links in formatted text open in a new tab.** The cleaner of formatted text
+   (`server/src/richtext.ts`, `cleanHtml`) means to give an outside link `target="_blank"` and
+   `rel="noopener noreferrer"`, but the attributes are dropped again. Make an outside link keep
+   them, wherever formatted text is cleaned or shown (`web/src/components/RichText.tsx` and the
+   editor). A mention (`data-mention`, an inside link of the app) keeps opening in the same tab.
+   Texts stored before keep working: decide whether the attributes are added when the text is
+   read or only when it is next saved, and name it.
+2. **J. A content security policy.** Add a `content-security-policy` header to the answers of the
+   server in `server/src/security-headers.ts` (do not touch `server/src/server.ts`: F30 rewrites
+   it at the same time; the header is registered there already). It must allow exactly what the
+   built app uses: its own scripts, styles and fonts, pictures from its own routes and `data:` /
+   `blob:` where the app uses them (the picture previews before an upload), calls to its own
+   address and the WebSocket `/api/live`, no frames, `frame-ancestors 'none'`, `object-src 'none'`,
+   `base-uri 'self'`, `form-action 'self'`. Read the web app for inline styles, inline scripts in
+   `web/index.html`, `eval` and outside addresses before choosing; React's `style` property is set
+   through the DOM and is not an inline style attribute. Find out how the browser tests reach the
+   app (`playwright.config.ts`): if they use the built app served by the server, they prove the
+   policy; say in the report what they prove and what only the live site can prove.
+3. **J. Always HTTPS.** In `deploy/Caddyfile`, a `Strict-Transport-Security` header for
+   `anybrew.quest` and the test site (start with `max-age=31536000`, no `preload`). Caddy already
+   sends HTTP to HTTPS. A change of the Caddy file goes out only with a deployment, which the owner
+   decides; it is not tested here beyond reading.
+4. **F. One answer in the translation import.** The import of the translation file
+   (`server/src/routers/translation.ts`) tells a DM "made for another System" for an id of another
+   System and "no longer exists" for a gone one. Give both one reason and one count.
+
+## Tests
+Server tests: the cleaner keeps `target` and `rel` on an outside link and none on a mention, and
+still removes `javascript:` links and the other attacks of the existing cleaner tests; the header
+is on an HTML answer and on an API answer, with the parts named above; the translation import
+counts an id of another System and a gone id the same way. A browser test that opens the sheet,
+the Home page, a page with formatted text and a picture, the login page with its carousel and a
+page with live updates, and fails on any console message about the content security policy
+(listen to `page.on('console')` and `page.on('pageerror')`); and that an outside link in a text
+has `target="_blank"`.
+
+About the browser tests: you cannot run them here; do not try to install a browser. CI runs
+them after the push. They run in file-name order with one worker against ONE shared database
+that starts empty: `e2e/phase0.spec.ts` does the first-run setup (DM `dm` / `dm-password`,
+players, campaigns), and later files use what earlier ones made. So:
+- A new file is named `e2e/w4-f29-….spec.ts`: it must sort after the `w3-…` files and before
+  `x-export-pictures.spec.ts`.
+- Read `e2e/w4-c7-choices.spec.ts` or `e2e/w4-d3-dm-table-views.spec.ts` first and copy the style (the
+  `api` and `login` helpers, a browser context per person, a phone as a 390 px wide context).
+- Create your own data with names no other test uses, and do not assert totals that data of
+  other tests would change. Other new tests of this round run next to yours.
+- Since you cannot run it, write it carefully: prefer `data-` attributes you add yourself and
+  roles with exact names over loose text matches. After typing into a field that saves when it
+  loses focus, wait for something that shows the save arrived before the next step.
+- Since F27 (in the wave) at most 10 failed logins per name and per address in 15 minutes count:
+  a browser test never logs in with a wrong password unless that is what it tests.
+
+## Rules
+- Work only on the branch `f29-security-small`. Never commit or push to `main` or `wave-4`.
+- Do not edit `website docs/` (TODOs.md, Summary.md, Test-plan.md, PLAN.md, Class-abilities-plan.md, Security-review.md, the mock-ups, the flow prompts), `Project rules.md` or CLAUDE.md.
+- Database: none.
+- Other flows work at the same time: M4 (handbooks: a new section of rules documents, the handbook file and its import), F29 (links in a new tab, a content security policy, always HTTPS, one answer in the translation import), F30/F33 (the server's start split from its set-up in `server/src/server.ts`, `/api/live` on the security lists, a log line for a lockout) and F32 (`npm audit fix`, only `package-lock.json`). You are F29 and share the server set-up with F30/F33: do not edit `server/src/server.ts`; put the policy into `server/src/security-headers.ts`.
+  Keep your changes in shared files (`server/src/server.ts`, `server/src/routers/entity.ts`,
+  `server/src/router.ts`, `web/src/components/EntityEditor.tsx`, `snapshot.json`,
+  `server/src/db/schema.ts`, `package-lock.json`, the security test lists) small and local,
+  and put new code into new files where you can, so the merge stays simple.
+- Live updates exist (`server/src/live-updates.ts`, `web/src/live.ts`): a new query of yours
+  takes `refetchInterval: liveInterval` like its neighbours, and a new area of data is added to
+  `touches()` in `web/src/live.ts` so that open pages hear of its changes. Never send content
+  over the socket.
+- The security tests keep lists of every procedure and route (`server/test/security-*.test.ts`,
+  `server/test/security-world.ts`): a new procedure or route must be put on them, with its test
+  as a player who may not see or do the thing, or `npm test` fails.
+- Hidden data is never sent to the browser: visibility is enforced on the server
+  (`server/src/visibility.ts`, `server/src/secrets.ts`, `server/src/mentions.ts`), not by hiding
+  things in the web app.
+- Change only what the task needs. Follow the style of the code around it. Use the colour
+  tokens and components that exist (`web/src/index.css`); no new package without need, and name any you add.
+- A test that makes a folder or opens a database file closes the database and uses
+  `server/test/tmp.ts`; the checks also run on Windows, where an open file cannot be removed.
+- Before committing, run in the repository root: `npm ci`, `npm run typecheck`, `npm run lint`,
+  `npm test`, `npm run schema:check -w server`, `npm run migrations:check -w server`, `npm run build`.
+  All must pass. Do not hide a failure: report it.
+- Commit with a message that starts with `F29:`, then `git push -u origin f29-security-small`.
+  Do not open a pull request. Do not send push notifications.
+- After the push, write your final report also into the file `REPORT-F29.md` in the root of
+  the repository, commit it (`F29: report`) and push again. The coordinator reads it there
+  and removes it at the merge.
+
+## Final report
+What was built (files). Every decision you took. The exact results of the checks. The branch
+and commit that were pushed. The text for the "Done" table of TODOs.md (one paragraph, in the
+style of the existing rows). The steps the owner follows by hand to check it in the app, as a
+list to tick. Any new task you noticed.
