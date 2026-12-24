@@ -2,6 +2,7 @@ import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import { zipSync, strToU8 } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildApp } from '../src/app';
 import { registerSecurityHeaders, SECURITY_HEADERS } from '../src/security-headers';
 import { PEOPLE, securityWorld, type SecurityWorld, type Who } from './security-world';
 
@@ -24,6 +25,7 @@ const ROUTES = [
   'PUT /api/login-pictures/:systemId/order', // a DM of the System
   'PATCH /api/login-picture/:id', // a DM of the System
   'DELETE /api/login-picture/:id', // a DM of the System
+  'GET /api/live', // a member of the System, from a page of the same site (security-app.test.ts)
 ];
 
 let w: SecurityWorld;
@@ -42,8 +44,25 @@ const NOT_FOUND = { status: 404, body: '{"error":"Not found"}' };
 const LOG_IN = { status: 401, body: '{"error":"Log in first"}' };
 
 describe('the routes outside tRPC', () => {
-  it('are the ones on the list of this file', () => {
-    expect([...w.routes].sort()).toEqual([...ROUTES].sort());
+  it('are the ones on the list of this file, and the list is the routes of the real server', async () => {
+    // The real server (app.ts), as server.ts builds it, without the web app: its routes are the ones below,
+    // besides tRPC, which has its own lists. A route that is not on the list fails here.
+    const real: string[] = [];
+    const app = await buildApp({
+      db: w.db,
+      dataDir: w.uploads,
+      webDist: `${w.uploads}/no-web-app`,
+      cookieName: 'sid',
+      production: false,
+      logger: false,
+      onRoute: (r) => {
+        for (const method of [r.method].flat()) if (method !== 'HEAD' && !r.url.startsWith('/trpc')) real.push(`${method} ${r.url}`);
+      },
+    });
+    await app.close();
+    expect(real.sort()).toEqual([...ROUTES].sort());
+    // The pieces this file builds itself serve the same routes, apart from the live connection.
+    expect([...w.routes].sort()).toEqual(ROUTES.filter((r) => r !== 'GET /api/live').sort());
   });
 
   it('serve each picture to the people who may see it, and answer everyone else as if it did not exist', async () => {

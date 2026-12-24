@@ -1,5 +1,6 @@
 import { TRPCError } from '@trpc/server';
 import type { DB } from './db';
+import type { Ctx } from './trpc';
 
 // The limits of task F27 (Security-review.md, point A): how often a login may fail, how many pictures
 // an account may upload in a day, and how large a call may be. All numbers are here. Two older ones
@@ -51,12 +52,14 @@ class Windows {
     const w = this.live(key);
     return w && w.n >= this.max ? w.until - limitClock.now() : 0;
   }
-  add(key: string): void {
+  /** Counts one; true when this count is the one that closes the key. */
+  add(key: string): boolean {
     const w = this.live(key);
     if (w) w.n += 1;
     else this.map.set(key, { n: 1, until: limitClock.now() + this.windowMs });
     // Windows that have passed are dropped now and then, so the map cannot grow without end.
     if (this.map.size > 5000) for (const k of [...this.map.keys()]) this.live(k);
+    return this.map.get(key)?.n === this.max;
   }
   /** Takes one count back. */
   undo(key: string): void {
@@ -110,7 +113,7 @@ export type AttemptKind = 'login' | 'password' | 'invite';
  * `passed()` after a right password takes the count back and clears the name; after a wrong one
  * nothing is called and the count stays.
  */
-export function attempt(db: DB, kind: AttemptKind, who: { name?: string; ip?: string }): { passed: () => void } {
+export function attempt(db: DB, kind: AttemptKind, who: { name?: string; ip?: string }, log?: Ctx['log']): { passed: () => void } {
   const { attempts } = stateOf(db);
   const nameKey = who.name === undefined ? null : `${kind}:name:${who.name}`;
   const ipKey = who.ip === undefined ? null : `${kind}:ip:${addressKey(who.ip)}`;
@@ -118,7 +121,14 @@ export function attempt(db: DB, kind: AttemptKind, who: { name?: string; ip?: st
   const closed = Math.max(0, ...keys.map((k) => attempts.closedFor(k)));
   if (closed > 0)
     throw new TRPCError({ code: 'TOO_MANY_REQUESTS', message: `Too many attempts. Try again in ${plural(Math.ceil(closed / 60_000), 'minute')}.` });
-  for (const k of keys) attempts.add(k);
+  const reached = keys.filter((k) => attempts.add(k));
+  // One line when a name or an address reaches the limit (task F33), so the owner sees an attack and
+  // which address to block. Never the password, and nothing else of the request.
+  if (reached.length > 0)
+    log?.warn(
+      { lockout: kind, limit: reached.map((k) => (k === nameKey ? 'name' : 'address')).join(' and '), name: who.name, address: who.ip },
+      `Too many failed attempts (${kind}): ${who.name ?? '-'} from ${who.ip ?? '-'} is closed for ${Math.round(LIMITS.loginWindowMs / 60_000)} minutes`,
+    );
   return {
     passed: () => {
       if (nameKey) attempts.clear(nameKey);

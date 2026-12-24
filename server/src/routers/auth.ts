@@ -52,7 +52,7 @@ export const authRouter = router({
 
   login: publicProcedure.input(z.object({ username, password: z.string().max(200) })).mutation(async ({ ctx, input }) => {
     // At most 10 failed logins per name and per address in 15 minutes (limits.ts); then no password is checked.
-    const guess = attempt(ctx.db, 'login', { name: input.username, ip: ctx.ip });
+    const guess = attempt(ctx.db, 'login', { name: input.username, ip: ctx.ip }, ctx.log);
     const user = ctx.db.select().from(users).where(eq(users.username, input.username)).get();
     // A name that does not exist costs the same hash check as one that does.
     const ok = await checkLoginPassword(user?.passwordHash, input.password);
@@ -77,7 +77,7 @@ export const authRouter = router({
     .input(z.object({ current: z.string().max(200), next: password }))
     .mutation(async ({ ctx, input }) => {
       // Someone at an open browser cannot guess the current password without end either.
-      const guess = attempt(ctx.db, 'password', { name: ctx.user.id });
+      const guess = attempt(ctx.db, 'password', { name: ctx.user.id }, ctx.log);
       const user = ctx.db.select().from(users).where(eq(users.id, ctx.user.id)).get()!;
       if (!(await verifyPassword(user.passwordHash, input.current)))
         throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Wrong current password' });
@@ -106,7 +106,7 @@ export const authRouter = router({
     .mutation(async ({ ctx, input }) => {
       // A link that does not work and a name that is taken count per address, like a failed login,
       // and the link is looked at before the password is hashed.
-      const guess = attempt(ctx.db, 'invite', { ip: ctx.ip });
+      const guess = attempt(ctx.db, 'invite', { ip: ctx.ip }, ctx.log);
       if (!findOpenInvite(ctx.db, input.token)) throw new TRPCError({ code: 'NOT_FOUND', message: 'This invite link is used or expired' });
       const passwordHash = await hashPassword(input.password);
       const userId = nanoid();
@@ -131,7 +131,7 @@ export const authRouter = router({
 
   /** An already logged-in user joins another system through an invite link. */
   joinWithInvite: authedProcedure.input(z.object({ token: z.string() })).mutation(({ ctx, input }) => {
-    const guess = attempt(ctx.db, 'invite', { ip: ctx.ip });
+    const guess = attempt(ctx.db, 'invite', { ip: ctx.ip }, ctx.log);
     const joined = ctx.db.transaction((tx) => {
       const invite = findOpenInvite(tx, input.token);
       if (!invite) throw new TRPCError({ code: 'NOT_FOUND', message: 'This invite link is used or expired' });

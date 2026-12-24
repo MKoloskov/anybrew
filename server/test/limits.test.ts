@@ -1,23 +1,17 @@
-import cookie from '@fastify/cookie';
-import { fastifyTRPCPlugin, type FastifyTRPCPluginOptions } from '@trpc/server/adapters/fastify';
 import { hash, verify } from '@node-rs/argon2';
 import { eq } from 'drizzle-orm';
-import Fastify from 'fastify';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
-import { registerArchiveRoutes } from '../src/archive';
+import { buildApp } from '../src/app';
 import { NO_PASSWORD, userFromToken } from '../src/auth';
 import type { DB } from '../src/db';
 import { users } from '../src/db/schema';
-import { registerFileRoutes } from '../src/files';
 import { MAX_IMAGE_BYTES } from '../src/images';
 import { addressKey, FILE_PROCEDURES, limitClock, LIMITS } from '../src/limits';
-import { registerLoginPictureRoutes } from '../src/login-pictures';
-import { registerBodyLimits, trustedProxy } from '../src/request-limits';
-import { appRouter, type AppRouter } from '../src/router';
-import type { Ctx } from '../src/trpc';
+import { trustedProxy } from '../src/request-limits';
+import { appRouter } from '../src/router';
 import { world, type Client } from './helpers';
 import { testDir } from './tmp';
 
@@ -238,24 +232,9 @@ async function server(options: { trustProxy?: string } = {}) {
   const root = testDir('limits-');
   dirs.push(root);
   const uploads = path.join(root, 'uploads');
-  // As server.ts builds it.
-  const app = Fastify({ bodyLimit: LIMITS.otherBodyBytes, trustProxy: trustedProxy(options.trustProxy) });
+  // The real set-up of the server (app.ts), as server.ts builds it, without the web app.
+  const app = await buildApp({ db: w.db, dataDir: root, webDist: path.join(root, 'no-web-app'), cookieName: 'sid', trustProxy: options.trustProxy, production: false, logger: false });
   apps.push(app);
-  await app.register(cookie);
-  registerBodyLimits(app, w.db, 'sid');
-  await app.register(fastifyTRPCPlugin, {
-    prefix: '/trpc',
-    trpcOptions: {
-      router: appRouter,
-      createContext: ({ req, res }): Ctx => {
-        const token = req.cookies.sid ?? null;
-        return { db: w.db, token, user: userFromToken(w.db, token ?? undefined), ip: req.ip, setSession: (next) => (next ? res.setCookie('sid', next, { path: '/' }) : res.clearCookie('sid', { path: '/' })) };
-      },
-    } satisfies FastifyTRPCPluginOptions<AppRouter>['trpcOptions'],
-  });
-  registerFileRoutes(app, w.db, 'sid', uploads);
-  registerArchiveRoutes(app, w.db, 'sid', uploads);
-  registerLoginPictureRoutes(app, w.db, 'sid', path.join(root, 'login-pictures'));
   const cookies = (c: Client | null): Record<string, string> => (c ? { sid: c.token() } : {});
   /** One tRPC mutation over HTTP. */
   const call = (c: Client | null, procedure: string, input: unknown, more: { remoteAddress?: string; headers?: Record<string, string> } = {}) =>

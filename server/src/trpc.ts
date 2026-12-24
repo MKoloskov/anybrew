@@ -16,6 +16,8 @@ export type Ctx = {
   setSession: (token: string | null) => void;
   /** The address of the caller, for the limit on failed logins (limits.ts). The tests' callers have none. */
   ip?: string;
+  /** The log of the request (the server's own, at warn); the tests' callers have none. */
+  log?: { warn: (fields: Record<string, unknown>, message: string) => void };
 };
 
 // isDev: false keeps server stack traces out of error responses in every environment.
