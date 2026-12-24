@@ -37,6 +37,23 @@ Decided by the flow: every field keeps its own queue, so while a save is on its 
 
 Decided by the flow: the search field takes the room that is left; the bar is 44 px high on a phone.
 
+### M4 — handbooks
+
+- [ ] As the DM, on the Rules tab there is a second button, "Import a handbook file…", under "Import a class file…".
+- [ ] Choose a small handbook file. Make one by hand from the example at the top of `server/src/handbooks.ts`, with one class, one feat, one spell and one rule. The review "Review the handbook file" lists Classes (with the class's abilities indented under it), Features, Spells and Rules, each marked "new", and shows "N of N entries will be imported".
+- [ ] Untick one entry and the count goes down. Untick a class and its abilities become disabled.
+- [ ] Press Import. The handbook's page opens with "In this handbook · N", grouped by type. Each name opens its own page.
+- [ ] The spell's page (or the feat's, or the class's) shows "From the handbook" with a link back.
+- [ ] In the Rules list, the handbook row says "Handbook" and the class row says "Class".
+- [ ] Import the same file again: everything says "updates the existing one", and after the import nothing appears twice in the lists or on the handbook's page.
+- [ ] Change one text in the file and import it again: the entry shows the new text.
+- [ ] Make one entry DM-only. As a player (also on a phone), the handbook's page does not list it.
+- [ ] Make the handbook DM-only. As a player, an entry's page no longer shows "From the handbook".
+- [ ] Try a file with a wrong spell value, such as `"circle": "three"`. It is refused with a message that names the spell and the field, and nothing is written.
+- [ ] The old "Import a class file…" still works.
+
+Decided by the flow: the link goes from the entry to the handbook (`in_handbook`), one per entry, DM-only to make; a class, a feature, a rule and the handbook are found again by name among their own kind only, so a handbook and a class of the same name stay two documents; a feature of the file is a Feat unless it says otherwise; leaving out a class leaves out its abilities; new entries are open to everyone, as with the class import; the Rules tab has two import buttons.
+
 ### F30 and F33 — the server's set-up, a log line for a lockout
 
 - [ ] `npm run dev:copy` on the wave branch: the app starts, you can log in, and live updates still work (open a character in two tabs, change a number in one).
