@@ -612,6 +612,7 @@ What does not work, so do not try it again:
 - The Agent tool with `isolation: "remote"` fails in this folder and leaves a worktree behind.
 - `RemoteTrigger` with `action: "list"` returns every routine with its whole prompt, tens of thousands of tokens. Keep the trigger ids from your own `create` calls and use `list_runs` with a trigger id.
 - A flow cannot run the browser tests (the browser download is blocked in the cloud). Tell it not to try. CI on GitHub runs them after its push.
+- 2026-12-24: the cloud environment `env_013vNneQBWL7WXCxCZNb3Qzv` ("Default") ran a setup script `factory/scripts/cloud-setup.sh` that this repository does not have; every flow stopped at setup with exit code 127, two seconds after its start, and pushed nothing. The setting cannot be changed from the coordinator (task A15). Until it is fixed, check the run log of the first flow a minute after its start (`list_runs`, `get_run_log`) before waiting; meanwhile a round runs as subagents on the PC, each in its own git worktree (the Agent tool with `isolation: "worktree"` and the model of the task), told to write nothing on C: or D:, not to touch the main folder or its data, and not to run the browser tests (shared ports). Rounds C and D of wave 4 ran this way.
 - A flow cannot read `X:\`, the Obsidian vault, `Chronica Exports`, `Rules imports` or the live database. What it needs from there goes into its prompt as text.
 
 ### 14.3 Starting a flow
