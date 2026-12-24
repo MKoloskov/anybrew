@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — TODOs
 
-Last updated: 2026-12-20 (U6 and V12 are on the site since 2026-12-20, commit `e3501aa`; wave 4 is planned and started on the owner's word of that day: round C with C7, D3 and D4, F27, F31 and U15, then round D with M4, F29 and F30; the wave branch is `wave-4`; the leftover branches are deleted).
+Last updated: 2026-12-21 (the Model rating narrowed on the owner's word of 2026-12-21: Fable 5.2 for design tasks and reviews only, building goes to Opus 5.5; U6 and V12 are on the site since 2026-12-20, commit `e3501aa`; wave 4 is planned and started on the owner's word of that day: round C with C7, D3 and D4, F27, F31 and U15, then round D with M4, F29 and F30; the wave branch is `wave-4`; the leftover branches are deleted).
 The single list of open work for this project. Every new task goes here, not into other files.
 One exception (owner, 2026-11-27): the owner's checks of what is built are in `Test-plan.md`, with their steps. A new owner check goes there, not here; a fault found by a check becomes a task here.
 First filled from `PLAN.md`, the README and the Chronica import documents; the code itself was not audited, so a task marked "check" may turn out to be done.
@@ -21,8 +21,8 @@ First filled from `PLAN.md`, the README and the Chronica import documents; the c
 - **5** — a new subsystem or a change of architecture.
 
 **Model**
-- **Fable 5.2** — architecture, anything that touches the visibility filter or the storage model, and the hardest tasks (complexity 4 to 5).
-- **Opus 5.5 (medium)** — general feature work (complexity 3, some 2).
+- **Fable 5.2** — design tasks and reviews only (owner, 2026-12-21, to save usage).
+- **Opus 5.5 (medium)** — building, including anything that touches the visibility filter or the storage model and the hardest tasks (complexity 4 to 5); general feature work (complexity 3, some 2).
 - **Sonnet 5.5** — small, well-described changes (complexity 2).
 - **Haiku 5.5** — mechanical work: renames, list edits, simple data entry (complexity 1).
 - **Owner** — only the owner can do it; no model.
@@ -61,7 +61,7 @@ On the owner's word of 2026-12-20: "step 0, then round C, then round D", without
 
 | Task | What | Model | Needs |
 |---|---|---|---|
-| M4 | Handbooks: the handbook page, the handbook file and its import. | Fable 5.2 | C6 to C8 |
+| M4 | Handbooks: the handbook page, the handbook file and its import. | Opus 5.5 (medium) | C6 to C8 |
 | F29 | Links in a new tab, a content security policy, always HTTPS, one answer in the translation import. | Opus 5.5 (medium) | F27 |
 | F30 | `/api/live` on the security lists; the server's start split from its set-up. | Sonnet 5.5 | F27 |
 
@@ -117,13 +117,13 @@ Order of the F tasks (owner, 2026-11-27):
 |---|---|---|---|---|
 | F25 | Deployment from GitHub: a workflow, started by hand, that builds the image and restarts the site, so a deploy does not need the owner's PC. It needs a second key to the server stored in the repository's GitHub secrets, which the owner has put off (2026-11-28: "from this PC only for now"). Can be built together with F16. | P4 | 2 | Sonnet 5.5 |
 | F27 | Limits, from the security review (`Security-review.md`, point A): at most 10 failed logins per login name and per address in 15 minutes (the server must be told to trust the proxy to know the address); a number of picture uploads per account per day; smaller size limits for tRPC calls and for link data, and the login checked before a picture body is read; `npm audit fix` for the ZIP package `fflate`. With it point E: the login answers equally fast for a name that exists and one that does not. | P2 | 3 | Fable 5.2 |
-| F28 | Accounts and imports, from the security review (points B and C). Needs the owner's decision first. B: an import adds accounts that exist on the server to the new System without asking them; proposal: only accounts that are already in a System the importer runs, everyone else by invite link. C: nobody can set the password of a player who is in the Systems of two DMs; proposal: a one-time "set a new password" link that a DM hands over, instead of the DM typing a password. Matters when a second DM uses the server. | P3 | 3 | Fable 5.2 |
+| F28 | Accounts and imports, from the security review (points B and C). Needs the owner's decision first. B: an import adds accounts that exist on the server to the new System without asking them; proposal: only accounts that are already in a System the importer runs, everyone else by invite link. C: nobody can set the password of a player who is in the Systems of two DMs; proposal: a one-time "set a new password" link that a DM hands over, instead of the DM typing a password. Matters when a second DM uses the server. | P3 | 3 | Opus 5.5 (medium) |
 | F29 | Smaller points of the security review: links in formatted text open in a new tab with "noopener noreferrer" (I: the attributes are dropped today); a content security policy, tried with the browser tests, and "always HTTPS" in the Caddy file (J); one answer for "of another System" and "gone" in the translation import (F). Points D, G, H, K, L and M are named in the report and need nothing built. | P3 | 2 | Opus 5.5 (medium) |
 | F30 | The security lists and the live connection: put `/api/live` on the list of routes in `server/test/security-http.test.ts` with a test that loads the real server (`server.ts` starts it when loaded, so the tests cannot load it today: split the start from the set-up), and with it test the cookie flags and the static files, which the review only read. | P3 | 2 | Sonnet 5.5 |
 | F2 | Scheduled nightly backup (`npm run backup`) and a copy of the result to storage off the server, an S3-type object storage: the database copies and the shared `backups\uploads` picture folder (copy only new files). Put off by the owner on 2026-12-04: not needed while the content on the PC and on the site is the same; The nightly copy of the site to the PC (F26) is the backup off the server meanwhile; this task adds storage off both. | P3 | 2 | Sonnet 5.5 |
 | F16 | Release workflow, what is left of it (the main part is done, see "Done"): a `release` branch that only moves forward to a checked commit of `main`; the table migrations run as a step of their own before the app starts; a short smoke test that logs in. Today the deployment takes `main`, and the migrations run at the start of the app, after the copy of the database. | P3 | 2 | Sonnet 5.5 |
 | F31 | A table cell typed just before another, or just before leaving the page, is now and then not saved. Seen once on GitHub on 2026-12-05 (`e2e/sheet.spec.ts`: the last cell of the Proficiency Bonus table was empty on the server; the same code passed there before and after, and 6 of 6 times on the PC). Every cell saves the whole table as its own request (F24, on the site since wave 2, not new in wave 3); two such requests can reach the server in the other order, and the older table then wins. Proposal: one save at a time per table, the next one sent when the answer is back. | P2 | 2 | Opus 5.5 (medium) |
-| F10 | Schema migrations for removing or renaming a whole entity type. The schema check refuses such a change until this exists; build it when a type first has to go or change its key. | P4 | 3 | Fable 5.2 |
+| F10 | Schema migrations for removing or renaming a whole entity type. The schema check refuses such a change until this exists; build it when a type first has to go or change its key. | P4 | 3 | Opus 5.5 (medium) |
 | F7 | Delete picture files that no field holds any more (replaced or removed pictures stay in `server\data\uploads`; they are no longer served). The same for the pictures of deleted requests (`request_files`, U4b): the rows go with the request, the files stay. Pictures uploaded for a message that was never sent are already removed a day later, with their uploader's next upload; one who never uploads again leaves up to 20 behind, which this task can clear as well. Keep the ones an undo in the change log could bring back, or delete only after a set time. The backup folder `backups\uploads` is never pruned either; decide whether it follows, and the same for the copy in `X:\Campaign Manager\backups\uploads`. Until 2026-11-27 the browser tests also wrote their uploaded pictures into the live `server\data\uploads`; those files belong to no live field and can go too. | P4 | 2 | Sonnet 5.5 |
 
 ## C. Character sheet leftovers (phase 1)
@@ -165,7 +165,7 @@ Also in other tasks: portrait frames (cards in U2, sheet header in U3b), d20 div
 | ID | Task | Priority | Complexity | Model |
 |---|---|---|---|---|
 | S5 | Fill the 12 spell pages that were imported by name only (Command, Hex, Misty Step…). | P3 | 1 | Haiku 5.5 |
-| S6 | Obsidian re-import on demand: update what changed, imported rules read-only in the app. | P2 | 4 | Fable 5.2 |
+| S6 | Obsidian re-import on demand: update what changed, imported rules read-only in the app. | P2 | 4 | Opus 5.5 (medium) |
 | S7 | Review list for spell conflicts between Obsidian, Chronica and the Google Sheet. | P3 | 3 | Opus 5.5 (medium) |
 | S10 | Translate the exported texts into Russian in a session (repeats after each export). | P3 | 2 | Sonnet 5.5 |
 
@@ -189,15 +189,15 @@ Also in other tasks: portrait frames (cards in U2, sheet header in U3b), d20 div
 | M1 | JSON and CSV import: pick the type, map keys to fields with suggestions, preview, import; saved mappings. | P4 | 4 | Opus 5.5 (medium) |
 | M2 | Duplicate detection by name and source, with merge or skip. | P4 | 2 | Sonnet 5.5 |
 | M3 | Bundle D&D 5e SRD content (CC-BY-4.0) as starter data. | P4 | 2 | Sonnet 5.5 |
-| M4 | Handbooks (`PLAN.md` section 13): a rules document with a "Handbook" section; a handbook file with several parts (classes, features such as feats, spells, rules) imported through the review screen; everything it creates or updates is linked to the handbook, whose page lists it by type; importing again updates. The class file import becomes one part of it. After C6 to C8. | P3 | 4 | Fable 5.2 |
+| M4 | Handbooks (`PLAN.md` section 13): a rules document with a "Handbook" section; a handbook file with several parts (classes, features such as feats, spells, rules) imported through the review screen; everything it creates or updates is linked to the handbook, whose page lists it by type; importing again updates. The class file import becomes one part of it. After C6 to C8. | P3 | 4 | Opus 5.5 (medium) |
 
 ## L. Later (phase 7)
 
 | ID | Task | Priority | Complexity | Model |
 |---|---|---|---|---|
-| L1 | Schema builder: fields and groups defined in the app instead of in code. | P4 | 5 | Fable 5.2 |
+| L1 | Schema builder: fields and groups defined in the app instead of in code. | P4 | 5 | Opus 5.5 (medium) |
 | L2 | Crafting: recipes as entities linking inputs to outputs; the screen for it. | P4 | 4 | Opus 5.5 (medium) |
-| L3 | VTT for online combat: tokens linked to sheets, real-time sync. To be planned separately. | P4 | 5 | Fable 5.2 |
+| L3 | VTT for online combat: tokens linked to sheets, real-time sync. To be planned separately. | P4 | 5 | Opus 5.5 (medium) |
 | L5 | A screen for crafting Components and Qualities: the two entity types exist since S1 (with the links `has_quality` and `opposed_to`) but have no tab and no page list, because the tab bar is full. Decide where they are shown (with L2, crafting), then build the lists and the linking. | P4 | 3 | Opus 5.5 (medium) |
 
 ## Frozen
