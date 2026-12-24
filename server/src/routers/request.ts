@@ -188,7 +188,8 @@ export const requestRouter = router({
         authorId: m.authorId,
         authorName: names.get(m.authorId) ?? 'Unknown',
         from: m.authorId === row.playerId ? ('player' as const) : ('dm' as const),
-        body: m.body,
+        // Cleaned again on the way out, so a message stored before task F29 also opens its links in a new tab.
+        body: cleanHtmlNoMentions(m.body),
         /** Ids of the attached pictures, loaded from /api/request-file/<id>. */
         pictures: pictures.get(m.id) ?? [],
         createdAt: m.createdAt,

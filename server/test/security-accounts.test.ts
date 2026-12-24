@@ -288,8 +288,16 @@ describe('the cleaner of formatted text', () => {
   it('keeps a mention and a secret block in their one plain shape, and of every other link its address alone', () => {
     expect(cleanHtml('<a data-mention="abc" href="https://example.com" title="x">Name</a>')).toBe('<a data-mention="abc">Name</a>');
     expect(cleanHtml('<a data-mention="not an id!">Name</a>')).toBe('<a>Name</a>');
-    // An ordinary link keeps its address alone: it cannot name the window it opens in or ask for the opener.
-    expect(cleanHtml('<a href="https://example.com" target="_top" rel="opener" download="x" ping="https://example.com">link</a>')).toBe('<a href="https://example.com">link</a>');
+    // An ordinary link keeps its address alone and opens in a new tab without a handle on this page:
+    // it cannot name the window it opens in or ask for the opener (task F29).
+    expect(cleanHtml('<a href="https://example.com" target="_top" rel="opener" download="x" ping="https://example.com">link</a>')).toBe(
+      '<a href="https://example.com" target="_blank" rel="noopener noreferrer">link</a>',
+    );
+    expect(cleanHtmlNoMentions('<p><a href="mailto:dm@example.com">mail</a></p>')).toBe('<p><a href="mailto:dm@example.com" target="_blank" rel="noopener noreferrer">mail</a></p>');
+    // A mention is a link inside the app: it opens in the same tab.
+    expect(cleanHtml('<a data-mention="abc" target="_blank" rel="noopener">Name</a>')).toBe('<a data-mention="abc">Name</a>');
+    // A link whose address is refused keeps nothing, not even the new tab.
+    for (const href of ['javascript:alert(1)', 'data:text/html,x', 'vbscript:x']) expect(cleanHtml(`<a href="${href}">link</a>`)).toBe('<a>link</a>');
     // A secret block whose audience cannot be read is the DM's alone: a broken value never widens it.
     for (const value of ['everyone', 'all', 'player:', 'player:a b', 'party:x player', '*', 'player:x" data-x="y'])
       expect(cleanHtml(`<div data-secret='${value}'><p>text</p></div>`)).toBe('<div data-secret="dm"><p>text</p></div>');

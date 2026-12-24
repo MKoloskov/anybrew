@@ -12,14 +12,16 @@ import { dropSecretWrappers, SECRET_ATTR, settleSecrets, settleSecretValue } fro
 
 /** The ids of entries are made by nanoid; a restore keeps the ids of its file, which are checked the same way. */
 const MENTION_ID = /^[\w-]{1,64}$/;
-const outsideLink = sanitizeHtml.simpleTransform('a', { rel: 'noopener noreferrer', target: '_blank' });
+/** What every outside link carries: it opens in a new tab, which gets no handle on this page and no address of it (task F29). */
+const OUTSIDE_LINK = { target: '_blank', rel: 'noopener noreferrer' };
 
 const OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: [
     'p', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'strong', 'b', 'em', 'i', 'u', 's', 'blockquote', 'code', 'pre',
     'ul', 'ol', 'li', 'a', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'div',
   ],
-  allowedAttributes: { a: ['href', 'data-mention'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan'], div: [SECRET_ATTR] },
+  // `target` and `rel` are written by the transform below only; whatever a text brings in their place is replaced.
+  allowedAttributes: { a: ['href', 'target', 'rel', 'data-mention'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan'], div: [SECRET_ATTR] },
   allowedSchemes: ['http', 'https', 'mailto'],
   // Text pasted from Google Docs arrives as spans and divs; their content is kept, the wrappers go.
   transformTags: {
@@ -28,20 +30,21 @@ const OPTIONS: sanitizeHtml.IOptions = {
       SECRET_ATTR in attribs ? { tagName: 'div', attribs: { [SECRET_ATTR]: settleSecretValue(attribs[SECRET_ATTR]) } } : { tagName: 'p', attribs },
     b: 'strong',
     i: 'em',
-    // A mention keeps its id and nothing else; every other link opens outside and carries no mention.
-    a: (tagName, attribs) => {
+    // A mention keeps its id and nothing else and opens in the same tab; every other link keeps its
+    // address alone and opens in a new tab.
+    a: (_tagName, attribs): sanitizeHtml.Tag => {
       const id = attribs['data-mention'];
       if (id !== undefined && MENTION_ID.test(id)) return { tagName: 'a', attribs: { 'data-mention': id } };
-      delete attribs['data-mention'];
-      return outsideLink(tagName, attribs);
+      const href = attribs.href;
+      return { tagName: 'a', attribs: href === undefined ? {} : { href, ...OUTSIDE_LINK } };
     },
   },
 };
 
 const FINAL: sanitizeHtml.IOptions = {
   ...OPTIONS,
-  transformTags: {},
-  allowedAttributes: { ...OPTIONS.allowedAttributes, a: ['href', 'rel', 'target', 'data-mention'] },
+  // A link whose address the first pass refused (`javascript:`) is no outside link: it keeps nothing.
+  transformTags: { a: (tagName, attribs) => ({ tagName, attribs: attribs.href === undefined && !attribs['data-mention'] ? {} : attribs }) },
 };
 
 /** A mention as it is stored. `text` is HTML text already (escaped). */

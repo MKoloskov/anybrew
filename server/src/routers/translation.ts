@@ -184,9 +184,11 @@ const translationFile = z.object({
     .optional(),
 });
 
-const SKIP_REASONS = ['empty', 'gone', 'otherSystem', 'unchanged'] as const;
+// An entry of another System is skipped as "gone", like one that does not exist: the answer never
+// tells a DM whether an id belongs to another System (task F29, point F of the security review).
+const SKIP_REASONS = ['empty', 'gone', 'unchanged'] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
-const NAME_SKIP_REASONS = ['empty', 'gone', 'otherSystem', 'hasRussian', 'changed'] as const;
+const NAME_SKIP_REASONS = ['empty', 'gone', 'hasRussian', 'changed'] as const;
 export type NameSkipReason = (typeof NAME_SKIP_REASONS)[number];
 
 export const translationRouter = router({
@@ -219,13 +221,16 @@ export const translationRouter = router({
         if (s.names.length < NAMES_SHOWN) s.names.push(name);
       };
       for (const entry of parsed.data.texts) {
-        const row: EntityRow | undefined = tx.select().from(entities).where(and(eq(entities.id, entry.entityId), isNull(entities.deletedAt))).get();
+        const row: EntityRow | undefined = tx
+          .select()
+          .from(entities)
+          .where(and(eq(entities.id, entry.entityId), eq(entities.systemId, input.systemId), isNull(entities.deletedAt)))
+          .get();
         const schema = row && effectiveSchema(row.typeKey, row.modules, row.customSchema);
         const field = schema ? findField(schema, entry.fieldId) : undefined;
         // Names come from the file, so nothing of another System is shown.
-        const name = `${entry.entityName ?? entry.entityId}: ${row && row.systemId === input.systemId && field ? field.label : (entry.fieldLabel ?? entry.fieldId)}`;
+        const name = `${entry.entityName ?? entry.entityId}: ${field ? field.label : (entry.fieldLabel ?? entry.fieldId)}`;
         if (entry.ru.trim() === '') skip('empty', name);
-        else if (row && row.systemId !== input.systemId) skip('otherSystem', name);
         else if (!row || !isLongText(field)) skip('gone', name);
         else {
           const text = cleanTranslation(field, entry.ru);
@@ -246,7 +251,11 @@ export const translationRouter = router({
         }
       }
       for (const entry of parsed.data.names ?? []) {
-        const row: EntityRow | undefined = tx.select().from(entities).where(and(eq(entities.id, entry.entityId), isNull(entities.deletedAt))).get();
+        const row: EntityRow | undefined = tx
+          .select()
+          .from(entities)
+          .where(and(eq(entities.id, entry.entityId), eq(entities.systemId, input.systemId), isNull(entities.deletedAt)))
+          .get();
         const skipName = (reason: NameSkipReason) => {
           const s = nameSkipped[reason];
           s.count++;
@@ -255,7 +264,6 @@ export const translationRouter = router({
         const nameRu = entry.ru.trim();
         if (nameRu === '') skipName('empty');
         else if (!row) skipName('gone');
-        else if (row.systemId !== input.systemId) skipName('otherSystem');
         else if (row.nameRu?.trim()) skipName('hasRussian');
         else if (row.name !== entry.name) skipName('changed');
         else {

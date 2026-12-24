@@ -5,6 +5,10 @@ import { useEffect } from 'react';
 import { GlossaryHtml } from './GlossaryText';
 import { useMentionChoice } from './Mentions';
 import { SecretBlockTools, useSecretBlocks } from './SecretBlocks';
+import './editor.css';
+
+/** An outside link opens in a new tab with no handle on this page, as the server stores it (server/src/richtext.ts). */
+const link = { HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' } };
 
 /**
  * Formatted text as stored. The server has already removed everything but plain formatting.
@@ -33,12 +37,15 @@ export function RichTextEditor({ value, disabled, label, onSave, onChange, plain
   const editor = useEditor({
     extensions: [
       // With secret blocks the document is theirs: it lets them stand at the top level (SecretBlocks.tsx).
-      plain ? StarterKit : StarterKit.configure({ document: false }),
+      plain ? StarterKit.configure({ link }) : StarterKit.configure({ document: false, link }),
       TableKit.configure({ table: { resizable: false } }),
       ...(mentions.extension ? [mentions.extension] : []),
       ...secrets,
     ],
     content: value,
+    // The editor's own styles are in editor.css: a style element added by a script is refused by the
+    // content security policy (server/src/security-headers.ts).
+    injectCSS: false,
     editable: !disabled,
     editorProps: { attributes: { class: 'rich min-h-24 px-3 py-2 outline-none', 'aria-label': label, role: 'textbox' } },
     onUpdate: ({ editor: e }) => onChange?.(e.isEmpty ? '' : e.getHTML()),

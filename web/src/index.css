@@ -6,7 +6,7 @@
 @import '@fontsource/marcellus-sc/400.css';
 @import '@fontsource/spectral-sc/cyrillic-500.css';
 
-/* dark: styles follow the mode chosen in the header (data-theme on <html>, set in index.html), not only the device setting. */
+/* dark: styles follow the mode chosen in the header (data-theme on <html>, set by public/theme.js), not only the device setting. */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 /* Slate & Brass colours (PLAN.md section 11.2). Components name these, never raw colours, so each names a colour once. */

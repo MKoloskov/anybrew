@@ -158,12 +158,39 @@ describe('importing a translated file', () => {
     expect(answer.stored).toBe(0);
     expect(answer.skipped).toEqual({
       empty: { count: 2, names: ['Fireball: Summary', 'Blank: Description'] },
-      gone: { count: 4, names: ['Gone: description', 'Nobody: description', 'Fireball: no_such_field', 'Fireball: Casting (as imported)'] },
-      otherSystem: { count: 1, names: ['Stranger: body'] },
+      // An entry of another System counts as one that does not exist (task F29): one reason, one count.
+      gone: { count: 5, names: ['Gone: description', 'Nobody: description', 'Fireball: no_such_field', 'Fireball: Casting (as imported)', 'Stranger: body'] },
       unchanged: { count: 1, names: ['Fireball: Description'] },
     });
     expect(db.select().from(translations).all().length).toBe(before);
     expect((await dm.entity.get({ id: stranger })).translations).toEqual({});
+  });
+
+  it('answers about an entry of another System exactly as about a gone one (task F29)', async () => {
+    const { dm, db, systemId, ids } = await scene();
+    const other = await dm.system.create({ name: 'Other System' });
+    const { id: stranger } = await dm.entity.create({ systemId: other.systemId, typeKey: 'item', name: 'Stranger' });
+    await dm.entity.setField({ id: stranger, fieldId: 'description', value: '<p>Elsewhere.</p>' });
+    // The same line of the file, once with the id of a deleted entry, once with the id of an entry of another System.
+    const importOne = (entityId: string) =>
+      dm.translation.importFile({
+        systemId,
+        data: {
+          format: 'anybrew-translation',
+          version: 1,
+          systemId,
+          texts: [{ entityId, fieldId: 'description', entityName: 'Some item', source: 'English', ru: '<p>Текст.</p>' }],
+          names: [{ entityId, name: 'Some item', ru: 'Предмет' }],
+        },
+      });
+    const before = db.select().from(translations).all().length;
+    const gone = await importOne(ids.gone);
+    expect(await importOne(stranger)).toEqual(gone);
+    expect(gone.skipped.gone).toEqual({ count: 1, names: ['Some item: description'] });
+    expect(gone.names.skipped.gone).toEqual({ count: 1, names: ['Some item'] });
+    expect(JSON.stringify(gone)).not.toContain('otherSystem');
+    expect(db.select().from(translations).all().length).toBe(before);
+    expect((await dm.entity.get({ id: stranger })).nameRu).toBeNull();
   });
 
   it('refuses a file of another System and a malformed one, writing nothing', async () => {
@@ -247,8 +274,7 @@ describe('names in the translation file', () => {
     expect(answer.names.stored).toBe(0);
     expect(answer.names.skipped).toEqual({
       empty: { count: 1, names: ['Fireball'] },
-      gone: { count: 2, names: ['Gone', 'Nobody'] },
-      otherSystem: { count: 1, names: ['Stranger'] },
+      gone: { count: 3, names: ['Gone', 'Nobody', 'Stranger'] },
       hasRussian: { count: 1, names: ['Shield'] },
       changed: { count: 1, names: ['Old Rope'] },
     });

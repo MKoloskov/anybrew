@@ -52,6 +52,7 @@ if [ "__UP__" = "1" ]; then
 __HOST__ {
 	encode zstd gzip
 	header X-Robots-Tag "noindex, nofollow"
+	header Strict-Transport-Security "max-age=31536000"
 	@key query key=$key
 	handle @key {
 		header Set-Cookie "testgate=$key; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax"

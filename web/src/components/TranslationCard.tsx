@@ -3,15 +3,13 @@ import { trpc, type System } from '../trpc';
 
 const REASONS = [
   { key: 'empty', label: 'left empty' },
-  { key: 'gone', label: 'entry or field no longer exists, or is not a long text' },
-  { key: 'otherSystem', label: 'belongs to another System' },
+  { key: 'gone', label: 'entry or field not found in this System, or not a long text' },
   { key: 'unchanged', label: 'same Russian already stored' },
 ] as const;
 
 const NAME_REASONS = [
   { key: 'empty', label: 'names left empty' },
-  { key: 'gone', label: 'names of entries that no longer exist' },
-  { key: 'otherSystem', label: 'names of entries of another System' },
+  { key: 'gone', label: 'names of entries not found in this System' },
   { key: 'hasRussian', label: 'names that have a Russian name by now' },
   { key: 'changed', label: 'names whose English changed since the export' },
 ] as const;

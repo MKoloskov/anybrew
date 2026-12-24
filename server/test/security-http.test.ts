@@ -192,7 +192,8 @@ describe('the headers of every answer', () => {
       const res = await app.inject({ method: 'GET', url });
       for (const [name, value] of Object.entries(SECURITY_HEADERS)) expect({ url, name, value: res.headers[name] }).toEqual({ url, name, value });
     }
-    expect(SECURITY_HEADERS).toEqual({ 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin' });
+    expect(Object.keys(SECURITY_HEADERS)).toEqual(['x-content-type-options', 'x-frame-options', 'referrer-policy', 'content-security-policy']);
+    expect(SECURITY_HEADERS).toMatchObject({ 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin' });
     await app.close();
   });
 });

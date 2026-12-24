@@ -3,8 +3,13 @@
 # To the app it sends the visitor's address in the header X-Forwarded-For: the address the connection
 # comes from, written by Caddy itself in place of whatever the visitor sent in that header. The app
 # believes this header from Caddy alone (TRUST_PROXY in compose.yml) and counts failed logins by it.
+# Always HTTPS (task F29): Caddy already sends every HTTP request on to HTTPS; this header tells the
+# browser to use HTTPS for the site by itself for a year, so not even the first request goes out in
+# the open. Without includeSubDomains and preload: those are harder to take back. The test site's
+# block (scripts/test-site.ps1) sends the same header.
 anybrew.quest {
 	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
 	reverse_proxy app:3001
 }
 

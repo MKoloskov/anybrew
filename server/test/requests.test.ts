@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { requestMessages, requests } from '../src/db/schema';
 import { client, code, world } from './helpers';
@@ -221,5 +222,20 @@ describe('export and import', () => {
     const { requests: _gone, ...old } = await dm.system.export({ systemId });
     const { systemId: copy } = await dm.system.import({ data: old });
     expect(await dm.request.list({ systemId: copy })).toEqual([]);
+  });
+});
+
+describe('links in a message (task F29)', () => {
+  it('open in a new tab, also in a message stored before', async () => {
+    const { db, dm, alice, id } = await setup();
+    await dm.request.reply({ id, body: '<p>See <a href="https://example.com/rules">the rules</a>.</p>' });
+    // A message as an older version stored it: the link without target and rel.
+    await alice.request.reply({ id, body: '<p>Done.</p>' });
+    db.update(requestMessages).set({ body: '<p>Old <a href="https://example.com/old">link</a></p>' }).where(eq(requestMessages.body, '<p>Done.</p>')).run();
+    const bodies = (await alice.request.get({ id })).messages.map((m) => m.body);
+    expect(bodies.slice(1)).toEqual([
+      '<p>See <a href="https://example.com/rules" target="_blank" rel="noopener noreferrer">the rules</a>.</p>',
+      '<p>Old <a href="https://example.com/old" target="_blank" rel="noopener noreferrer">link</a></p>',
+    ]);
   });
 });

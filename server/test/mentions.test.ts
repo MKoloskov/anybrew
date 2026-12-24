@@ -63,10 +63,10 @@ describe('the cleaner', () => {
     expect(cleanHtml(forged)).toBe('<p><a data-mention="abc">The Inn</a> after</p>');
     // A link cannot lie inside a mention: it ends the mention and stays an ordinary link.
     expect(cleanHtml('<a data-mention="abc">The <a href="https://example.com" data-mention="x y">Inn</a></a>')).toBe(
-      '<a data-mention="abc">The </a><a href="https://example.com">Inn</a>',
+      '<a data-mention="abc">The </a><a href="https://example.com" target="_blank" rel="noopener noreferrer">Inn</a>',
     );
     // An id that cannot be one: an ordinary link is left, without the attribute.
-    expect(cleanHtml('<a data-mention="not an id" href="https://example.com">x</a>')).toBe('<a href="https://example.com">x</a>');
+    expect(cleanHtml('<a data-mention="not an id" href="https://example.com">x</a>')).toBe('<a href="https://example.com" target="_blank" rel="noopener noreferrer">x</a>');
     expect(cleanHtml('<p>a<a data-mention="abc"> </a>b</p>')).toBe('<p>ab</p>');
     // No other element may carry the attribute.
     expect(cleanHtml('<p data-mention="abc">x <strong data-mention="abc">y</strong></p>')).toBe('<p>x <strong>y</strong></p>');
