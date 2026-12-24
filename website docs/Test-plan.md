@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Test plan
 
-Last updated: 2026-12-24 (wave 4: the checks of F31 and U15 added).
+Last updated: 2026-12-24 (wave 4: the checks of F31, U15 and F27 added).
 The owner's checks of what is built: what to do in the app, and what should happen. Automated tests already cover each of these; this list is for the owner's own eyes and hands.
 
 ## How to use it
@@ -36,6 +36,25 @@ Decided by the flow: every field keeps its own queue, so while a save is on its 
 - [ ] Edit and Done still say their word. On a wide screen the bar is as before.
 
 Decided by the flow: the search field takes the room that is left; the bar is 44 px high on a phone.
+
+### F27 — limits on logins, uploads and request sizes
+
+On the PC, on the copy of the data:
+
+- [ ] Log in with a wrong password 10 times: each time "Wrong name or password". The 11th time: "Too many attempts. Try again in 15 minutes." The right password gets the same answer now.
+- [ ] In the same state, a browser that was already logged in keeps working.
+- [ ] Restart the app: the right password logs in at once (a restart clears the counts).
+- [ ] As a player, upload a portrait and a gallery picture, attach a picture to a request; as the DM, add a login picture: all work as before.
+- [ ] Type a long page (several screens of formatted text with a table) and save it: it saves as before.
+- [ ] Data tab: export the System as JSON and import it as a copy; import a translation file: both work as before.
+
+On the site, after the deployment (only these prove that the app sees the visitors' addresses):
+
+- [ ] Claude checks on the server that the app has `TRUST_PROXY` set to `caddy` and finds Caddy's address.
+- [ ] On a phone on mobile data (not the home Wi-Fi), log in 11 times with a made-up name and a wrong password, a different name each time: the 11th answers "Too many attempts". Then on the PC at home log in with the right password: it works. If the PC is refused too, every visitor shares one count: tell Claude.
+- [ ] On the phone, 15 minutes later, the login works again.
+
+Decided by the flow: a login name is closed for 15 minutes after 10 failures even when an outsider makes them (a logged-in browser keeps working; a restart of the app clears the counts); a successful login does not clear the count of its address; an IPv6 address counts by its /64 range; players behind one home router share one count; 300 picture uploads per account in 24 hours; a tRPC call holds 1 MB, a file import 50 MB (DM only); the counts are kept in memory.
 
 ## Wave 3, round C (U6 on the site since 2026-12-20)
 
