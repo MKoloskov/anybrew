@@ -210,6 +210,8 @@ export async function securityWorld() {
   const hiddenList = hide(await make('spelllist', mark('LIST-HIDDEN'), DM_ONLY), 'a DM-only spell list');
   await dm.entity.link({ fromId: hiddenList, kind: 'lists', toId: fireball });
   await dm.spellView.save({ systemId: S, view: { name: 'Shared view', columns: ['circle', 'l33tness'], filters: { l33tness: mark('VIEW-FILTER') }, sort: [{ key: 'status', down: false }], grouping: null } });
+  // A saved view of the DM table (D3): the DM's alone.
+  await dm.dmTable.saveView({ systemId: S, view: { name: mark('TABLE-VIEW'), columns: ['hp'], filters: { tab: 'pc', tags: [mark('TABLE-VIEW-TAG')], campaign: '', noOwner: false } } });
 
   const wind = await make('feature', 'Second Wind');
   const hiddenFeature = hide(await make('feature', mark('FEATURE-HIDDEN'), DM_ONLY), 'a DM-only feature');

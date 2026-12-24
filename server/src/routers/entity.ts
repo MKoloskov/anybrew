@@ -426,6 +426,35 @@ export function writeField(tx: Tx, entityId: string, fieldId: string, value: unk
   return true;
 }
 
+/**
+ * entity.setField for one entry the viewer may see, inside the caller's transaction: the same checks,
+ * the same change-log entry, the same follow-ups of a class list. Also the write of each character of
+ * a bulk action of the DM table (dm-bulk.ts). `db` reads on the transaction's own connection.
+ * Returns false when the value did not change.
+ */
+export function setFieldIn(db: DB, tx: Tx, row: EntityRow, viewer: Viewer, fieldId: string, input: unknown, userId: string): boolean {
+  const dto = toDto(db, row, viewer);
+  // A field the caller cannot see answers exactly like a field that does not exist.
+  if (!dto.editableFields.includes(fieldId)) throw new TRPCError({ code: 'FORBIDDEN' });
+  const field = findField(schemaOf(row), fieldId)!;
+  const checked = checkValue(field, input ?? null);
+  // The "Spells prepared" of a class is a formula or one of two words (U12).
+  if (field.id === PREPARED && isClass(row)) checkPrepared(checked);
+  // A mention the caller could not see came back as plain words: it stays the mention it was. A secret
+  // block the caller could not read did not come back at all: it stays where it stood (secrets.ts).
+  const value = field.type === 'richtext' ? keepHidden(db, row.systemId, viewer, row.values[field.id], checked as string | null) : checked;
+  const picks = field.type === 'classes' ? picksOf(value) : [];
+  // A class that does not exist, or that the caller may not see, cannot be taken.
+  if (picks.some((p) => !classOf(db, viewer, row.systemId, p.classId))) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Not a class of this system' });
+  const changed = writeField(tx, row.id, field.id, value, userId);
+  if (changed && field.type === 'classes') {
+    applyClasses(tx, row, viewer, picksOf(row.values[field.id]), picks, userId);
+    applyClassText(tx, row, viewer, picks, userId);
+    fillFromClassTables(tx, row, viewer, picks, userId);
+  }
+  return changed;
+}
+
 const customId = z.string().regex(/^c_[a-z0-9]{4,24}$/);
 const customGroup = z.object({
   id: customId,
@@ -592,28 +621,7 @@ export const entityRouter = router({
     .input(z.object({ id: z.string(), fieldId: z.string(), value: z.unknown() }))
     .mutation(({ ctx, input }) => {
       const { row, viewer } = loadVisible(ctx.db, ctx.user.id, input.id);
-      const dto = toDto(ctx.db, row, viewer);
-      // A field the caller cannot see answers exactly like a field that does not exist.
-      if (!dto.editableFields.includes(input.fieldId)) throw new TRPCError({ code: 'FORBIDDEN' });
-      const field = findField(schemaOf(row), input.fieldId)!;
-      const checked = checkValue(field, input.value ?? null);
-      // The "Spells prepared" of a class is a formula or one of two words (U12).
-      if (field.id === PREPARED && isClass(row)) checkPrepared(checked);
-      // A mention the caller could not see came back as plain words: it stays the mention it was. A secret
-      // block the caller could not read did not come back at all: it stays where it stood (secrets.ts).
-      const value = field.type === 'richtext' ? keepHidden(ctx.db, row.systemId, viewer, row.values[field.id], checked as string | null) : checked;
-      const picks = field.type === 'classes' ? picksOf(value) : [];
-      // A class that does not exist, or that the caller may not see, cannot be taken.
-      if (picks.some((p) => !classOf(ctx.db, viewer, row.systemId, p.classId)))
-        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Not a class of this system' });
-      ctx.db.transaction((tx) => {
-        const changed = writeField(tx, row.id, field.id, value, ctx.user.id);
-        if (changed && field.type === 'classes') {
-          applyClasses(tx, row, viewer, picksOf(row.values[field.id]), picks, ctx.user.id);
-          applyClassText(tx, row, viewer, picks, ctx.user.id);
-          fillFromClassTables(tx, row, viewer, picks, ctx.user.id);
-        }
-      });
+      ctx.db.transaction((tx) => setFieldIn(ctx.db, tx, row, viewer, input.fieldId, input.value, ctx.user.id));
       return { ok: true };
     }),
 

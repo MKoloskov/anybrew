@@ -31,12 +31,14 @@ type Ids = {
   partyId: string;
   userId: string;
   viewId: string;
+  tableViewId: string;
 };
 type Access = 'public' | 'self' | 'member' | 'owner' | 'dm';
 type Spec = [access: Access, subject: 'none' | 'system' | 'id', input: (i: Ids) => unknown];
 
 const audience = { all: true, players: [], parties: [] };
 const view = { name: 'A view', columns: [], filters: {}, sort: [], grouping: null };
+const tableView = { name: 'A table view', columns: ['hp'], filters: { tab: 'pc', tags: [], campaign: '', noOwner: false } };
 
 const PROCEDURES: Record<string, Spec> = {
   'auth.status': ['public', 'none', () => undefined],
@@ -105,6 +107,11 @@ const PROCEDURES: Record<string, Spec> = {
   'classAbility.offered': ['dm', 'id', (i) => ({ id: i.entityId })],
   'dmTable.get': ['dm', 'system', (i) => ({ systemId: i.systemId })],
   'dmTable.setColumns': ['dm', 'system', (i) => ({ systemId: i.systemId, columns: ['level'] })],
+  'dmTable.saveView': ['dm', 'system', (i) => ({ systemId: i.systemId, view: tableView })],
+  'dmTable.renameView': ['dm', 'system', (i) => ({ systemId: i.systemId, id: i.tableViewId, name: 'Renamed' })],
+  'dmTable.overwriteView': ['dm', 'system', (i) => ({ systemId: i.systemId, id: i.tableViewId, view: { columns: tableView.columns, filters: tableView.filters } })],
+  'dmTable.deleteView': ['dm', 'system', (i) => ({ systemId: i.systemId, id: i.tableViewId })],
+  'dmTable.bulk': ['dm', 'system', (i) => ({ systemId: i.systemId, ids: [i.entityId], column: 'hp', action: { kind: 'change', by: -3 } })],
   'owner.characters': ['dm', 'system', (i) => ({ systemId: i.systemId })],
   'classAbility.add': ['dm', 'id', (i) => ({ id: i.entityId, classId: 'no-such-class-0000000', part: 'class' })],
   'limitedUses.use': ['owner', 'id', (i) => ({ linkId: i.linkId, used: 1 })],
@@ -167,20 +174,21 @@ const names = (filter: (spec: Spec) => boolean) => Object.entries(PROCEDURES).fi
 beforeAll(async () => {
   w = await securityWorld();
   const viewId = (await w.who.dm.system.get({ systemId: w.S })).spellTable.views.find((v) => !v.builtIn)!.id;
+  const tableViewId = (await w.who.dm.dmTable.get({ systemId: w.S })).views.find((v) => !v.start)!.id;
   hidden = {
     systemId: w.S, entityId: w.vault, otherId: w.hiddenItem, beatId: w.hiddenBeat, deletedId: w.gone, linkId: w.involvesLink,
     changeId: w.changeOf(w.vault), entryId: w.entryOf(w.npc), requestId: w.bobRequest, fileId: w.waiting,
-    campaignId: w.other, partyId: w.otherParty, userId: w.who.carol.userId(), viewId,
+    campaignId: w.other, partyId: w.otherParty, userId: w.who.carol.userId(), viewId, tableViewId,
   };
   bobs = {
     systemId: w.S, entityId: w.borin, otherId: w.oneOff.id, beatId: w.storm, deletedId: w.gone, linkId: w.ownsRope,
     changeId: w.changeOf(w.borin), entryId: w.entryOf(w.borin), requestId: w.bobRequest, fileId: w.second,
-    campaignId: w.coast, partyId: w.watch, userId: w.who.bob.userId(), viewId,
+    campaignId: w.coast, partyId: w.watch, userId: w.who.bob.userId(), viewId, tableViewId,
   };
   none = {
     systemId: w.S, entityId: 'no-such-entry-0000000', otherId: 'no-such-other-0000000', beatId: 'no-such-beat-00000000', deletedId: 'no-such-deleted-00000', linkId: 'no-such-link-00000000',
     changeId: 99_999_999, entryId: 99_999_999, requestId: 'no-such-request-00000', fileId: 'no-such-file-00000000',
-    campaignId: 'no-such-campaign-0000', partyId: 'no-such-party-0000000', userId: 'no-such-user-00000000', viewId,
+    campaignId: 'no-such-campaign-0000', partyId: 'no-such-party-0000000', userId: 'no-such-user-00000000', viewId, tableViewId,
   };
   before = w.dump();
 });

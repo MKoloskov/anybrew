@@ -275,7 +275,16 @@ export function CharacterList({ system, view = 'cards' }: { system: System; view
       {list.data && rows.length === 0 && <EmptyState>No characters yet.</EmptyState>}
       {rows.length > 0 && shownCount === 0 && !asTable && <EmptyState>Nothing matches.</EmptyState>}
 
-      {asTable && rows.length > 0 && <DmTable system={system} rows={groups.flatMap((g) => g.rows)} choosing={choosing} />}
+      {asTable && rows.length > 0 && (
+        <DmTable
+          system={system}
+          rows={groups.flatMap((g) => g.rows)}
+          choosing={choosing}
+          // A view of the table (D3) keeps and sets these filters; the name search stays the page's.
+          filters={{ tab: filters.tab, tags: filters.tags, campaign: filters.campaign, noOwner: filters.noOwner }}
+          setFilters={setFilters}
+        />
+      )}
 
       {!asTable && groups.map(
         (g) =>

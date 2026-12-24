@@ -1,5 +1,9 @@
+import { keepPreviousData } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { sameFilters, useRememberedView, type DmTableView, type TableFilters } from '../dm-table-view';
 import { liveInterval } from '../live';
+import { DmTableBulkBar } from './DmTableBulk';
+import { DmTableViewBar } from './DmTableViews';
 import { useInOrder } from '../saved-choice';
 import { Link } from 'wouter';
 import { useBilingual } from '../lang';
@@ -23,18 +27,64 @@ type Saver = (value: unknown) => Promise<unknown>;
 
 /**
  * The table. `rows` are the characters in the order of the page. Every row carries its id in
- * `data-row-id`, the hook for choosing rows later (bulk actions, D4).
+ * `data-row-id` and a tick box; with rows ticked, the bulk bar acts on them (D4). The view bar (D3)
+ * chooses the columns and the filters.
  */
-export function DmTable({ system, rows, choosing }: { system: System; rows: ListRow[]; choosing: boolean }) {
+type DmTableProps = {
+  system: System;
+  rows: ListRow[];
+  choosing: boolean;
+  /** The filters of the page that a view keeps (D3), and how a view sets them. */
+  filters: TableFilters;
+  setFilters: (filters: TableFilters) => void;
+};
+
+export function DmTable({ system, rows, choosing, filters, setFilters }: DmTableProps) {
   const utils = trpc.useUtils();
   const bilingual = useBilingual();
-  const table = trpc.dmTable.get.useQuery({ systemId: system.id }, { refetchInterval: liveInterval });
+  // The view in use (D3): its columns, as changed here since it was chosen (draft), are asked for.
+  const [viewId, rememberView] = useRememberedView(system.id);
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const [views, setViews] = useState<DmTableView[] | null>(null);
+  // The ticked rows (D4). A ticked row that the filters no longer show is not acted on.
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const known = views?.find((v) => v.id === viewId) ?? null;
+  const viewColumns = known ? (draft ?? known.columns) : undefined;
+  const table = trpc.dmTable.get.useQuery(
+    { systemId: system.id, ...(viewColumns ? { columns: viewColumns } : {}) },
+    { refetchInterval: liveInterval, placeholderData: keepPreviousData },
+  );
   const setField = trpc.entity.setField.useMutation();
+  // The views of the last answer, for the question above; taken over only when they change.
+  if (table.data && JSON.stringify(table.data.views) !== JSON.stringify(views)) setViews(table.data.views);
 
   if (!table.data) return <p className="muted">Loading…</p>;
   const { options } = table.data;
-  const columns = table.data.columns.map((key) => options.find((o) => o.key === key)).filter((c): c is DmColumn => !!c);
+  // A remembered view that was deleted meanwhile: the table without a view.
+  const current = table.data.views.find((v) => v.id === viewId) ?? null;
+  const shownKeys = current ? (draft ?? current.columns) : table.data.columns;
+  const columns = shownKeys.map((key) => options.find((o) => o.key === key)).filter((c): c is DmColumn => !!c);
+  const changed = !!current && (shownKeys.join(',') !== current.columns.join(',') || !sameFilters(filters, current.filters));
+  const fetched = new Set(table.data.cellColumns);
   const cellsOf = new Map(table.data.rows.map((r) => [r.id, r.cells]));
+  const choose = (view: DmTableView | null) => {
+    rememberView(view?.id ?? null);
+    setDraft(null);
+    if (view) setFilters(view.filters);
+  };
+  const keep = (id: string) => {
+    rememberView(id);
+    setDraft(null);
+  };
+  const tickedIds = rows.filter((e) => ticked.has(e.id)).map((e) => e.id);
+  const allTicked = rows.length > 0 && tickedIds.length === rows.length;
+  const tick = (id: string, on: boolean) =>
+    setTicked((t) => {
+      const next = new Set(t);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
 
   const saverFor = (entityId: string, fieldId: string): Saver => async (value) => {
     await setField.mutateAsync({ id: entityId, fieldId, value });
@@ -48,16 +98,35 @@ export function DmTable({ system, rows, choosing }: { system: System; rows: List
 
   return (
     <div data-dm-table>
-      {choosing && <DmTableColumns system={system} options={options} chosen={table.data.columns} />}
+      <DmTableViewBar system={system} views={table.data.views} current={current} changed={changed} columns={shownKeys} filters={filters} choose={choose} keep={keep} />
+      {choosing &&
+        (current ? (
+          <DmTableColumns options={options} chosen={shownKeys} onChange={setDraft} note={`The columns of the view "${current.name}". Save keeps them in the view.`} />
+        ) : (
+          <SystemColumns system={system} options={options} saved={table.data.columns} />
+        ))}
       {rows.length === 0 ? (
         <EmptyState>Nothing matches.</EmptyState>
       ) : (
         <>
+          {tickedIds.length > 0 && <DmTableBulkBar system={system} columns={columns} ids={tickedIds} clear={() => setTicked(new Set())} />}
           <div className="max-h-[calc(100dvh-14rem)] min-h-48 max-w-full overflow-auto rounded-[4px] border border-line bg-surface" onKeyDown={moveBetweenCells}>
             <table className="border-separate border-spacing-0 text-sm">
               <thead>
                 <tr>
-                  <th className="sticky top-0 left-0 z-20 border-r border-b border-line bg-surface-2 px-2 py-1.5 text-left font-semibold">Name</th>
+                  <th className="sticky top-0 left-0 z-20 border-r border-b border-line bg-surface-2 px-2 py-1.5 text-left font-semibold">
+                    <span className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        className="accent-accent"
+                        aria-label="Tick all rows shown"
+                        data-tick-all
+                        checked={allTicked}
+                        onChange={(e) => setTicked(new Set(e.target.checked ? rows.map((r) => r.id) : []))}
+                      />
+                      Name
+                    </span>
+                  </th>
                   {columns.map((c) => (
                     <th
                       key={c.key}
@@ -81,16 +150,28 @@ export function DmTable({ system, rows, choosing }: { system: System; rows: List
                         data-c={0}
                         className={`sticky left-0 z-[5] border-r border-b border-line bg-surface px-2 py-1 text-left font-normal group-hover:bg-surface-2 ${entityMark(system, e) ? 'secret' : ''}`}
                       >
-                        <Link href={`/s/${system.id}/characters/${e.id}`} className="flex max-w-44 items-center gap-2 hover:text-accent sm:max-w-60">
-                          <Portrait row={e} />
-                          <span className="truncate" data-row-name>
-                            {bilingual(e.name, e.nameRu)}
-                          </span>
-                        </Link>
+                        <span className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            className="accent-accent"
+                            aria-label={`Tick ${e.name}`}
+                            data-tick={e.id}
+                            checked={ticked.has(e.id)}
+                            onChange={(ev) => tick(e.id, ev.target.checked)}
+                          />
+                          <Link href={`/s/${system.id}/characters/${e.id}`} className="flex max-w-44 items-center gap-2 hover:text-accent sm:max-w-60">
+                            <Portrait row={e} />
+                            <span className="truncate" data-row-name>
+                              {bilingual(e.name, e.nameRu)}
+                            </span>
+                          </Link>
+                        </span>
                       </th>
                       {columns.map((c, i) => {
                         const cell = cells?.[c.key];
                         const at = { 'data-r': r, 'data-c': i + 1, 'data-cell': c.key };
+                        // A column of a view whose cells are still on their way.
+                        if (!fetched.has(c.key)) return <td key={c.key} {...at} data-loading className="border-b border-line" />;
                         // A field the character lacks (a module it does not have): an empty cell that takes no input.
                         if (!cell) return <td key={c.key} {...at} data-missing aria-disabled className="border-b border-line bg-surface-2/60" />;
                         return (
@@ -197,7 +278,17 @@ function TableCell({ at, column, cell, label, save }: CellProps) {
 
   const disabled = !cell.editable;
   let editor: React.ReactNode;
-  switch (column.type) {
+  switch (column.several ? 'several' : column.type) {
+    case 'several': {
+      // The Conditions: shown here, changed on the Combat page or by a bulk action (D4).
+      const list = Array.isArray(value) ? (value as string[]) : [];
+      editor = (
+        <output className="block min-w-24 px-1 text-xs" title={list.join(', ')}>
+          {list.length ? list.join(', ') : <span className="text-muted">–</span>}
+        </output>
+      );
+      break;
+    }
     case 'computed': {
       const text = value === null || value === undefined ? '–' : column.signed && typeof value === 'number' && value >= 0 ? `+${value}` : String(value);
       // A stat changed by active combat modifiers (U9): the changed value, in its colour.
@@ -360,11 +451,8 @@ function TextInput({ label, text, numeric, wide, disabled, onCommit }: TextInput
   );
 }
 
-/**
- * The DM's choice of columns: the chosen ones in order, to move or take away, and every field of the
- * sheet and its modules to add. One choice for the whole System, saved at once.
- */
-function DmTableColumns({ system, options, chosen: saved }: { system: System; options: DmColumn[]; chosen: string[] }) {
+/** The columns of the table without a view: one choice for the whole System, saved at once. */
+function SystemColumns({ system, options, saved }: { system: System; options: DmColumn[]; saved: string[] }) {
   const utils = trpc.useUtils();
   const save = trpc.dmTable.setColumns.useMutation({
     onSuccess: () => utils.dmTable.get.invalidate({ systemId: system.id }),
@@ -389,6 +477,14 @@ function DmTableColumns({ system, options, chosen: saved }: { system: System; op
       }),
     );
   };
+  return <DmTableColumns options={options} chosen={chosen} onChange={change} note="One choice for the whole System, for the table without a view." />;
+}
+
+/**
+ * A choice of columns: the chosen ones in order, to move or take away, and every field of the sheet
+ * and its modules to add. For the table without a view (SystemColumns) or for the view in use.
+ */
+function DmTableColumns({ options, chosen, onChange: change, note }: { options: DmColumn[]; chosen: string[]; onChange: (next: string[]) => void; note: string }) {
   const move = (i: number, by: number) => {
     const next = [...chosen];
     [next[i], next[i + by]] = [next[i + by]!, next[i]!];
@@ -400,7 +496,7 @@ function DmTableColumns({ system, options, chosen: saved }: { system: System; op
     <fieldset className="card mb-3 p-3" data-dm-table-columns>
       <legend className="px-1 text-sm font-medium">Columns</legend>
       <p className="mb-2 text-xs text-muted">
-        One choice for the whole System. A character without the module of a field shows an empty cell.
+        {note} A character without the module of a field shows an empty cell.
       </p>
       <ol className="mb-3 flex flex-wrap gap-1.5" aria-label="Chosen columns">
         {chosen.map((key, i) => (

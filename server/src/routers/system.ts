@@ -38,6 +38,7 @@ import { cardFieldsOf } from './entity';
 import { PREVIEW_FIELD_KEYS, previewFieldsOf, setPreviewFields } from '../preview';
 import { PREVIEW_FIELDS, previewChoice } from '../schemas/preview';
 import { spellPropertiesFor, spellViewSetting, spellViewsFor } from '../spell-table';
+import { dmTableViewSetting } from '../dm-table-views';
 
 const INVITE_DAYS = 14;
 const EXPORT_FORMAT = 'anybrew-cm-export';
@@ -477,6 +478,7 @@ export const exportSchema = z.object({
         inventoryColumns: z.array(z.string()).optional(),
         spellViews: z.array(spellViewSetting).optional(),
         dmTable: z.object({ columns: z.array(z.string()) }).optional(),
+        dmTableViews: z.array(dmTableViewSetting).max(200).optional(),
         conditions: z.array(z.string().max(60)).max(100).optional(),
       })
       .default({}),
@@ -920,6 +922,7 @@ function insertImport(
           ...(data.system.settings.inventoryColumns ? { inventoryColumns: data.system.settings.inventoryColumns } : {}),
           ...(data.system.settings.spellViews ? { spellViews: data.system.settings.spellViews } : {}),
           ...(data.system.settings.dmTable ? { dmTable: { columns: data.system.settings.dmTable.columns } } : {}),
+          ...(data.system.settings.dmTableViews ? { dmTableViews: data.system.settings.dmTableViews } : {}),
           ...(data.system.settings.conditions ? { conditions: data.system.settings.conditions } : {}),
         },
         // A restored System is the same System, so it keeps its age; a copy is new.

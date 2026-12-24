@@ -26,6 +26,7 @@ beforeAll(async () => {
       await ask(`system.get(${systemId})`, () => c.system.get({ systemId }));
       await ask(`system.listInvites(${systemId})`, () => c.system.listInvites({ systemId }));
       await ask(`owner.characters(${systemId})`, () => c.owner.characters({ systemId }));
+      await ask(`dmTable.get(${systemId})`, () => c.dmTable.get({ systemId }));
       await ask(`system.export(${systemId})`, () => c.system.export({ systemId }));
       await ask(`entity.types(${systemId})`, () => c.entity.types({ systemId }));
       await ask(`entity.list(${systemId})`, () => c.entity.list({ systemId }));

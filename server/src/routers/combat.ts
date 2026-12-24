@@ -24,6 +24,20 @@ function editable(db: DB, userId: string, id: string, fieldIds: string[]) {
 
 const extraOf = (db: DB, systemId: string) => db.select({ settings: systems.settings }).from(systems).where(eq(systems.id, systemId)).get()?.settings.conditions;
 
+/**
+ * The conditions of a character as they are stored when it should have `wanted`: only names from
+ * the list of the System, or ones it already has; in the order of the list, so the value reads the
+ * same however it was ticked; null for none. Also used by the bulk actions of the DM table (dm-bulk.ts).
+ */
+export function conditionsToStore(db: DB, row: { systemId: string; values: Record<string, unknown> }, wanted: string[]): string[] | null {
+  const had = Array.isArray(row.values.conditions) ? (row.values.conditions as string[]) : [];
+  const list = conditionList(extraOf(db, row.systemId));
+  const known = [...list, ...had.filter((c) => !list.includes(c))];
+  if (wanted.some((c) => !known.includes(c))) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Not a condition of this system' });
+  const next = known.filter((c) => wanted.includes(c));
+  return next.length ? next : null;
+}
+
 export const combatRouter = router({
   /** Damage, Heal and Temp on the hit points (the rules are in applyHp). */
   hp: authedProcedure
@@ -63,14 +77,9 @@ export const combatRouter = router({
       // The field is written by this procedure only, so it is not among the editable fields: who may
       // change the sheet and receives the field may set it.
       if (!dto.canEdit || !findField(dto.schema, 'conditions')) throw new TRPCError({ code: 'FORBIDDEN' });
-      const had = Array.isArray(row.values.conditions) ? (row.values.conditions as string[]) : [];
-      const list = conditionList(extraOf(ctx.db, row.systemId));
-      const known = [...list, ...had.filter((c) => !list.includes(c))];
-      if (input.conditions.some((c) => !known.includes(c))) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Not a condition of this system' });
-      // Stored in the order of the list, so the value reads the same however it was ticked.
-      const next = known.filter((c) => input.conditions.includes(c));
+      const next = conditionsToStore(ctx.db, row, input.conditions);
       ctx.db.transaction((tx) => {
-        writeField(tx, row.id, 'conditions', next.length ? next : null, ctx.user.id);
+        writeField(tx, row.id, 'conditions', next, ctx.user.id);
       });
       return { ok: true };
     }),

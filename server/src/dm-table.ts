@@ -2,7 +2,7 @@
 // per chosen field of the character sheet or of its modules. Each cell is the field itself, edited
 // through entity.setField like on the sheet; the table holds no copy of the data. The DM's choice of
 // columns is one value in the System's settings, like the inventory columns, and travels with the
-// export. It is kept as one object ({ columns }) so it can later become one of several named views.
+// export. It is the table without a view; the saved views (D3) are in dm-table-views.ts.
 
 import { TRPCError } from '@trpc/server';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -34,7 +34,12 @@ export type DmTableColumn = {
   options?: { value: string; label: string }[];
   max?: number;
   signed?: boolean;
+  /** A field of several fixed options (the Conditions): shown as text, changed by adding or removing one. */
+  several?: boolean;
 };
+
+/** The conditions of a character (combat.ts), the one field of several fixed options of the sheet. */
+export const CONDITIONS = 'conditions';
 
 const GENERIC = new Set(['Value', 'Total']);
 
@@ -43,6 +48,11 @@ function columnsOf(group: SchemaGroup, section: string, module: string | null, p
   for (const node of group.children) {
     if (node.kind === 'group') {
       columnsOf(node, section, module, node.layout === 'row' ? node : null, out);
+      continue;
+    }
+    // The conditions are a list written only by their own procedure: a read-only column, changed by a bulk action (D4).
+    if (node.id === CONDITIONS) {
+      out.push({ ...column(node, section, module, parent, group), several: true });
       continue;
     }
     if (!CELL_TYPES.has(node.type) || node.serverOnly) continue;
@@ -93,10 +103,15 @@ function stored(db: Pick<DB, 'select'>, systemId: string): DmTableSetting | unde
   return db.select({ settings: systems.settings }).from(systems).where(eq(systems.id, systemId)).get()?.settings.dmTable;
 }
 
+/** The given column keys that are columns of the table, in their order and without doubles. */
+export function knownColumns(columns: string[]): string[] {
+  const known = new Set(dmTableColumnOptions().map((c) => c.key));
+  return [...new Set(columns)].filter((key) => known.has(key));
+}
+
 /** The keys of the columns of a System, in the DM's order. A field that no longer exists is left out. */
 export function dmTableColumnsOf(db: Pick<DB, 'select'>, systemId: string): string[] {
-  const known = new Set(dmTableColumnOptions().map((c) => c.key));
-  return (stored(db, systemId)?.columns ?? DEFAULT_DM_TABLE_COLUMNS).filter((key) => known.has(key));
+  return knownColumns(stored(db, systemId)?.columns ?? DEFAULT_DM_TABLE_COLUMNS);
 }
 
 /** Stores the DM's choice of columns, in the given order and without doubles. */
