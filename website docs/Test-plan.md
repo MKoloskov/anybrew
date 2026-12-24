@@ -1,6 +1,6 @@
 # AnyBrew Campaign Manager — Test plan
 
-Last updated: 2026-12-24 (wave 4: the checks of F31, U15, F27 and D3/D4 added).
+Last updated: 2026-12-24 (wave 4, round C: the checks of F31, U15, F27, D3/D4 and C7 added).
 The owner's checks of what is built: what to do in the app, and what should happen. Automated tests already cover each of these; this list is for the owner's own eyes and hands.
 
 ## How to use it
@@ -36,6 +36,28 @@ Decided by the flow: every field keeps its own queue, so while a save is on its 
 - [ ] Edit and Done still say their word. On a wide screen the bar is as before.
 
 Decided by the flow: the search field takes the room that is left; the bar is 44 px high on a phone.
+
+### C7 — choices inside an ability
+
+On the wave branch with `npm run dev:copy`, as the DM unless it says otherwise.
+
+- [ ] Features: open a class ability, press Edit. Set "Choose from" to "Its own options". A card "Options" is under the fields: add two options by name with "+ Add option". Each opens its own page, which says "An option of" with the parent.
+- [ ] Open a character of that class, Class Abilities, Edit. The two options are not lines of the Add panel, and "+ Add feature" does not offer them.
+- [ ] Press "+ Add" on the ability: a dialog asks for the option. Tick one, "Save choice". The option stands under the ability on the sheet and opens its page.
+- [ ] Make another ability of the class with "Choose from" = "Spells of the library", given at two levels. "Add all up to level N" asks for each in turn; press "Skip" on one. Its row says "Nothing chosen yet" and has "Choose…"; choose a spell with it.
+- [ ] The chosen spell is not on Spells Known and not on Memorization.
+- [ ] Change a choice with "Choose…": the old entry goes, the new one stands there. With "Choose how many" = 2, a third tick is not possible.
+- [ ] An ability with "Choose from" = "A typed text" and a "Choice label": the dialog has one text field; the text stands under the ability with its label.
+- [ ] Remove an ability with "×": its choices are gone with it. History lists each removed choice.
+- [ ] History: undo the choosing of an entry (it leaves the sheet); undo the adding of an ability (its choices leave with it).
+- [ ] Progression History: "Gained the feature … (chosen for …)" and "Learned the spell … (chosen for …)"; nothing for a typed choice.
+- [ ] As the player who owns the character, on a phone: the choices stand under their abilities; in Edit there is no "Choose…".
+- [ ] Choose a DM-only spell for that player's character: the player does not see it under the ability; Progression History tells them "Learned a spell" without the name.
+- [ ] As another player: nothing of the character's abilities or choices.
+- [ ] Rules: import a class file with `choose` and `options` (section 6 of `Class-abilities-plan.md`). The review screen shows "Choose 1: …" and the option names under the ability. Import the same file again: nothing is doubled.
+- [ ] Export the System and import it as a copy: the character of the copy has the same choices under the same abilities.
+
+Decided by the flow: a chosen option, feat or spell is a link of its own kind (`chose`), so a chosen spell is not on Spells Known or Memorization and the chooser is not listed under "Characters that have it"; only the DM chooses; "+ Add" adds the ability first and then asks, "Skip" leaves it without a choice; an option starts with the audience of its parent; options do not nest; a typed choice writes no Progression History entry; a chosen entry, or a choice under an ability, that the reader may not see is not sent at all.
 
 ### F27 — limits on logins, uploads and request sizes
 
